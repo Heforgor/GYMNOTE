@@ -2,36 +2,121 @@ package com.gymnote.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.Setting
 import com.gymnote.app.ui.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { GymRoot() }
+        val db = GymDatabase.open(applicationContext)
+        setContent {
+            GymRoot(db) { light ->
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
+        }
     }
 }
 
 @Composable
-internal fun GymRoot() {
+internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) {
+    val settings by remember(db) { db.dao().settings() }.collectAsStateWithLifecycle(emptyList())
+    val options = remember(settings) { settings.associate { it.key to it.value } }
+    val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    var light by rememberSaveable { mutableStateOf(false) }
-    GymTheme(mapOf("theme" to if(light) "light" else "dark")) {
-        Surface(modifier=Modifier.fillMaxSize()) {
+    var route by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+
+    BackHandler(route.isNotEmpty()) { route = if (route == "theme") "settings" else "" }
+    GymTheme(options) {
+        val light = MaterialTheme.colorScheme.background.red > .5f
+        SideEffect { updateSystemBars(light) }
+        Surface(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding()) {
-                Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
-                    Text(tabNames[selected], style=MaterialTheme.typography.titleLarge)
-                    if (selected == 4) TextButton(onClick={light=!light}) { Text(if(light) "다크 테마" else "라이트 테마") }
+                Column(Modifier.weight(1f).fillMaxWidth()) {
+                    when (route) {
+                        "theme" -> ThemeOptions(options["theme"] ?: "dark", { value ->
+                            scope.launch {
+                                try {
+                                    db.dao().save(Setting("theme", value))
+                                } catch (cancel: CancellationException) {
+                                    throw cancel
+                                } catch (_: Exception) {
+                                    error = true
+                                }
+                            }
+                        }) { route = "settings" }
+                        "settings" -> {
+                            PageTitle("설정") { route = "" }
+                            TextButton(onClick = { route = "theme" }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text("테마")
+                            }
+                        }
+                        else -> {
+                            PageTitle(if (selected == 0) "GYMNOTE" else tabNames[selected])
+                            if (selected == 4) TextButton(onClick = { route = "settings" }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text("설정")
+                            }
+                        }
+                    }
                 }
-                TabBar(selected) { selected=it }
+                if (route.isEmpty()) TabBar(selected) { selected = it }
+            }
+        }
+        if (error) AlertDialog(
+            onDismissRequest = { error = false },
+            title = { Text("테마를 저장할 수 없습니다") },
+            confirmButton = { TextButton(onClick = { error = false }) { Text("확인") } }
+        )
+    }
+}
+
+@Composable
+internal fun PageTitle(title: String, onBack: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) TextButton(onClick = onBack) { Text("‹ 뒤로") }
+        Text(title, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Composable
+private fun ThemeOptions(selected: String, choose: (String) -> Unit, back: () -> Unit) {
+    PageTitle("테마", back)
+    Column(Modifier.selectableGroup()) {
+        listOf("dark" to "다크", "light" to "라이트", "system" to "시스템").forEach { (value, label) ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                    selected = value == selected, role = Role.RadioButton, onClick = { choose(value) }
+                ).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(label)
+                RadioButton(selected = value == selected, onClick = null)
             }
         }
     }

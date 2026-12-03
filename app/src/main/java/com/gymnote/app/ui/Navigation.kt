@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
@@ -26,7 +27,7 @@ fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
             val on = index == selected
             val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             val label = if (LocalOptions.current["language"] == "en") englishTabs[index] else ko
-            Column(Modifier.weight(1f).heightIn(min=56.dp).selectable(on, role=Role.Tab) { onSelect(index) },
+            Column(Modifier.weight(1f).heightIn(min=56.dp).testTag("tab-$index").selectable(on, role=Role.Tab) { onSelect(index) },
                 horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
                 Canvas(Modifier.size(20.dp)) {
                     val u = size.width / 24
