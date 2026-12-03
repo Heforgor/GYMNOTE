@@ -36,8 +36,10 @@ internal fun MenuScreen(open: (String) -> Unit) {
             Text("계산기", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
             listOf("1RM", "원판", "칼로리", "매크로").forEach { kind -> PrefAction(kind, "") { open("calc/$kind") } }
             Text("데이터", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
+            PrefAction("백업·복원, 가져오기·내보내기", "") { open("transfer") }
             PrefAction("휴지통", "") { open("trash") }
             PrefAction("앱 버전", version) { open("info") }
+            PrefAction("업데이트", "") { open("update") }
         }
     }
 }

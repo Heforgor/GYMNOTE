@@ -1,0 +1,168 @@
+package com.gymnote.app.transfer
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.work.*
+import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.Setting
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+internal const val FOLDER_URI = "_device:backupFolder"
+private const val DAILY = "gymnote-daily-backup"
+private const val AFTER_WORKOUT = "gymnote-after-workout-backup"
+private const val DRIVE_DAILY = "gymnote-drive-daily"
+private const val DRIVE_AFTER_WORKOUT = "gymnote-drive-after-workout"
+
+internal class LocalBackup(private val context: Context, private val db: GymDatabase) {
+    suspend fun output(uri: Uri) = withContext(Dispatchers.IO) {
+        val file = File.createTempFile("gym-export-", ".zip", context.cacheDir)
+        try {
+            BackupStore(context, db).create(file)
+            writeAndVerify(file, uri)
+        } finally { file.delete() }
+    }
+
+    suspend fun inTree(tree: Uri): Uri = withContext(Dispatchers.IO) {
+        require(DocumentsContract.isTreeUri(tree)) { "백업 폴더를 다시 선택하세요." }
+        val date = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(java.time.LocalDateTime.now())
+        val name = "GYMNOTE-$date-${UUID.randomUUID().toString().take(8)}.zip"
+        val resolver = context.contentResolver
+        val file = File.createTempFile("gym-backup-", ".zip", context.cacheDir)
+        try {
+            BackupStore(context, db).create(file)
+            val directory = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            val uri = requireNotNull(DocumentsContract.createDocument(resolver, directory, "application/zip", name))
+            try { writeAndVerify(file, uri) }
+            catch (e: Exception) {
+                runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                throw e
+            }
+            prune(tree)
+            uri
+        } finally { file.delete() }
+    }
+
+    private fun writeAndVerify(file: File, uri: Uri) {
+        val resolver = context.contentResolver
+        file.inputStream().buffered().use { source ->
+            requireNotNull(resolver.openOutputStream(uri, "wt")) { "선택한 파일에 쓸 수 없습니다." }
+                .buffered().use { output -> ArchiveFiles.copy(source, output, ArchiveFiles.MAX_BYTES) }
+        }
+        val check = File.createTempFile("gym-readback-", ".zip", context.cacheDir)
+        try {
+            requireNotNull(resolver.openInputStream(uri)) { "저장한 백업을 검증할 수 없습니다." }.use { input ->
+                check.outputStream().use { output -> ArchiveFiles.copy(input, output, ArchiveFiles.MAX_BYTES) }
+            }
+            require(ArchiveFiles.hash(file) == ArchiveFiles.hash(check)) { "저장한 백업이 원본과 일치하지 않습니다." }
+        } finally { check.delete() }
+    }
+
+    private suspend fun prune(tree: Uri) {
+        val resolver = context.contentResolver
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val candidates = resolver.query(children, arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME
+        ), null, null, null)?.use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(1).orEmpty()
+                    if (name.matches(Regex("GYMNOTE-[0-9]{8}-[0-9]{6}-[0-9a-f]{8}\\.zip"))) add(name to cursor.getString(0))
+                }
+            }
+        }.orEmpty().sortedByDescending { it.first }
+        if (candidates.size <= 10) return
+        var good = 0
+        for ((_, id) in candidates) {
+            val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+            val file = File.createTempFile("gym-retention-", ".zip", context.cacheDir)
+            try {
+                val valid = runCatching {
+                    requireNotNull(resolver.openInputStream(uri)).use { input ->
+                        file.outputStream().use { output -> ArchiveFiles.copy(input, output, ArchiveFiles.MAX_BYTES) }
+                    }
+                    BackupStore(context, db).verify(file)
+                }.isSuccess
+                if (valid) good++
+                if (valid && good > 10) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+            } finally { file.delete() }
+        }
+    }
+}
+
+internal object BackupSchedule {
+    suspend fun observe(context: Context, db: GymDatabase) {
+        val jobs = WorkManager.getInstance(context)
+        val dao = db.dao()
+        combine(dao.settings(), dao.workouts()) { settings, workouts ->
+            settings.associate { it.key to it.value } to workouts.filter { it.status == "FINISHED" && it.deletedAt == null }
+                .maxOfOrNull { it.endedAt ?: it.updatedAt }
+        }.collect { (options, recent) ->
+            val folder = options[FOLDER_URI].orEmpty()
+            val configured = folder.isNotBlank()
+            val drive = !options[DRIVE_FOLDER].isNullOrBlank() && options["_device:driveAuto"] == "true"
+            val driveConstraints = Constraints.Builder().setRequiresStorageNotLow(true)
+                .setRequiredNetworkType(if (options["_device:driveWifiOnly"] != "false") NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .build()
+            if (configured && options["backupDaily"] == "true") {
+                val request = PeriodicWorkRequestBuilder<LocalBackupWorker>(1, TimeUnit.DAYS)
+                    .setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build())
+                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                    .build()
+                jobs.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, request)
+            } else jobs.cancelUniqueWork(DAILY)
+            if (drive && options["backupDaily"] == "true") {
+                val request = PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
+                    .setConstraints(driveConstraints)
+                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                    .build()
+                jobs.enqueueUniquePeriodicWork(DRIVE_DAILY, ExistingPeriodicWorkPolicy.UPDATE, request)
+            } else jobs.cancelUniqueWork(DRIVE_DAILY)
+            val prior = options["_device:lastScheduledFinish"]?.toLongOrNull()
+            if (recent != null && (prior == null || recent > prior)) {
+                if (configured && options["backupAfterWorkout"] == "true") {
+                    val request = OneTimeWorkRequestBuilder<LocalBackupWorker>()
+                        .setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build())
+                        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                        .build()
+                    jobs.enqueueUniqueWork(AFTER_WORKOUT, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+                }
+                if (drive && options["backupAfterWorkout"] == "true") {
+                    val request = OneTimeWorkRequestBuilder<DriveBackupWorker>()
+                        .setConstraints(driveConstraints)
+                        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                        .build()
+                    jobs.enqueueUniqueWork(DRIVE_AFTER_WORKOUT, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+                }
+                dao.save(Setting("_device:lastScheduledFinish", recent.toString()))
+            }
+        }
+    }
+}
+
+class LocalBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val db = GymDatabase.open(applicationContext)
+        val dao = db.dao()
+        val folder = dao.setting(FOLDER_URI)?.takeIf(String::isNotBlank) ?: return Result.success()
+        return try {
+            LocalBackup(applicationContext, db).inTree(Uri.parse(folder))
+            dao.save(Setting("_device:backupResult", "백업 성공"))
+            dao.save(Setting("_device:lastBackup", System.currentTimeMillis().toString()))
+            Result.success()
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (_: SecurityException) {
+            dao.save(Setting("_device:backupResult", "폴더 권한이 만료되었습니다. 폴더를 다시 선택하세요."))
+            Result.failure()
+        } catch (_: Exception) {
+            dao.save(Setting("_device:backupResult", "백업 실패. 백업 폴더 또는 저장 공간을 확인하세요."))
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
+    }
+}

@@ -38,6 +38,9 @@ import com.gymnote.app.metrics.GoalsScreen
 import com.gymnote.app.metrics.CalculatorScreen
 import com.gymnote.app.metrics.PlacesScreen
 import com.gymnote.app.preferences.*
+import com.gymnote.app.transfer.BackupSchedule
+import com.gymnote.app.transfer.TransferScreen
+import com.gymnote.app.transfer.UpdateScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -74,6 +77,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     var historyFocused by rememberSaveable { mutableStateOf(false) }
     var bodyFocused by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(db) { BackupSchedule.observe(context.applicationContext, db) }
     LaunchedEffect(active?.id, active?.status, options["notificationPermissionAsked"]) {
         if (active?.status == "ACTIVE" && Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
@@ -124,6 +128,14 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                         "notes" -> AllNotesScreen(db) { route = "" }
                         "catalog" -> CatalogScreen(db) { route = "" }
                         "trash" -> TrashScreen(db) { route = "" }
+                        "transfer" -> {
+                            PageTitle("백업·복원") { route = "" }
+                            TransferScreen(db)
+                        }
+                        "update" -> {
+                            PageTitle("업데이트") { route = "" }
+                            UpdateScreen(db)
+                        }
                         "goals" -> {
                             PageTitle("목표") { route = "" }
                             GoalsScreen(db)
