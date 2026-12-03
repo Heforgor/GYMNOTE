@@ -1,0 +1,310 @@
+package com.gymnote.app.training
+
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.gymnote.app.data.*
+import com.gymnote.app.ui.LocalOptions
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun WorkoutEntry(
+    workout: Workout, item: WorkoutExercise, allItems: List<WorkoutExercise>, allSets: List<WorkoutSet>,
+    repo: GymRepository, edits: TrainingEdits, back: () -> Unit,
+    advance: (Boolean) -> Unit, previous: () -> Unit, add: () -> Unit
+) {
+    val options = LocalOptions.current
+    val write = rememberWrite()
+    val sets = allSets.filter { it.instanceId == item.id }
+    val current = item.id
+    var fieldId by rememberSaveable(current) { mutableStateOf<String?>(null) }
+    var fieldWeight by rememberSaveable(current) { mutableStateOf(true) }
+    var input by rememberSaveable(current) { mutableStateOf("") }
+    var selectAll by rememberSaveable(current) { mutableStateOf(false) }
+    var unit by rememberSaveable(current) { mutableStateOf(options["unit"] ?: "kg") }
+    var expandedTimer by rememberSaveable { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    var setMenu by remember { mutableStateOf<WorkoutSet?>(null) }
+    var deleteSet by remember { mutableStateOf<WorkoutSet?>(null) }
+    var error by remember { mutableStateOf("") }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val restSeconds = options["restSeconds"]?.toIntOrNull()?.coerceIn(0, 600) ?: 60
+    val editable = workout.status != "PAUSED"
+    val isLive = workout.status in listOf("ACTIVE", "PAUSED")
+    val field = sets.find { it.id == fieldId }
+    LaunchedEffect(workout.id) {
+        while (true) { now = System.currentTimeMillis(); delay(250) }
+    }
+    val view = LocalView.current
+    DisposableEffect(view, workout.status, options["keepScreen"]) {
+        val original = view.keepScreenOn
+        view.keepScreenOn = workout.status == "ACTIVE" && options["keepScreen"] != "false"
+        onDispose { view.keepScreenOn = original }
+    }
+
+    fun focus(row: WorkoutSet, weight: Boolean) {
+        fieldId = row.id
+        fieldWeight = weight
+        input = if (weight) displayWeight(row.weightMg, unit) else row.reps?.toString().orEmpty()
+        selectAll = true
+    }
+    fun update(value: String) {
+        val id = fieldId ?: return
+        val weight = fieldWeight
+        val accepted = if (weight) value.matches(Regex("[0-9]{0,8}([.][0-9]{0,6})?"))
+            else value.matches(Regex("[0-9]{0,6}"))
+        if (!accepted) return
+        input = value
+        selectAll = false
+        write {
+            edits.changeSet(id) { row ->
+                if (row.done) row
+                else if (weight) row.copy(weightMg = weightMg(value, unit), originalUnit = unit,
+                    originalWeight = value.takeIf { it.isNotEmpty() })
+                else row.copy(reps = value.toIntOrNull())
+            }
+        }
+    }
+    fun moveField(step: Int) {
+        val index = sets.indexOfFirst { it.id == fieldId }
+        val offset = index * 2 + (if (fieldWeight) 0 else 1) + step
+        if (offset in 0 until sets.size * 2) focus(sets[offset / 2], offset % 2 == 0)
+    }
+    fun completed() {
+        fieldId = null
+        if (options["autoNext"] != "false") advance(true)
+    }
+    BackHandler(fieldId != null) { fieldId = null }
+
+    val done = sets.filter { countsSet(it, options) }
+    val volume = done.sumOf { (it.weightMg ?: 0) * (it.reps ?: 0).toDouble() }
+    val maxWeight = done.mapNotNull { it.weightMg }.maxOrNull()
+    val maxRep = done.mapNotNull { set ->
+        val w = set.weightMg ?: return@mapNotNull null
+        val r = set.reps ?: return@mapNotNull null
+        if (w <= 0 || r <= 0) return@mapNotNull null
+        if (r == 1) w else if (options["formula"] == "Brzycki") {
+            if (r >= 37) null else (w * (36.0 / (37 - r))).toLong()
+        } else (w * (1 + r / 30.0)).toLong()
+    }.maxOrNull()
+    val completedAll = allSets.count { it.done && allItems.any { item -> item.id == it.instanceId } }
+    val total = allSets.count { row -> allItems.any { it.id == row.instanceId } }
+    val restMs = workout.timerEndsAt?.minus(now) ?: workout.timerRemainingMs
+    val overtime = restMs != null && restMs < 0
+    LaunchedEffect(overtime) { if (overtime && options["timerMinimize"] != "false") expandedTimer = false }
+    Column(Modifier.fillMaxSize()) {
+        TitleBar(if (isLive) elapsed(workout.elapsed(now, SystemClock.elapsedRealtime())) else workout.title, back) {
+            if (isLive) Text("$completedAll/$total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            TextButton(onClick = { showMenu = true }) { Text("•••") }
+        }
+        if (isLive && total > 0) LinearProgressIndicator(progress = { completedAll.toFloat() / total },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+            if (options["showMedia"] != "false" && fieldId == null) item {
+                MuscleMap(muscles(item.primaryMuscle).toSet(), muscles(item.secondaryMuscle).toSet())
+            }
+            item {
+                Text(item.nameKo, style = MaterialTheme.typography.titleLarge)
+                if (options["showVolume"] != "false") Text("볼륨 ${displayWeight(volume.toLong(), unit)} $unit",
+                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("세트", Modifier.weight(.7f), style = MaterialTheme.typography.labelMedium)
+                    Text(unit.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text("회", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text(if (isLive) "완료" else "", Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.width(48.dp))
+                }
+            }
+            items(sets, key = { it.id }) { row ->
+                val selected = row.id == fieldId
+                Row(Modifier.fillMaxWidth().heightIn(min = 47.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${row.position + 1}", Modifier.weight(.7f).padding(start = 7.dp), style = MaterialTheme.typography.bodyMedium)
+                    SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit),
+                        selected && fieldWeight, editable && !row.done, { focus(row, true) }, Modifier.weight(1f))
+                    SetCell(if (selected && !fieldWeight) input else row.reps?.toString().orEmpty(),
+                        selected && !fieldWeight, editable && !row.done, { focus(row, false) }, Modifier.weight(1f))
+                    if (isLive) Checkbox(row.done, {
+                        write {
+                            repo.toggleSet(row.id, restSeconds)
+                            if (!row.done && repo.dao.rows(item.id).all { it.done }) completed()
+                        }
+                    }, modifier = Modifier.width(56.dp), enabled = editable)
+                    else Spacer(Modifier.width(56.dp))
+                    TextButton(onClick = { setMenu = row }, modifier = Modifier.width(48.dp), enabled = editable) { Text("•••") }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { write { edits.addSet(item.id) } }, enabled = editable) { Text("＋ 세트 추가") }
+                    if (workout.status == "ACTIVE") TextButton(onClick = {
+                        write { repo.completeExercise(current, restSeconds); completed() }
+                    }, enabled = sets.any { !it.done }) { Text("✓ 모두 완료") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = previous, enabled = allItems.firstOrNull()?.id != current) { Text("‹ 이전 운동") }
+                    TextButton(onClick = { advance(false) }) {
+                        Text(if (allItems.lastOrNull()?.id == current) "목록으로 ›" else "다음 운동 ›")
+                    }
+                }
+                if (options["showStats"] != "false" && isLive && fieldId == null) {
+                    HorizontalDivider()
+                    Text("현재 기록", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        listOf("1RM 최대" to displayWeight(maxRep, unit), "최대 중량" to displayWeight(maxWeight, unit),
+                            "총 볼륨" to displayWeight(volume.toLong(), unit), "총 횟수" to done.sumOf { it.reps ?: 0 }.toString()
+                        ).forEach { (label, number) ->
+                            Column(Modifier.weight(1f).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(number.ifBlank { "—" }, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(label, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (field != null) NumberPad(fieldWeight, options,
+            key = { character -> update(if (selectAll) character else input + character) },
+            backspace = { update(if (selectAll) "" else input.dropLast(1)) },
+            increment = { amount ->
+                val currentValue = input.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
+                update((currentValue + amount.toBigDecimal()).max(java.math.BigDecimal.ZERO).stripTrailingZeros().toPlainString())
+            },
+            move = ::moveField, close = {
+                if (input == ".") error = "숫자를 입력해 주세요." else fieldId = null
+            }
+        ) else if (restMs != null && (!overtime || options["timerOvertime"] != "false")) {
+            RestControls(workout, restMs, { expandedTimer = true }) { operation, amount ->
+                write { edits.timer(workout.id, operation, amount) }
+            }
+        }
+    }
+
+    if (showMenu) Options(item.nameKo, { showMenu = false }) {
+        PickLine("단위 변경 ($unit)", { unit = if (unit == "kg") "lb" else "kg"; fieldId = null; showMenu = false })
+        PickLine("운동 추가", { showMenu = false; add() })
+        if (isLive) PickLine(if (workout.status == "PAUSED") "재개" else "일시정지", {
+            fieldId = null
+            showMenu = false
+            write { if (workout.status == "PAUSED") repo.resume(workout.id) else repo.pause(workout.id) }
+        })
+    }
+    setMenu?.let { row ->
+        Options("${row.position + 1} 세트", { setMenu = null }) {
+            PickLine("이전 세트 추가", { setMenu = null; write { edits.addSet(item.id, row.id) } })
+            PickLine("세트 삭제", { setMenu = null; deleteSet = row })
+        }
+    }
+    deleteSet?.let { row ->
+        Confirm("세트 삭제", "이 세트의 입력값을 삭제하시겠습니까?", { deleteSet = null }, {
+            write { repo.dao.deleteSet(row.id); deleteSet = null }
+        }, "삭제")
+    }
+    if (expandedTimer && restMs != null) AlertDialog(
+        onDismissRequest = { expandedTimer = false }, title = { Text("휴식 시간") },
+        text = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { (restMs.coerceAtLeast(0) / (restSeconds.coerceAtLeast(1) * 1_000f)).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxSize(), strokeWidth = 7.dp)
+                    Text(restLabel(restMs), style = MaterialTheme.typography.headlineMedium)
+                }
+                RestControls(workout, restMs, null) { operation, amount -> write {
+                    edits.timer(workout.id, operation, amount)
+                    if (operation == "stop") expandedTimer = false
+                } }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    listOf(30, 60, 90, 120).forEach { seconds ->
+                        TextButton(onClick = { write { edits.timer(workout.id, "set", seconds * 1_000L) } }) {
+                            Text("${seconds}초")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { expandedTimer = false }) { Text("최소화") } }
+    )
+    if (error.isNotBlank()) AlertDialog(onDismissRequest = { error = "" }, text = { Text(error) },
+        confirmButton = { TextButton(onClick = { error = "" }) { Text("확인") } })
+}
+
+@Composable
+private fun SetCell(value: String, selected: Boolean, enabled: Boolean, click: () -> Unit, modifier: Modifier) {
+    Box(modifier.heightIn(min = 44.dp).clickable(enabled = enabled, onClick = click), contentAlignment = Alignment.CenterStart) {
+        Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(4.dp), modifier = Modifier.fillMaxWidth(.84f)) {
+            Box(Modifier.heightIn(min = 27.dp), contentAlignment = Alignment.Center) {
+                Text(value.ifEmpty { "—" }, color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumberPad(
+    weight: Boolean, options: Map<String, String>, key: (String) -> Unit, backspace: () -> Unit,
+    increment: (Double) -> Unit, move: (Int) -> Unit, close: () -> Unit
+) {
+    val small = options["keySmall"]?.toDoubleOrNull() ?: 1.0
+    val large = options["keyLarge"]?.toDoubleOrNull() ?: 5.0
+    val height = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64).dp
+    val keys = listOf(
+        listOf("1", "2", "3", "‹", "+${labelAmount(small)}"),
+        listOf("4", "5", "6", "›", "−${labelAmount(small)}"),
+        listOf("7", "8", "9", "⌫", "+${labelAmount(large)}"),
+        listOf(".", "0", "", "✓", "−${labelAmount(large)}")
+    )
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            keys.forEachIndexed { row, line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    line.forEachIndexed { column, label ->
+                        val action: () -> Unit = when (column) {
+                            4 -> { { increment(listOf(small, -small, large, -large)[row]) } }
+                            3 -> when (row) { 0 -> { { move(-1) } }; 1 -> { { move(1) } }; 2 -> backspace; else -> close }
+                            else -> { { key(label) } }
+                        }
+                        TextButton(onClick = action, enabled = label.isNotBlank() && (label != "." || weight),
+                            modifier = Modifier.weight(1f).height(height), contentPadding = PaddingValues(1.dp),
+                            colors = ButtonDefaults.textButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            shape = RoundedCornerShape(4.dp)) { Text(label) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun labelAmount(n: Double): String = n.toBigDecimal().stripTrailingZeros().toPlainString()
+
+private fun restLabel(ms: Long): String {
+    val seconds = if (ms > 0) (ms + 999) / 1000 else (-ms) / 1000
+    return (if (ms < 0) "+" else "") + elapsed(seconds * 1_000)
+}
+
+@Composable
+private fun RestControls(workout: Workout, remaining: Long, expand: (() -> Unit)?, action: (String, Long) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (expand != null) TextButton(onClick = expand, modifier = Modifier.weight(1f)) { Text("휴식  ${restLabel(remaining)}") }
+            TextButton(onClick = { action("adjust", -5_000) }) { Text("−5") }
+            TextButton(onClick = { action("adjust", 5_000) }) { Text("+5") }
+            TextButton(onClick = { action(if (workout.timerEndsAt != null) "pause" else "resume", 0) },
+                enabled = workout.status == "ACTIVE") { Text(if (workout.timerEndsAt != null) "Ⅱ" else "▶") }
+            TextButton(onClick = { action("stop", 0) }) { Text("■") }
+        }
+    }
+}

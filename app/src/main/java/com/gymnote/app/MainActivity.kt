@@ -21,6 +21,7 @@ import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.ui.*
 import com.gymnote.app.training.CatalogScreen
+import com.gymnote.app.training.TrainingScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -47,6 +48,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var route by rememberSaveable { mutableStateOf("") }
+    var trainingFocused by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
 
     BackHandler(route.isNotEmpty()) { route = if (route == "theme") "settings" else "" }
@@ -76,7 +78,8 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                         }
                         "catalog" -> CatalogScreen(db) { route = "" }
                         else -> {
-                            PageTitle(if (selected == 0) "GYMNOTE" else tabNames[selected])
+                            if (selected == 0) TrainingScreen(db) { trainingFocused = it }
+                            else PageTitle(tabNames[selected])
                             if (selected == 4) {
                                 TextButton(onClick = { route = "catalog" }, modifier = Modifier.padding(horizontal = 8.dp)) {
                                     Text("운동 목록")
@@ -88,7 +91,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                         }
                     }
                 }
-                if (route.isEmpty()) TabBar(selected) { selected = it }
+                if (route.isEmpty() && !trainingFocused) TabBar(selected) { selected = it }
             }
         }
         if (error) AlertDialog(
