@@ -59,7 +59,7 @@ class GymRepository(
             for (row in dao.rows(item.id)) {
                 dao.save(row.copy(
                     id = newId(), instanceId = copy.id, done = false, completedAt = null,
-                    completionIntervalMs = null, rpe = null,
+                    completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = null,
                     plannedWeightMg = row.weightMg, plannedReps = row.reps
                 ))
             }
@@ -80,14 +80,14 @@ class GymRepository(
                 secondaryMuscle = exercise.secondaryMuscle, equipment = exercise.equipment,
                 weightMode = exercise.weightMode, position = start + index
             )
-            dao.save(item)
             val previous = if (workout.status != "ROUTINE" && dao.setting("autoLoad") != "false")
                 dao.previousInstance(id, workout.gymId, item.weightMode) else null
+            dao.save(item.copy(restSeconds = previous?.restSeconds))
             val seeds = previous?.let { dao.rows(it.id).filter(WorkoutSet::done) }.orEmpty()
             if (seeds.isEmpty()) dao.save(WorkoutSet(instanceId = item.id))
             else seeds.forEachIndexed { position, row ->
                 dao.save(row.copy(id = newId(), instanceId = item.id, position = position,
-                    done = false, rpe = null, completedAt = null, completionIntervalMs = null,
+                    done = false, rpe = null, completedAt = null, completionIntervalMs = null, startedAt = null, actualRestMs = null,
                     plannedWeightMg = row.weightMg, plannedReps = row.reps))
             }
         }
@@ -225,6 +225,21 @@ class GymRepository(
         val workout = runningWorkout(item.workoutId)
         val rows = dao.rows(itemId).filterNot { it.done }
         if (rows.isNotEmpty()) complete(workout, item, rows, now(), restSeconds)
+    }
+
+    suspend fun markNextSetStarted(workoutId: String, itemId: String) = db.withTransaction {
+        val workout = runningWorkout(workoutId)
+        val item = requireNotNull(dao.instance(itemId))
+        require(item.workoutId == workoutId)
+        val row = requireNotNull(dao.rows(itemId).firstOrNull { !it.done }) { "시작할 미완료 세트가 없습니다." }
+        if (row.startedAt != null) return@withTransaction
+        val timestamp = now()
+        val lastCompletion = dao.latestCompletion(workoutId)
+        dao.save(row.copy(startedAt = timestamp, actualRestMs = lastCompletion?.let { timestamp - it }?.takeIf { it >= 0 }))
+        dao.save(workout.copy(
+            timerEndsAt = null, timerRemainingMs = null, timerMonotonicMs = null, timerSetId = null,
+            resumeRest = false, updatedAt = timestamp
+        ))
     }
 
     private suspend fun complete(

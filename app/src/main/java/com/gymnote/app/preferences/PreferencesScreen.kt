@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +16,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import com.gymnote.app.data.GymDatabase
@@ -235,17 +239,29 @@ internal fun homeOrder(options: Map<String, String>) = (options["homeOrder"].orE
 private fun HomePreferences(options: Map<String, String>, save: (String, String) -> Unit) {
     val order = homeOrder(options)
     order.forEachIndexed { position, key ->
+        fun reorder(step: Int) {
+            val destination = (position + step).coerceIn(order.indices)
+            if (destination == position) return
+            val copy = order.toMutableList()
+            copy.add(destination, copy.removeAt(position))
+            save("homeOrder", copy.joinToString(","))
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(homeLabels.getValue(key), Modifier.weight(1f))
             if (key != "routines") Switch(options["home:$key"]?.toBoolean() ?: (key != "goals"), { save("home:$key", it.toString()) })
             else Text("항상 표시", style = MaterialTheme.typography.labelSmall)
             for ((step, icon) in listOf(-1 to "↑", 1 to "↓")) {
-                TextButton(enabled = position + step in order.indices, onClick = {
-                    val copy = order.toMutableList()
-                    copy.add(position + step, copy.removeAt(position))
-                    save("homeOrder", copy.joinToString(","))
-                }) { Text(icon) }
+                TextButton(enabled = position + step in order.indices, onClick = { reorder(step) }) { Text(icon) }
             }
+            Box(Modifier.size(44.dp).semantics { contentDescription = "${homeLabels.getValue(key)} 위치 변경" }
+                .pointerInput(order, key) {
+                    var offset = 0f
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset = 0f },
+                        onDragEnd = { reorder((offset / 48.dp.toPx()).toInt()) },
+                        onDrag = { change, amount -> change.consume(); offset += amount.y }
+                    )
+                }, contentAlignment = Alignment.Center) { Text("≡") }
         }
     }
     TextButton(onClick = {

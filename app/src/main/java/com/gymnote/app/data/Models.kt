@@ -111,7 +111,9 @@ data class WorkoutSet(
     val originalWeight: String? = null,
     val plannedWeightMg: Long? = null,
     val plannedReps: Int? = null,
-    val completionIntervalMs: Long? = null
+    val completionIntervalMs: Long? = null,
+    val startedAt: Long? = null,
+    val actualRestMs: Long? = null
 )
 
 @Entity(indices = [Index("date")])

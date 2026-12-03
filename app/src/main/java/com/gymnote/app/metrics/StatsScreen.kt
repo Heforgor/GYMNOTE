@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymnote.app.data.*
+import com.gymnote.app.training.MuscleMap
+import com.gymnote.app.training.muscles
 import kotlin.math.*
 
 @Composable
@@ -102,6 +104,19 @@ private fun MuscleStats(rows: List<Lift>, unit: String, secondary: Boolean) {
     var mode by remember { mutableStateOf("주동근") }
     val modes = if (secondary) listOf("주동근", "보조근") else listOf("주동근")
     val selected = mode.takeIf { it in modes } ?: "주동근"
+    val days = remember(rows) { rows.map { it.workout.date }.distinct().sorted() }
+    var position by remember(days) { mutableFloatStateOf(days.lastIndex.coerceAtLeast(0).toFloat()) }
+    val day = days.getOrNull(position.roundToInt())
+    if (day != null) {
+        val daily = rows.filter { it.workout.date == day }
+        val prime = daily.flatMap { muscles(it.movement.primaryMuscle) }.toSet()
+        val assist = if (secondary) daily.flatMap { muscles(it.movement.secondaryMuscle) }.toSet() else emptySet()
+        Label("날짜별 사용 근육")
+        MuscleMap(prime, assist)
+        Hint(day)
+        if (days.size > 1) Slider(position, { position = it }, valueRange = 0f..days.lastIndex.toFloat(),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "사용 근육 조회 날짜" })
+    }
     Choices(modes, selected) { mode = it }
     val groups = remember(rows, selected) {
         rows.flatMap { lift ->

@@ -5,6 +5,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val signRelease = providers.gradleProperty("gymnoteSignRelease").map(String::toBoolean).orElse(false)
+
 android {
     namespace = "com.gymnote.app"
     compileSdk = 35
@@ -14,8 +16,8 @@ android {
         applicationId = "com.gymnote.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.9-dev"
+        versionCode = 10
+        versionName = "0.9.1-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -25,6 +27,18 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     sourceSets["androidTest"].assets.srcDir("schemas")
+
+    if (signRelease.get()) {
+        val releaseSigning = signingConfigs.create("approvedRelease") {
+            fun required(name: String): String = providers.environmentVariable(name).orNull
+                ?: error("Missing signing configuration: $name")
+            storeFile = file(required("GYMNOTE_SIGNING_STORE"))
+            storePassword = required("GYMNOTE_SIGNING_STORE_PASSWORD")
+            keyAlias = required("GYMNOTE_SIGNING_ALIAS")
+            keyPassword = required("GYMNOTE_SIGNING_KEY_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = releaseSigning
+    }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }

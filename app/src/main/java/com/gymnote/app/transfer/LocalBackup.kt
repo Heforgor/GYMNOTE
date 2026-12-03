@@ -9,6 +9,7 @@ import com.gymnote.app.data.Setting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -100,10 +101,11 @@ internal object BackupSchedule {
     suspend fun observe(context: Context, db: GymDatabase) {
         val jobs = WorkManager.getInstance(context)
         val dao = db.dao()
-        combine(dao.settings(), dao.workouts()) { settings, workouts ->
-            settings.associate { it.key to it.value } to workouts.filter { it.status == "FINISHED" && it.deletedAt == null }
-                .maxOfOrNull { it.endedAt ?: it.updatedAt }
-        }.collect { (options, recent) ->
+        val keys = setOf(FOLDER_URI, DRIVE_FOLDER, "backupDaily", "backupAfterWorkout",
+            "_device:lastScheduledFinish", "_device:driveAuto", "_device:driveWifiOnly")
+        combine(dao.settings(), dao.latestFinished()) { settings, mostRecent ->
+            settings.filter { it.key in keys }.associate { it.key to it.value } to mostRecent
+        }.distinctUntilChanged().collect { (options, recent) ->
             val folder = options[FOLDER_URI].orEmpty()
             val configured = folder.isNotBlank()
             val drive = !options[DRIVE_FOLDER].isNullOrBlank() && options["_device:driveAuto"] == "true"

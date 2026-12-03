@@ -51,8 +51,9 @@ class DatabaseTest {
             }
             migrations.runMigrationsAndValidate(name, 2, true, GymDatabase.migration1To2).close()
             migrations.runMigrationsAndValidate(name, 3, true, GymDatabase.migration2To3).close()
+            migrations.runMigrationsAndValidate(name, 4, true, GymDatabase.migration3To4).close()
             val db = Room.databaseBuilder(context, GymDatabase::class.java, name)
-                .addMigrations(GymDatabase.migration1To2, GymDatabase.migration2To3).build()
+                .addMigrations(GymDatabase.migration1To2, GymDatabase.migration2To3, GymDatabase.migration3To4).build()
             try {
                 assertEquals("light", db.dao().setting("theme"))
                 assertEquals("2026-12-03", db.dao().workout("workout")?.date)

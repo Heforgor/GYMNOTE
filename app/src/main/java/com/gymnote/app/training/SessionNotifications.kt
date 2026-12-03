@@ -70,10 +70,10 @@ internal object SessionNotifications {
         val rest = row?.restRemaining(wall, mono, boot)
         if (row?.status == "ACTIVE" && row.timerEndsAt != null && rest != null && rest > 0) {
             val deadline = mono + rest
-            val exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
-            val scheduled = exact && runCatching {
-                alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, pending)
-            }.isSuccess
+            val scheduled = if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+                runCatching { alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, pending) }
+                    .isSuccess
+            } else false
             if (!scheduled) alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, pending)
         }
         if (row == null || row.status !in listOf("ACTIVE", "PAUSED") || !allowed(context) || !showProgress) {

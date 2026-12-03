@@ -19,7 +19,7 @@ class WorkoutPersistenceTest {
 
     private suspend fun <T> withDatabase(file: String, block: suspend (GymDatabase) -> T): T {
         val db = Room.databaseBuilder(context, GymDatabase::class.java, file)
-            .addMigrations(GymDatabase.migration1To2, GymDatabase.migration2To3).build()
+            .addMigrations(GymDatabase.migration1To2, GymDatabase.migration2To3, GymDatabase.migration3To4).build()
         try {
             return block(db)
         } finally {
@@ -59,6 +59,10 @@ class WorkoutPersistenceTest {
                 assertEquals(clock + 60_000, db.dao().active()?.timerEndsAt)
                 clock += 15_000
                 mono += 15_000
+                val next = db.dao().items(id)[1]
+                repo.markNextSetStarted(id, next.id)
+                assertEquals(95_000L, db.dao().rows(next.id).single().actualRestMs)
+                assertNull(db.dao().active()?.timerEndsAt)
                 assertTrue(repo.finish(id))
                 assertFalse(repo.finish(id))
             }

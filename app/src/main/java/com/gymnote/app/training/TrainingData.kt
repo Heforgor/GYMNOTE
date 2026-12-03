@@ -50,7 +50,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
         val source = rows.getOrNull(p) ?: rows.lastOrNull() ?: WorkoutSet(instanceId = itemId)
         for ((index, row) in rows.withIndex()) if (index >= p) dao.save(row.copy(position = index + 1))
         dao.save(source.copy(id = UUID.randomUUID().toString(), position = p, done = false, completedAt = null,
-            completionIntervalMs = null, rpe = null))
+            completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = null))
         dao.instance(itemId)?.let { dao.reviseRoutine(it.workoutId, System.currentTimeMillis()) }
     }
     suspend fun deleteSet(id: String): WorkoutSet? = db.withTransaction {

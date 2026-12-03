@@ -66,8 +66,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     val settings by remember(db) { db.dao().settings() }.collectAsStateWithLifecycle(emptyList())
     val options = remember(settings) { settings.associate { it.key to it.value } }
     val context = LocalContext.current
-    val workouts by remember(db) { db.dao().workouts() }.collectAsStateWithLifecycle(emptyList())
-    val active = workouts.firstOrNull { it.activeSlot == 1 }
+    val active by remember(db) { db.dao().activeWorkout() }.collectAsStateWithLifecycle(null)
     var permissionRevision by remember { mutableIntStateOf(0) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permissionRevision++ }
     var resumeSignal by rememberSaveable { mutableIntStateOf(0) }
@@ -163,9 +162,8 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                     }
                 }
                 if (route.isEmpty() && !trainingFocused && !historyFocused && !bodyFocused) {
-                    if (selected != 0 && active != null) SessionMiniBar(db, active) {
-                        selected = 0
-                        resumeSignal++
+                    if (selected != 0) active?.let { workout ->
+                        SessionMiniBar(db, workout) { selected = 0; resumeSignal++ }
                     }
                     TabBar(selected) { selected = it }
                 }

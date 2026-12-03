@@ -142,8 +142,12 @@ internal class BackupStore(private val context: Context, private val db: GymData
                 val header = JSONArray(reader.readLine() ?: error("빈 테이블입니다."))
                 val fields = List(header.length()) { header.getString(it) }
                 val local = sql.query("SELECT * FROM `$table` LIMIT 0").use { it.columnNames.toList() }
-                val expected = if (table == "Workout" && snapshot.manifest.getInt("schemaVersion") < 3)
-                    local.toSet() - "timerMonotonicMs" else local.toSet()
+                val schema = snapshot.manifest.getInt("schemaVersion")
+                val expected = when {
+                    table == "Workout" && schema < 3 -> local.toSet() - "timerMonotonicMs"
+                    table == "WorkoutSet" && schema < 4 -> local.toSet() - setOf("startedAt", "actualRestMs")
+                    else -> local.toSet()
+                }
                 require(fields.size == expected.size && fields.toSet() == expected) { "스키마 열이 다릅니다. 앱 버전을 확인하세요." }
                 val columns = fields.joinToString(",") { "`$it`" }
                 val markers = fields.joinToString(",") { "?" }

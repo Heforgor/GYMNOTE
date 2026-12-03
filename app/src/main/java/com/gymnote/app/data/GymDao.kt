@@ -46,6 +46,10 @@ abstract class GymDao {
     abstract suspend fun rows(instanceId: String): List<WorkoutSet>
     @Query("SELECT * FROM Workout WHERE activeSlot=1 LIMIT 1")
     abstract suspend fun active(): Workout?
+    @Query("SELECT * FROM Workout WHERE activeSlot=1 LIMIT 1")
+    abstract fun activeWorkout(): Flow<Workout?>
+    @Query("SELECT MAX(COALESCE(endedAt, updatedAt)) FROM Workout WHERE status='FINISHED' AND deletedAt IS NULL")
+    abstract fun latestFinished(): Flow<Long?>
     @Query("SELECT * FROM Gym WHERE isDefault=1 ORDER BY id LIMIT 1")
     abstract suspend fun defaultGym(): Gym?
     @Query("SELECT value FROM Setting WHERE `key`=:key")

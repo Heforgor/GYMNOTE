@@ -30,7 +30,7 @@ internal class SmartTraining(private val db: GymDatabase) {
             dao.save(source.copy(
                 id = current?.id ?: newId(), instanceId = item.id,
                 position = current?.position ?: (before.maxOfOrNull { it.position } ?: -1) + index - open.size + 1,
-                done = false, completedAt = null, completionIntervalMs = null, rpe = null
+                done = false, completedAt = null, completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = null
             ))
         }
         before

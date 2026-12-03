@@ -62,7 +62,11 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     var handledSignal by rememberSaveable { mutableIntStateOf(0) }
     val selected = workouts.find { it.id == workoutId }
     val routine = routines.find { it.id == routineMenuId }
-    val sessionItems = items.filter { it.workoutId == workoutId }
+    val sessionItems = remember(items, workoutId) { items.filter { it.workoutId == workoutId } }
+    val sessionSets = remember(sessionItems, rows) {
+        val ids = sessionItems.map { it.id }.toSet()
+        rows.filter { it.instanceId in ids }
+    }
     val item = sessionItems.find { it.id == itemId }
 
     LaunchedEffect(page) { onFocusChange(page != "home") }
@@ -75,7 +79,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         }
     }
     BackHandler(page != "home", onBack = ::back)
-    fun open(row: Workout) {
+    fun openWorkout(row: Workout) {
         workoutId = row.id
         itemId = row.activeInstanceId
         page = "overview"
@@ -83,7 +87,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     LaunchedEffect(resumeSignal, active?.id) {
         if (resumeSignal > handledSignal && active != null) {
             handledSignal = resumeSignal
-            open(active)
+            openWorkout(active)
         }
     }
     fun create(source: Workout?) {
@@ -106,7 +110,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     when (page) {
         "home" -> HomeScreen(db,
             routines.sortedByDescending { routineRow -> history.firstOrNull { it.routineId == routineRow.id }?.createdAt ?: routineRow.createdAt },
-            history, items, rows, active, ::open, ::create, { homeMenu = true }, { routineMenuId = it.id }
+            history, items, rows, active, ::openWorkout, ::create, { homeMenu = true }, { routineMenuId = it.id }
         )
         "pick-routine" -> ExercisePicker(db, ::back, onAdd = { ids ->
             write {
@@ -141,7 +145,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         }
         "overview" -> selected?.let { row ->
             val isRoutine = row.status == "ROUTINE"
-            OverviewScreen(row, sessionItems, rows, ::back, ::selectItem,
+            OverviewScreen(row, sessionItems, sessionSets, ::back, ::selectItem,
                 add = { returnPage = page; page = "pick-overview" },
                 primary = {
                     when (row.status) {
@@ -168,7 +172,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         "sets" -> if (selected != null && item != null) {
             val current = item
             WorkoutEntry(
-                selected, current, sessionItems, rows, repo, edits, ::back,
+                selected, current, sessionItems, sessionSets, repo, edits, ::back,
                 advance = { row ->
                     val index = sessionItems.indexOfFirst { it.id == current.id }
                     val next = sessionItems.drop(index + 1).firstOrNull { !row || rows.any { set ->
@@ -231,7 +235,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
             text = { Text("${active?.title.orEmpty()}을 이어서 할 수 있습니다. 새로 시작하면 현재 운동을 중단합니다.") },
             confirmButton = { TextButton(onClick = {
                 confirm = ""
-                active?.let(::open)
+                active?.let(::openWorkout)
             }) { Text("이어하기") } },
             dismissButton = { TextButton(onClick = { confirm = "replace-confirm" }) { Text("중단 후 새 운동") } }
         )
@@ -245,7 +249,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
             }
         }, "새 운동")
         "finish" -> selected?.let { row ->
-            val count = rows.count { it.done && sessionItems.any { item -> item.id == it.instanceId } }
+            val count = sessionSets.count { it.done }
             AlertDialog(onDismissRequest = { confirm = "" }, title = { Text("운동 완료") }, text = {
                 Column {
                     Text(if (count == 0) "완료한 세트가 없습니다. 이 운동을 저장하시겠습니까?"
@@ -342,57 +346,57 @@ private fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             for (widget in homeOrder(options)) when (widget) {
                 "weekly" -> if (options["home:weekly"] != "false") {
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    Text("이번 주", style = MaterialTheme.typography.titleMedium)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        for (day in 0..6) {
-                            val date = first.plusDays(day.toLong())
-                            val checked = week.any { it.date == date.toString() }
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(listOf("월", "화", "수", "목", "금", "토", "일")[date.dayOfWeek.value - 1],
-                                    style = MaterialTheme.typography.labelSmall)
-                                Text(if (checked) "●" else "○",
-                                    color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                            Text("이번 주", style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                for (day in 0..6) {
+                                    val date = first.plusDays(day.toLong())
+                                    val checked = week.any { it.date == date.toString() }
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(listOf("월", "화", "수", "목", "금", "토", "일")[date.dayOfWeek.value - 1],
+                                            style = MaterialTheme.typography.labelSmall)
+                                        Text(if (checked) "●" else "○",
+                                            color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
+                            val unit = options["unit"] ?: "kg"
+                            Text("${week.size}회  ·  ${week.sumOf { it.elapsedMs } / 60_000}분  ·  ${displayWeight((volume * 1_000_000).toLong(), unit)} $unit",
+                                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 5.dp))
                         }
                     }
-                    val unit = options["unit"] ?: "kg"
-                    Text("${week.size}회  ·  ${week.sumOf { it.elapsedMs } / 60_000}분  ·  ${displayWeight((volume * 1_000_000).toLong(), unit)} $unit",
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 5.dp))
-                }
-            }
                 }
                 "routines" -> {
-            item { Text("내 루틴", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
-            if (routines.isEmpty()) item { Text("저장된 루틴이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
-            items(routines, key = { it.id }) { row ->
-                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(6.dp))
-                    .clickable { open(row) }.padding(start = 12.dp, end = 3.dp).heightIn(min = 61.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("ϟ", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
-                    Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
-                        Text(row.title, fontWeight = FontWeight.SemiBold)
-                        val recent = history.firstOrNull { it.routineId == row.id }
-                        Text("${exercises.count { it.workoutId == row.id }}종목 · ${recent?.date ?: "기록 없음"}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    item { Text("내 루틴", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
+                    if (routines.isEmpty()) item { Text("저장된 루틴이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
+                    items(routines, key = { it.id }) { row ->
+                        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(6.dp))
+                            .clickable { open(row) }.padding(start = 12.dp, end = 3.dp).heightIn(min = 61.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("ϟ", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+                            Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
+                                Text(row.title, fontWeight = FontWeight.SemiBold)
+                                val recent = history.firstOrNull { it.routineId == row.id }
+                                Text("${exercises.count { it.workoutId == row.id }}종목 · ${recent?.date ?: "기록 없음"}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { more(row) }) { Text("•••") }
+                        }
                     }
-                    TextButton(onClick = { more(row) }) { Text("•••") }
-                }
-            }
                 }
                 "recent" -> if (options["home:recent"] != "false") {
-            item { Text("최근 운동", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
-            if (history.isEmpty()) item { Text("완료한 운동이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
-            items(history.take(4), key = { it.id }) { row ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(row.title, fontWeight = FontWeight.Medium)
-                        Text(row.date, style = MaterialTheme.typography.bodySmall)
+                    item { Text("최근 운동", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
+                    if (history.isEmpty()) item { Text("완료한 운동이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
+                    items(history.take(4), key = { it.id }) { row ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(row.title, fontWeight = FontWeight.Medium)
+                                Text(row.date, style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { start(row) }) { Text("다시 시작") }
+                        }
                     }
-                    TextButton(onClick = { start(row) }) { Text("다시 시작") }
-                }
-            }
                 }
                 "goals" -> if (options["home:goals"] == "true") item { GoalSummary(db, compact = true) }
             }
