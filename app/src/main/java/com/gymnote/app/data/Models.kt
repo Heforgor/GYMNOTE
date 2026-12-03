@@ -29,7 +29,10 @@ data class Exercise(
     val updatedAt: Long = createdAt
 )
 
-@Entity(indices = [Index("date", "status", "deletedAt"), Index("routineId"), Index("gymId"), Index("activeSlot", unique = true)])
+@Entity(indices = [
+    Index("date", "status", "deletedAt"), Index("routineId"), Index("gymId"),
+    Index("gymId", "status", "deletedAt", "date"), Index("activeSlot", unique = true)
+])
 data class Workout(
     @PrimaryKey val id: String = newId(),
     val title: String,
