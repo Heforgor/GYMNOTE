@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
 import com.gymnote.app.data.*
+import com.gymnote.app.history.WorkoutResultScreen
 import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
@@ -46,6 +47,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     var itemId by rememberSaveable { mutableStateOf<String?>(null) }
     var returnPage by rememberSaveable { mutableStateOf("overview") }
     var confirm by remember { mutableStateOf("") }
+    var makeRoutine by rememberSaveable { mutableStateOf(false) }
     var homeMenu by remember { mutableStateOf(false) }
     var routineMenuId by rememberSaveable { mutableStateOf<String?>(null) }
     var editRoutine by rememberSaveable { mutableStateOf("") }
@@ -139,7 +141,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                     when (row.status) {
                         "ROUTINE" -> create(row)
                         "DRAFT" -> confirm = "start"
-                        else -> confirm = "finish"
+                        else -> { makeRoutine = false; confirm = "finish" }
                     }
                 },
                 stop = { confirm = "discard" },
@@ -173,18 +175,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                 add = { returnPage = "sets"; page = "pick-overview" }
             )
         }
-        "result" -> selected?.let { row ->
-            val completed = rows.filter { set -> set.done && sessionItems.any { it.id == set.instanceId } }
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                TitleBar("운동 완료", ::back)
-                Text(row.title, style = MaterialTheme.typography.titleLarge)
-                Text("${row.date} · ${elapsed(row.elapsedMs)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(24.dp))
-                Text("${sessionItems.size}종목 · ${completed.size}세트 · ${completed.sumOf { it.reps ?: 0 }}회")
-                Spacer(Modifier.weight(1f))
-                Solid("홈으로", ::back, Modifier.fillMaxWidth().padding(vertical = 8.dp))
-            }
-        }
+        "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back) }
     }
 
     if (homeMenu) Options("루틴 추가", { homeMenu = false }) {
@@ -247,10 +238,21 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         }, "새 운동")
         "finish" -> selected?.let { row ->
             val count = rows.count { it.done && sessionItems.any { item -> item.id == it.instanceId } }
-            Confirm("운동 완료", if (count == 0) "완료한 세트가 없습니다. 이 운동을 저장하시겠습니까?"
-                else "${count}개 완료 세트를 포함해 운동을 저장하시겠습니까?", { confirm = "" }, {
-                write { repo.finish(row.id); confirm = ""; page = "result" }
-            }, "저장")
+            AlertDialog(onDismissRequest = { confirm = "" }, title = { Text("운동 완료") }, text = {
+                Column {
+                    Text(if (count == 0) "완료한 세트가 없습니다. 이 운동을 저장하시겠습니까?"
+                        else "${count}개 완료 세트를 포함해 운동을 저장하시겠습니까?")
+                    if (row.routineId == null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(makeRoutine, { makeRoutine = it })
+                        Text("루틴 만들기")
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = { write {
+                val saved = repo.finish(row.id)
+                confirm = ""
+                page = "result"
+                if (saved && makeRoutine) repo.copyRoutine(row.id, row.title)
+            } }) { Text("저장") } }, dismissButton = { TextButton(onClick = { confirm = "" }) { Text("취소") } })
         }
     }
 }

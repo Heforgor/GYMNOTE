@@ -90,6 +90,21 @@ abstract class GymDao {
     @Query("UPDATE Exercise SET deletedAt = :now, updatedAt = :now WHERE id = :id AND custom AND deletedAt IS NULL")
     abstract suspend fun archiveCustomExercise(id: String, now: Long)
 
+    @Query("UPDATE Workout SET deletedAt = NULL, updatedAt = :now WHERE id = :id AND deletedAt = :stamp AND status IN ('FINISHED','ROUTINE')")
+    abstract suspend fun restoreWorkout(id: String, stamp: Long, now: Long): Int
+    @Query("UPDATE Exercise SET deletedAt = NULL, updatedAt = :now WHERE id = :id AND deletedAt = :stamp AND custom")
+    abstract suspend fun restoreExercise(id: String, stamp: Long, now: Long): Int
+    @Query("UPDATE Note SET deletedAt = NULL WHERE id = :id AND deletedAt = :stamp")
+    abstract suspend fun restoreNote(id: String, stamp: Long): Int
+    @Query("UPDATE BodyRecord SET deletedAt = NULL WHERE id = :id AND deletedAt = :stamp")
+    abstract suspend fun restoreBody(id: String, stamp: Long): Int
+    @Query("DELETE FROM Workout WHERE id = :id AND deletedAt = :stamp AND status IN ('FINISHED','ROUTINE')")
+    abstract suspend fun purgeWorkout(id: String, stamp: Long)
+    @Query("DELETE FROM Note WHERE id = :id AND deletedAt = :stamp")
+    abstract suspend fun purgeNote(id: String, stamp: Long)
+    @Query("DELETE FROM BodyRecord WHERE id = :id AND deletedAt = :stamp")
+    abstract suspend fun purgeBody(id: String, stamp: Long)
+
     @Query("DELETE FROM WorkoutSet WHERE id=:id")
     abstract suspend fun deleteSet(id: String)
     @Query("DELETE FROM WorkoutExercise WHERE id=:id")

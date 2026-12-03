@@ -33,6 +33,8 @@ import com.gymnote.app.training.CatalogScreen
 import com.gymnote.app.training.TrainingScreen
 import com.gymnote.app.training.SessionNotifications
 import com.gymnote.app.training.SessionMiniBar
+import com.gymnote.app.history.HistoryScreen
+import com.gymnote.app.history.TrashScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -67,6 +69,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var route by rememberSaveable { mutableStateOf("") }
     var trainingFocused by rememberSaveable { mutableStateOf(false) }
+    var historyFocused by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
 
     LaunchedEffect(active?.id, active?.status, options["notificationPermissionAsked"]) {
@@ -115,12 +118,22 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                             }
                         }
                         "catalog" -> CatalogScreen(db) { route = "" }
+                        "trash" -> TrashScreen(db) { route = "" }
                         else -> {
-                            if (selected == 0) TrainingScreen(db, resumeSignal) { trainingFocused = it }
-                            else PageTitle(tabNames[selected])
+                            when (selected) {
+                                0 -> TrainingScreen(db, resumeSignal) { trainingFocused = it }
+                                1 -> HistoryScreen(db, onResumeWorkout = {
+                                    selected = 0
+                                    resumeSignal++
+                                }) { historyFocused = it }
+                                else -> PageTitle(tabNames[selected])
+                            }
                             if (selected == 4) {
                                 TextButton(onClick = { route = "catalog" }, modifier = Modifier.padding(horizontal = 8.dp)) {
                                     Text("운동 목록")
+                                }
+                                TextButton(onClick = { route = "trash" }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text("휴지통")
                                 }
                                 TextButton(onClick = { route = "settings" }, modifier = Modifier.padding(horizontal = 8.dp)) {
                                     Text("설정")
@@ -129,7 +142,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                         }
                     }
                 }
-                if (route.isEmpty() && !trainingFocused) {
+                if (route.isEmpty() && !trainingFocused && !historyFocused) {
                     if (selected != 0 && active != null) SessionMiniBar(db, active) {
                         selected = 0
                         resumeSignal++
