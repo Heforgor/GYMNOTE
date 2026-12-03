@@ -58,6 +58,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     var selectedSource by rememberSaveable { mutableStateOf<String?>(null) }
     var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
     var changes by remember { mutableStateOf(emptyList<String>()) }
+    var prBanner by remember { mutableStateOf<String?>(null) }
     var choosePlace by remember { mutableStateOf(false) }
     var handledSignal by rememberSaveable { mutableIntStateOf(0) }
     val selected = workouts.find { it.id == workoutId }
@@ -107,87 +108,102 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         page = "sets"
         write { edits.changeWorkout(row.workoutId) { it.copy(activeInstanceId = row.id) } }
     }
-    when (page) {
-        "home" -> HomeScreen(db,
-            routines.sortedByDescending { routineRow -> history.firstOrNull { it.routineId == routineRow.id }?.createdAt ?: routineRow.createdAt },
-            history, items, rows, active, ::openWorkout, ::create, { homeMenu = true }, { routineMenuId = it.id }
-        )
-        "pick-routine" -> ExercisePicker(db, ::back, onAdd = { ids ->
-            write {
-                workoutId = repo.createRoutine(defaultTitle(), ids)
-                page = "overview"
-            }
-        })
-        "pick-overview" -> ExercisePicker(db, ::back, onAdd = { ids ->
-            workoutId?.let { id -> write { repo.addExercises(id, ids); page = returnPage } }
-        })
-        "replace-exercise" -> ExercisePicker(db, ::back, single = true, onAdd = { ids ->
-            sessionItems.find { it.id == replacingId }?.let { item ->
-                write {
-                    edits.replace(item, ids.single())
-                    page = returnPage
-                }
-            }
-        })
-        "from-history" -> Column(Modifier.fillMaxSize()) {
-            TitleBar("기록에서 불러오기", ::back)
-            LazyColumn {
-                if (history.isEmpty()) item { Text("완료한 운동이 없습니다", Modifier.padding(16.dp)) }
-                items(history, key = { it.id }) { row ->
-                    PickLine(row.title, {
-                        write {
-                            workoutId = repo.copyRoutine(row.id, row.title)
-                            page = "overview"
-                        }
-                    }, row.date)
-                }
-            }
+    LaunchedEffect(prBanner) {
+        if (prBanner != null) {
+            delay(3500)
+            prBanner = null
         }
-        "overview" -> selected?.let { row ->
-            val isRoutine = row.status == "ROUTINE"
-            OverviewScreen(row, sessionItems, sessionSets, ::back, ::selectItem,
-                add = { returnPage = page; page = "pick-overview" },
-                primary = {
-                    when (row.status) {
-                        "ROUTINE" -> create(row)
-                        "DRAFT" -> confirm = "start"
-                        else -> { makeRoutine = false; confirm = "finish" }
+    }
+    Column(Modifier.fillMaxSize()) {
+        prBanner?.let {
+            Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(9.dp),
+                color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodySmall)
+        }
+        Box(Modifier.weight(1f)) {
+            when (page) {
+                "home" -> HomeScreen(db,
+                    routines.sortedByDescending { routineRow -> history.firstOrNull { it.routineId == routineRow.id }?.createdAt ?: routineRow.createdAt },
+                    history, items, rows, active, ::openWorkout, ::create, { homeMenu = true }, { routineMenuId = it.id }
+                )
+                "pick-routine" -> ExercisePicker(db, ::back, onAdd = { ids ->
+                    write {
+                        workoutId = repo.createRoutine(defaultTitle(), ids)
+                        page = "overview"
                     }
-                },
-                stop = { confirm = "discard" },
-                rename = { title -> write { edits.changeWorkout(row.id) { it.copy(title = title) } } },
-                routine = isRoutine,
-                place = gyms.find { it.id == row.gymId }?.name ?: "장소 미지정",
-                choosePlace = { choosePlace = true }.takeIf { row.status == "DRAFT" && gyms.isNotEmpty() },
-                move = { exercise, offset -> write { edits.move(exercise, offset) } },
-                link = { exercise -> write { edits.link(exercise) } },
-                remove = { exercise -> write { edits.remove(exercise) } },
-                replace = { exercise ->
-                    replacingId = exercise.id
-                    returnPage = "overview"
-                    page = "replace-exercise"
-                },
-                pause = { write { if (row.status == "PAUSED") repo.resume(row.id) else repo.pause(row.id) } })
+                })
+                "pick-overview" -> ExercisePicker(db, ::back, onAdd = { ids ->
+                    workoutId?.let { id -> write { repo.addExercises(id, ids); page = returnPage } }
+                })
+                "replace-exercise" -> ExercisePicker(db, ::back, single = true, onAdd = { ids ->
+                    sessionItems.find { it.id == replacingId }?.let { item ->
+                        write {
+                            edits.replace(item, ids.single())
+                            page = returnPage
+                        }
+                    }
+                })
+                "from-history" -> Column(Modifier.fillMaxSize()) {
+                    TitleBar("기록에서 불러오기", ::back)
+                    LazyColumn {
+                        if (history.isEmpty()) item { Text("완료한 운동이 없습니다", Modifier.padding(16.dp)) }
+                        items(history, key = { it.id }) { row ->
+                            PickLine(row.title, {
+                                write {
+                                    workoutId = repo.copyRoutine(row.id, row.title)
+                                    page = "overview"
+                                }
+                            }, row.date)
+                        }
+                    }
+                }
+                "overview" -> selected?.let { row ->
+                    val isRoutine = row.status == "ROUTINE"
+                    OverviewScreen(row, sessionItems, sessionSets, ::back, ::selectItem,
+                        add = { returnPage = page; page = "pick-overview" },
+                        primary = {
+                            when (row.status) {
+                                "ROUTINE" -> create(row)
+                                "DRAFT" -> confirm = "start"
+                                else -> { makeRoutine = false; confirm = "finish" }
+                            }
+                        },
+                        stop = { confirm = "discard" },
+                        rename = { title -> write { edits.changeWorkout(row.id) { it.copy(title = title) } } },
+                        routine = isRoutine,
+                        place = gyms.find { it.id == row.gymId }?.name ?: "장소 미지정",
+                        choosePlace = { choosePlace = true }.takeIf { row.status == "DRAFT" && gyms.isNotEmpty() },
+                        move = { exercise, offset -> write { edits.move(exercise, offset) } },
+                        link = { exercise -> write { edits.link(exercise) } },
+                        remove = { exercise -> write { edits.remove(exercise) } },
+                        replace = { exercise ->
+                            replacingId = exercise.id
+                            returnPage = "overview"
+                            page = "replace-exercise"
+                        },
+                        pause = { write { if (row.status == "PAUSED") repo.resume(row.id) else repo.pause(row.id) } })
+                }
+                "sets" -> if (selected != null && item != null) {
+                    val current = item
+                    WorkoutEntry(
+                        selected, current, sessionItems, sessionSets, repo, edits, ::back,
+                        advance = { row ->
+                            val index = sessionItems.indexOfFirst { it.id == current.id }
+                            val next = sessionItems.drop(index + 1).firstOrNull { !row || rows.any { set ->
+                                set.instanceId == it.id && !set.done
+                            } }
+                            if (next == null) page = "overview" else selectItem(next)
+                        },
+                        previous = {
+                            sessionItems.getOrNull(sessionItems.indexOfFirst { it.id == current.id } - 1)?.let(::selectItem)
+                        },
+                        selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
+                        notifyPr = { prBanner = it },
+                        add = { returnPage = "sets"; page = "pick-overview" }
+                    )
+                }
+                "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back) }
+            }
         }
-        "sets" -> if (selected != null && item != null) {
-            val current = item
-            WorkoutEntry(
-                selected, current, sessionItems, sessionSets, repo, edits, ::back,
-                advance = { row ->
-                    val index = sessionItems.indexOfFirst { it.id == current.id }
-                    val next = sessionItems.drop(index + 1).firstOrNull { !row || rows.any { set ->
-                        set.instanceId == it.id && !set.done
-                    } }
-                    if (next == null) page = "overview" else selectItem(next)
-                },
-                previous = {
-                    sessionItems.getOrNull(sessionItems.indexOfFirst { it.id == current.id } - 1)?.let(::selectItem)
-                },
-                selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
-                add = { returnPage = "sets"; page = "pick-overview" }
-            )
-        }
-        "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back) }
     }
 
     if (homeMenu) Options("루틴 추가", { homeMenu = false }) {

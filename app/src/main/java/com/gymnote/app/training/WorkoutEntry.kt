@@ -33,7 +33,8 @@ import kotlinx.coroutines.delay
 internal fun WorkoutEntry(
     workout: Workout, item: WorkoutExercise, allItems: List<WorkoutExercise>, allSets: List<WorkoutSet>,
     repo: GymRepository, edits: TrainingEdits, back: () -> Unit,
-    advance: (Boolean) -> Unit, previous: () -> Unit, selectItem: (String) -> Unit, add: () -> Unit
+    advance: (Boolean) -> Unit, previous: () -> Unit, selectItem: (String) -> Unit,
+    notifyPr: (String) -> Unit, add: () -> Unit
 ) {
     val options = LocalOptions.current
     val write = rememberWrite()
@@ -56,6 +57,7 @@ internal fun WorkoutEntry(
     var tips by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val smart = remember(repo.db) { SmartTraining(repo.db) }
+    val records = remember(repo.db) { LiveRecords(repo.db) }
     val gyms by remember(repo.db) { repo.dao.gyms() }.collectAsStateWithLifecycle(emptyList())
     var showPrior by rememberSaveable(current) { mutableStateOf(false) }
     var otherPlace by rememberSaveable(current) { mutableStateOf(false) }
@@ -135,6 +137,7 @@ internal fun WorkoutEntry(
         if (options["autoNext"] != "false") advance(true)
     }
     suspend fun navigateAfterCompletion() {
+        records.afterCompletion(item)?.let(notifyPr)
         val target = repo.dao.workout(workout.id)?.activeInstanceId
         if (item.groupId != null && target != null && current != target) {
             fieldId = null

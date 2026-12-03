@@ -1,6 +1,7 @@
 package com.gymnote.app.data
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -8,6 +9,8 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+
+data class CompletedSet(@Embedded val set: WorkoutSet, val parentWorkoutId: String)
 
 @Dao
 abstract class GymDao {
@@ -66,6 +69,12 @@ abstract class GymDao {
         AND i.weightMode=:weightMode AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.instanceId=i.id AND s.done=1)
         ORDER BY w.date DESC, COALESCE(w.endedAt,w.createdAt) DESC, i.position DESC LIMIT 1""")
     abstract suspend fun previousDifferentPlace(exerciseId: String, gymId: String?, weightMode: String): WorkoutExercise?
+
+    @Query("""SELECT s.*, w.id AS parentWorkoutId FROM WorkoutSet s
+        JOIN WorkoutExercise i ON s.instanceId=i.id JOIN Workout w ON i.workoutId=w.id
+        WHERE i.exerciseId=:exerciseId AND i.weightMode=:mode AND s.done=1
+        AND w.status='FINISHED' AND w.deletedAt IS NULL AND (:placeScoped=0 OR w.gymId IS :gymId)""")
+    abstract suspend fun completedMovementSets(exerciseId: String, mode: String, gymId: String?, placeScoped: Boolean): List<CompletedSet>
 
     @Query("""SELECT COUNT(*) FROM WorkoutSet s JOIN WorkoutExercise i ON i.id=s.instanceId
         WHERE i.workoutId=:workoutId AND s.done=0""")

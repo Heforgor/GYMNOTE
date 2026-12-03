@@ -67,6 +67,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle("운동 중 화면 켜짐", enabled(options, "keepScreen"), { save("keepScreen", it.toString()) })
                 }
                 "알림" -> {
+                    PrefToggle("최고기록 알림", enabled(options, "prNotice"), { save("prNotice", it.toString()) })
                     PrefToggle("운동 진행 상태", enabled(options, "sessionNotice"), { save("sessionNotice", it.toString()) })
                     PrefToggle("휴식 종료 알림", enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
                     PrefToggle("종료 진동", enabled(options, "timerVibration"), { save("timerVibration", it.toString()) })
@@ -128,6 +129,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle("드랍 포함", enabled(options, "includeDrop"), { save("includeDrop", it.toString()) })
                     PrefToggle("보조근 표시", enabled(options, "includeSecondary"), { save("includeSecondary", it.toString()) })
                     PrefToggle("이전 기간 비교", enabled(options, "comparePeriod"), { save("comparePeriod", it.toString()) })
+                    PrefToggle("최고기록을 장소별로 비교", enabled(options, "prByGym"), { save("prByGym", it.toString()) })
                 }
                 "앱 정보" -> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
