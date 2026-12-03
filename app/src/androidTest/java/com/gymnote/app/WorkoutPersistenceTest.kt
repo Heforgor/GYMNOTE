@@ -19,7 +19,7 @@ class WorkoutPersistenceTest {
 
     private suspend fun <T> withDatabase(file: String, block: suspend (GymDatabase) -> T): T {
         val db = Room.databaseBuilder(context, GymDatabase::class.java, file)
-            .addMigrations(GymDatabase.migration1To2).build()
+            .addMigrations(GymDatabase.migration1To2, GymDatabase.migration2To3).build()
         try {
             return block(db)
         } finally {

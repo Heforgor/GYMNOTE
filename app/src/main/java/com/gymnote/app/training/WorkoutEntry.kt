@@ -13,18 +13,21 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gymnote.app.data.*
 import com.gymnote.app.ui.LocalOptions
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WorkoutEntry(
     workout: Workout, item: WorkoutExercise, allItems: List<WorkoutExercise>, allSets: List<WorkoutSet>,
     repo: GymRepository, edits: TrainingEdits, back: () -> Unit,
-    advance: (Boolean) -> Unit, previous: () -> Unit, add: () -> Unit
+    advance: (Boolean) -> Unit, previous: () -> Unit, selectItem: (String) -> Unit, add: () -> Unit
 ) {
     val options = LocalOptions.current
     val write = rememberWrite()
@@ -39,6 +42,16 @@ internal fun WorkoutEntry(
     var showMenu by remember { mutableStateOf(false) }
     var setMenu by remember { mutableStateOf<WorkoutSet?>(null) }
     var deleteSet by remember { mutableStateOf<WorkoutSet?>(null) }
+    var detailSet by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var noteOpen by rememberSaveable(current) { mutableStateOf(false) }
+    var pinnedVisible by rememberSaveable(current) { mutableStateOf(false) }
+    var details by rememberSaveable(current) { mutableStateOf(false) }
+    var tips by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val notes by remember(repo.db) { repo.dao.notes() }.collectAsStateWithLifecycle(emptyList())
+    val exerciseNotes = notes.filter { it.exerciseId == item.exerciseId && it.deletedAt == null }
+    val context = LocalContext.current
+    val boot = remember(context) { deviceBootCount(context) }
     var error by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val restSeconds = options["restSeconds"]?.toIntOrNull()?.coerceIn(0, 600) ?: 60
@@ -87,6 +100,22 @@ internal fun WorkoutEntry(
         fieldId = null
         if (options["autoNext"] != "false") advance(true)
     }
+    suspend fun navigateAfterCompletion() {
+        val target = repo.dao.workout(workout.id)?.activeInstanceId
+        if (item.groupId != null && target != null && current != target) {
+            fieldId = null
+            selectItem(target)
+        } else if (repo.dao.rows(item.id).all { it.done }) completed()
+    }
+    fun remove(row: WorkoutSet) = write {
+        val removed = edits.deleteSet(row.id)
+        if (removed != null) {
+            if (fieldId == row.id) fieldId = null
+            if (snackbar.showSnackbar("세트를 삭제했습니다.", "실행 취소", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                edits.restoreSet(removed)
+            }
+        }
+    }
     BackHandler(fieldId != null) { fieldId = null }
 
     val done = sets.filter { countsSet(it, options) }
@@ -102,11 +131,11 @@ internal fun WorkoutEntry(
     }.maxOrNull()
     val completedAll = allSets.count { it.done && allItems.any { item -> item.id == it.instanceId } }
     val total = allSets.count { row -> allItems.any { it.id == row.instanceId } }
-    val restMs = workout.timerEndsAt?.minus(now) ?: workout.timerRemainingMs
+    val restMs = workout.restRemaining(now, SystemClock.elapsedRealtime(), boot)
     val overtime = restMs != null && restMs < 0
     LaunchedEffect(overtime) { if (overtime && options["timerMinimize"] != "false") expandedTimer = false }
     Column(Modifier.fillMaxSize()) {
-        TitleBar(if (isLive) elapsed(workout.elapsed(now, SystemClock.elapsedRealtime())) else workout.title, back) {
+        TitleBar(if (isLive) elapsed(workout.elapsed(now, SystemClock.elapsedRealtime(), boot)) else workout.title, back) {
             if (isLive) Text("$completedAll/$total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             TextButton(onClick = { showMenu = true }) { Text("•••") }
         }
@@ -120,6 +149,21 @@ internal fun WorkoutEntry(
                 Text(item.nameKo, style = MaterialTheme.typography.titleLarge)
                 if (options["showVolume"] != "false") Text("볼륨 ${displayWeight(volume.toLong(), unit)} $unit",
                     color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                if (options["showNotes"] != "false") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { pinnedVisible = !pinnedVisible }) { Text(if (pinnedVisible) "⌄ 메모" else "› 메모") }
+                        TextButton(onClick = { noteOpen = true }) { Text("메모 보기") }
+                    }
+                    if (pinnedVisible) {
+                        val pinned = exerciseNotes.filter { it.pinned }
+                        if (pinned.isEmpty()) Text("고정한 메모가 없습니다", style = MaterialTheme.typography.bodySmall)
+                        pinned.forEach { Text(it.text.ifBlank { "첨부 메모" }, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { details = !details }) { Text(if (details) "⌄ 기록" else "› 기록") }
+                    TextButton(onClick = { tips = true }) { Text("?") }
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("세트", Modifier.weight(.7f), style = MaterialTheme.typography.labelMedium)
                     Text(unit.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
@@ -130,8 +174,18 @@ internal fun WorkoutEntry(
             }
             items(sets, key = { it.id }) { row ->
                 val selected = row.id == fieldId
+                val dismissal = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
+                    if (value == SwipeToDismissBoxValue.EndToStart && editable && options["swipeDelete"] == "true") remove(row)
+                    false
+                })
+                SwipeToDismissBox(dismissal, backgroundContent = {}, enableDismissFromStartToEnd = false,
+                    enableDismissFromEndToStart = editable && options["swipeDelete"] == "true") {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 47.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${row.position + 1}", Modifier.weight(.7f).padding(start = 7.dp), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { detailSet = row.id to "type" }, modifier = Modifier.weight(.7f),
+                        enabled = editable, contentPadding = PaddingValues(0.dp)) {
+                        Text(if (row.type == "일반") "${row.position + 1}" else row.type, maxLines = 1)
+                    }
                     SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit),
                         selected && fieldWeight, editable && !row.done, { focus(row, true) }, Modifier.weight(1f))
                     SetCell(if (selected && !fieldWeight) input else row.reps?.toString().orEmpty(),
@@ -139,18 +193,26 @@ internal fun WorkoutEntry(
                     if (isLive) Checkbox(row.done, {
                         write {
                             repo.toggleSet(row.id, restSeconds)
-                            if (!row.done && repo.dao.rows(item.id).all { it.done }) completed()
+                            if (!row.done) navigateAfterCompletion()
                         }
                     }, modifier = Modifier.width(56.dp), enabled = editable)
                     else Spacer(Modifier.width(56.dp))
                     TextButton(onClick = { setMenu = row }, modifier = Modifier.width(48.dp), enabled = editable) { Text("•••") }
+                }
+                if (details) {
+                    val exertion = row.rpe?.let { if (options["useRir"] == "true") "RIR ${labelAmount(10 - it)}" else "RPE ${labelAmount(it)}" }
+                    Text(listOfNotNull(row.grip, exertion, row.restSeconds?.let { "목표 휴식 ${it}초" },
+                        row.completionIntervalMs?.let { "완료 간격 ${elapsed(it)}" }).joinToString(" · "),
+                        modifier = Modifier.padding(start = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.bodySmall)
+                }
+                }
                 }
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { write { edits.addSet(item.id) } }, enabled = editable) { Text("＋ 세트 추가") }
                     if (workout.status == "ACTIVE") TextButton(onClick = {
-                        write { repo.completeExercise(current, restSeconds); completed() }
+                        write { repo.completeExercise(current, restSeconds); navigateAfterCompletion() }
                     }, enabled = sets.any { !it.done }) { Text("✓ 모두 완료") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -175,6 +237,7 @@ internal fun WorkoutEntry(
                 }
             }
         }
+        SnackbarHost(snackbar)
         if (field != null) NumberPad(fieldWeight, options,
             key = { character -> update(if (selectAll) character else input + character) },
             backspace = { update(if (selectAll) "" else input.dropLast(1)) },
@@ -187,13 +250,15 @@ internal fun WorkoutEntry(
             }
         ) else if (restMs != null && (!overtime || options["timerOvertime"] != "false")) {
             RestControls(workout, restMs, { expandedTimer = true }) { operation, amount ->
-                write { edits.timer(workout.id, operation, amount) }
+                write { edits.timer(workout.id, operation, amount, boot) }
             }
         }
     }
 
     if (showMenu) Options(item.nameKo, { showMenu = false }) {
         PickLine("단위 변경 ($unit)", { unit = if (unit == "kg") "lb" else "kg"; fieldId = null; showMenu = false })
+        PickLine("운동 메모", { showMenu = false; noteOpen = true })
+        PickLine("운동별 휴식 시간", { showMenu = false; detailSet = item.id to "exerciseRest" })
         PickLine("운동 추가", { showMenu = false; add() })
         if (isLive) PickLine(if (workout.status == "PAUSED") "재개" else "일시정지", {
             fieldId = null
@@ -203,13 +268,17 @@ internal fun WorkoutEntry(
     }
     setMenu?.let { row ->
         Options("${row.position + 1} 세트", { setMenu = null }) {
-            PickLine("이전 세트 추가", { setMenu = null; write { edits.addSet(item.id, row.id) } })
+            listOf("세트 타입" to "type", "그립 타입" to "grip",
+                (if (options["useRir"] == "true") "RIR" else "RPE") to "rpe", "세트별 휴식 타이머" to "rest")
+                .forEach { (label, mode) -> PickLine(label, { setMenu = null; detailSet = row.id to mode }) }
             PickLine("세트 삭제", { setMenu = null; deleteSet = row })
+            PickLine("이전 세트 추가", { setMenu = null; write { edits.addSet(item.id, row.id) } })
         }
     }
     deleteSet?.let { row ->
         Confirm("세트 삭제", "이 세트의 입력값을 삭제하시겠습니까?", { deleteSet = null }, {
-            write { repo.dao.deleteSet(row.id); deleteSet = null }
+            deleteSet = null
+            remove(row)
         }, "삭제")
     }
     if (expandedTimer && restMs != null) AlertDialog(
@@ -222,12 +291,12 @@ internal fun WorkoutEntry(
                     Text(restLabel(restMs), style = MaterialTheme.typography.headlineMedium)
                 }
                 RestControls(workout, restMs, null) { operation, amount -> write {
-                    edits.timer(workout.id, operation, amount)
+                    edits.timer(workout.id, operation, amount, boot)
                     if (operation == "stop") expandedTimer = false
                 } }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     listOf(30, 60, 90, 120).forEach { seconds ->
-                        TextButton(onClick = { write { edits.timer(workout.id, "set", seconds * 1_000L) } }) {
+                        TextButton(onClick = { write { edits.timer(workout.id, "set", seconds * 1_000L, boot) } }) {
                             Text("${seconds}초")
                         }
                     }
@@ -238,6 +307,18 @@ internal fun WorkoutEntry(
     )
     if (error.isNotBlank()) AlertDialog(onDismissRequest = { error = "" }, text = { Text(error) },
         confirmButton = { TextButton(onClick = { error = "" }) { Text("확인") } })
+    if (noteOpen) ExerciseNotes(repo.db, item.exerciseId, exerciseNotes, options["noteHelpClosed"] != "true") { noteOpen = false }
+    if (tips) AlertDialog(onDismissRequest = { tips = false }, title = { Text("기록 팁") },
+        text = { Text("중량과 횟수를 입력하고 완료를 체크하세요. 세트 번호를 누르면 세트 타입을 변경할 수 있습니다.") },
+        confirmButton = { TextButton(onClick = { tips = false }) { Text("닫기") } })
+    detailSet?.let { (id, mode) ->
+        val row = sets.find { it.id == id }
+        if (mode == "exerciseRest") RestSetting("운동별 휴식 시간", item.restSeconds, { detailSet = null }) { value ->
+            write { edits.changeExercise(item.id) { it.copy(restSeconds = value) }; detailSet = null }
+        } else if (row != null) SetDetails(row, mode, options["useRir"] == "true", { detailSet = null }) { edit ->
+            write { edits.changeSet(id, edit); detailSet = null }
+        }
+    }
 }
 
 @Composable

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,8 +30,9 @@ import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
 @Composable
-fun TrainingScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit) {
-    val repo = remember(db) { GymRepository(db) }
+fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boolean) -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val repo = remember(db, context) { GymRepository(db, boot = { deviceBootCount(context) }) }
     val edits = remember(db) { TrainingEdits(db) }
     val workouts by remember(db) { repo.dao.workouts() }.collectAsStateWithLifecycle(emptyList())
     val items by remember(db) { repo.dao.instances() }.collectAsStateWithLifecycle(emptyList())
@@ -46,6 +50,8 @@ fun TrainingScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit) {
     var routineMenuId by rememberSaveable { mutableStateOf<String?>(null) }
     var editRoutine by rememberSaveable { mutableStateOf("") }
     var selectedSource by rememberSaveable { mutableStateOf<String?>(null) }
+    var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var handledSignal by rememberSaveable { mutableIntStateOf(0) }
     val selected = workouts.find { it.id == workoutId }
     val routine = routines.find { it.id == routineMenuId }
     val sessionItems = items.filter { it.workoutId == workoutId }
@@ -56,6 +62,7 @@ fun TrainingScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit) {
         page = when (page) {
             "sets" -> "overview"
             "pick-overview" -> returnPage
+            "replace-exercise" -> returnPage
             else -> "home"
         }
     }
@@ -64,6 +71,12 @@ fun TrainingScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit) {
         workoutId = row.id
         itemId = row.activeInstanceId
         page = "overview"
+    }
+    LaunchedEffect(resumeSignal, active?.id) {
+        if (resumeSignal > handledSignal && active != null) {
+            handledSignal = resumeSignal
+            open(active)
+        }
     }
     fun create(source: Workout?) {
         if (active != null) {
@@ -96,6 +109,14 @@ fun TrainingScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit) {
         "pick-overview" -> ExercisePicker(db, ::back, onAdd = { ids ->
             workoutId?.let { id -> write { repo.addExercises(id, ids); page = returnPage } }
         })
+        "replace-exercise" -> ExercisePicker(db, ::back, single = true, onAdd = { ids ->
+            sessionItems.find { it.id == replacingId }?.let { item ->
+                write {
+                    edits.replace(item, ids.single())
+                    page = returnPage
+                }
+            }
+        })
         "from-history" -> Column(Modifier.fillMaxSize()) {
             TitleBar("기록에서 불러오기", ::back)
             LazyColumn {
@@ -124,6 +145,14 @@ fun TrainingScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit) {
                 stop = { confirm = "discard" },
                 rename = { title -> write { edits.changeWorkout(row.id) { it.copy(title = title) } } },
                 routine = isRoutine,
+                move = { exercise, offset -> write { edits.move(exercise, offset) } },
+                link = { exercise -> write { edits.link(exercise) } },
+                remove = { exercise -> write { edits.remove(exercise) } },
+                replace = { exercise ->
+                    replacingId = exercise.id
+                    returnPage = "overview"
+                    page = "replace-exercise"
+                },
                 pause = { write { if (row.status == "PAUSED") repo.resume(row.id) else repo.pause(row.id) } })
         }
         "sets" -> if (selected != null && item != null) {
@@ -140,6 +169,7 @@ fun TrainingScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit) {
                 previous = {
                     sessionItems.getOrNull(sessionItems.indexOfFirst { it.id == current.id } - 1)?.let(::selectItem)
                 },
+                selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
                 add = { returnPage = "sets"; page = "pick-overview" }
             )
         }
@@ -223,6 +253,34 @@ fun TrainingScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit) {
             }, "저장")
         }
     }
+}
+
+@Composable
+internal fun SessionMiniBar(db: GymDatabase, active: Workout, open: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val repo = remember(db, context) { GymRepository(db, boot = { deviceBootCount(context) }) }
+    val write = rememberWrite()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var stop by remember { mutableStateOf(false) }
+    val state = active.status
+    LaunchedEffect(active.id, state) {
+        while (state == "ACTIVE") { now = System.currentTimeMillis(); delay(1000) }
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = open, modifier = Modifier.weight(1f)) {
+                Text("${active.title} · ${if (state == "DRAFT") "작성 중" else elapsed(
+                    active.elapsed(now, SystemClock.elapsedRealtime(), deviceBootCount(context))
+                )}", maxLines = 1)
+            }
+            if (state != "DRAFT") TextButton(onClick = { write {
+                if (state == "PAUSED") repo.resume(active.id) else repo.pause(active.id)
+            } }) { Text(if (state == "PAUSED") "재개" else "일시정지") }
+            TextButton(onClick = { stop = true }) { Text("중단") }
+        }
+    }
+    if (stop) Confirm("운동 중단", "현재 진행 중인 기록을 폐기하시겠습니까?", { stop = false },
+        { write { repo.discard(active.id); stop = false } }, "중단")
 }
 
 @Composable
@@ -317,10 +375,16 @@ private fun HomeScreen(
 private fun OverviewScreen(
     row: Workout, items: List<WorkoutExercise>, sets: List<WorkoutSet>, back: () -> Unit,
     open: (WorkoutExercise) -> Unit, add: () -> Unit, primary: () -> Unit, stop: () -> Unit,
-    rename: (String) -> Unit, routine: Boolean, pause: () -> Unit
+    rename: (String) -> Unit, routine: Boolean, pause: () -> Unit,
+    move: (WorkoutExercise, Int) -> Unit, link: (WorkoutExercise) -> Unit,
+    remove: (WorkoutExercise) -> Unit, replace: (WorkoutExercise) -> Unit
 ) {
     var more by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
+    var ordering by rememberSaveable { mutableStateOf(false) }
+    var itemOptions by remember { mutableStateOf<WorkoutExercise?>(null) }
+    var confirmItem by remember { mutableStateOf<Pair<WorkoutExercise, Boolean>?>(null) }
+    val editable = row.status != "PAUSED"
     Column(Modifier.fillMaxSize()) {
         TitleBar(row.title, back) { TextButton(onClick = { more = true }) { Text("•••") } }
         LazyColumn(Modifier.weight(1f)) {
@@ -333,13 +397,30 @@ private fun OverviewScreen(
                 val itemSets = sets.filter { it.instanceId == item.id }
                 Row(Modifier.fillMaxWidth().clickable { open(item) }.padding(horizontal = 16.dp, vertical = 7.dp).heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically) {
+                    if (item.groupId != null) Box(
+                        Modifier.padding(end = 5.dp).width(3.dp).height(40.dp).background(MaterialTheme.colorScheme.primary)
+                    )
                     Badge(if (row.status == "ACTIVE" || row.status == "PAUSED") "${itemSets.count { it.done }}/${itemSets.size}"
                         else item.primaryMuscle.take(2).ifBlank { "G" }, itemSets.isNotEmpty() && itemSets.all { it.done })
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(item.nameKo, fontWeight = FontWeight.SemiBold)
                         Text(item.primaryMuscle, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("›", style = MaterialTheme.typography.titleMedium)
+                    if (ordering) {
+                        TextButton(onClick = { move(item, -1) }) { Text("↑") }
+                        TextButton(onClick = { move(item, 1) }) { Text("↓") }
+                        Box(Modifier.size(44.dp).pointerInput(item.id) {
+                            var drag = 0f
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { drag = 0f },
+                                onDragEnd = {
+                                    val steps = (drag / 56.dp.toPx()).toInt()
+                                    if (steps != 0) move(item, steps)
+                                },
+                                onDrag = { change, amount -> change.consume(); drag += amount.y }
+                            )
+                        }, contentAlignment = Alignment.Center) { Text("≡") }
+                    } else if (editable) TextButton(onClick = { itemOptions = item }) { Text("•••") }
                 }
             }
         }
@@ -355,12 +436,37 @@ private fun OverviewScreen(
     }
     if (more) Options(row.title, { more = false }) {
         PickLine("이름 수정", { more = false; naming = true })
+        if (editable) PickLine(if (ordering) "순서 변경 완료" else "운동 순서 변경", {
+            ordering = !ordering
+            more = false
+        })
         if (row.status in listOf("ACTIVE", "PAUSED")) PickLine(
             if (row.status == "PAUSED") "재개" else "일시정지", { more = false; pause() }
         )
         if (!routine) PickLine("운동 중단", { more = false; stop() })
     }
     if (naming) EditText("이름 수정", row.title, { naming = false }) { title -> rename(title); naming = false }
+    itemOptions?.let { item ->
+        Options(item.nameKo, { itemOptions = null }) {
+            PickLine(if (item.groupId == null) "다음 운동과 슈퍼세트" else "슈퍼세트 연결 해제", {
+                link(item)
+                itemOptions = null
+            })
+            PickLine("운동 순서 변경", { itemOptions = null; ordering = true })
+            PickLine("운동 대체", {
+                itemOptions = null
+                if (sets.any { it.instanceId == item.id && it.done }) confirmItem = item to true else replace(item)
+            })
+            PickLine("운동 제거", { itemOptions = null; confirmItem = item to false })
+        }
+    }
+    confirmItem?.let { (item, replacement) ->
+        val action = if (replacement) "대체" else "제거"
+        Confirm("운동 $action", "${item.nameKo}의 세트 입력값이 현재 운동에서 삭제됩니다.", { confirmItem = null }, {
+            confirmItem = null
+            if (replacement) replace(item) else remove(item)
+        }, action)
+    }
 }
 
 internal fun countsSet(row: WorkoutSet, options: Map<String, String>): Boolean =

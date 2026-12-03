@@ -59,7 +59,8 @@ data class Workout(
     val timerSetId: String? = null,
     val resumeRest: Boolean = false,
     val activeMonotonicMs: Long? = null,
-    val bootCount: Int? = null
+    val bootCount: Int? = null,
+    val timerMonotonicMs: Long? = null
 )
 
 internal fun sessionSlot(status: String): Int? = when (status) {

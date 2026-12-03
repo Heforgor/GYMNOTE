@@ -1,6 +1,8 @@
 package com.gymnote.app.data
 
+import android.content.Context
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.room.withTransaction
 import java.time.Instant
 import java.time.ZoneId
@@ -9,6 +11,7 @@ class GymRepository(
     val db: GymDatabase,
     private val now: () -> Long = System::currentTimeMillis,
     private val monotonic: () -> Long = SystemClock::elapsedRealtime,
+    private val boot: () -> Int? = { null },
 ) {
     val dao = db.dao()
 
@@ -90,7 +93,7 @@ class GymRepository(
         val zone = ZoneId.systemDefault()
         dao.save(workout.copy(
             status = "ACTIVE", startedAt = timestamp, activeSince = timestamp, updatedAt = timestamp,
-            activeMonotonicMs = monotonic(), activeInstanceId = first.id, date = Instant.ofEpochMilli(timestamp)
+            activeMonotonicMs = monotonic(), bootCount = boot(), activeInstanceId = first.id, date = Instant.ofEpochMilli(timestamp)
                 .atZone(zone).toLocalDate().toString(), zoneId = zone.id
         ))
     }
@@ -99,12 +102,12 @@ class GymRepository(
         val workout = requireNotNull(dao.workout(id))
         if (workout.status != "ACTIVE") return@withTransaction
         val timestamp = now()
-        val remaining = workout.timerEndsAt?.minus(timestamp)?.takeIf { it > 0 }
+        val remaining = workout.restRemaining(timestamp, monotonic(), boot())?.takeIf { it > 0 && workout.timerEndsAt != null }
         dao.save(workout.copy(
-            status = "PAUSED", elapsedMs = workout.elapsed(timestamp, monotonic()),
+            status = "PAUSED", elapsedMs = workout.elapsed(timestamp, monotonic(), boot()),
             activeSince = null, activeMonotonicMs = null, updatedAt = timestamp,
             timerRemainingMs = remaining ?: workout.timerRemainingMs,
-            timerEndsAt = null, resumeRest = remaining != null
+            timerEndsAt = null, timerMonotonicMs = null, resumeRest = remaining != null
         ))
     }
 
@@ -113,8 +116,9 @@ class GymRepository(
         if (workout.status != "PAUSED") return@withTransaction
         val timestamp = now()
         dao.save(workout.copy(
-            status = "ACTIVE", activeSince = timestamp, activeMonotonicMs = monotonic(), updatedAt = timestamp,
+            status = "ACTIVE", activeSince = timestamp, activeMonotonicMs = monotonic(), bootCount = boot(), updatedAt = timestamp,
             timerEndsAt = if (workout.resumeRest) workout.timerRemainingMs?.plus(timestamp) else null,
+            timerMonotonicMs = if (workout.resumeRest) workout.timerRemainingMs?.plus(monotonic()) else null,
             timerRemainingMs = workout.timerRemainingMs.takeUnless { workout.resumeRest }, resumeRest = false
         ))
     }
@@ -124,7 +128,7 @@ class GymRepository(
         if (workout.activeSlot != 1) return@withTransaction
         dao.save(workout.copy(
             status = "DISCARDED", updatedAt = now(), activeSince = null, activeMonotonicMs = null,
-            timerEndsAt = null, timerRemainingMs = null, timerSetId = null, resumeRest = false
+            timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, timerSetId = null, resumeRest = false
         ))
     }
 
@@ -134,8 +138,8 @@ class GymRepository(
         val timestamp = now()
         dao.save(workout.copy(
             status = "FINISHED", endedAt = timestamp, updatedAt = timestamp,
-            elapsedMs = workout.elapsed(timestamp, monotonic()), activeSince = null, activeMonotonicMs = null,
-            timerEndsAt = null, timerRemainingMs = null, timerSetId = null, resumeRest = false
+            elapsedMs = workout.elapsed(timestamp, monotonic(), boot()), activeSince = null, activeMonotonicMs = null,
+            timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, timerSetId = null, resumeRest = false
         ))
         true
     }
@@ -155,7 +159,7 @@ class GymRepository(
         if (row.done) {
             dao.save(row.copy(done = false, completedAt = null, completionIntervalMs = null))
             if (workout.timerSetId == row.id) dao.save(workout.copy(
-                timerSetId = null, timerEndsAt = null, timerRemainingMs = null, updatedAt = timestamp
+                timerSetId = null, timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, updatedAt = timestamp
             ))
         } else {
             complete(workout, item, listOf(row), timestamp, restSeconds)
@@ -180,10 +184,21 @@ class GymRepository(
             dao.save(row.copy(done = true, completedAt = timestamp,
                 completionIntervalMs = previous?.let { (timestamp - it).coerceAtLeast(0) }.takeIf { index == 0 }))
         }
+        val pair = item.groupId?.let { group ->
+            dao.items(workout.id).filter { it.groupId == group }.takeIf { it.size == 2 }
+        }
+        val partner = pair?.firstOrNull { it.id != item.id }
+        val round = rows.last().position
+        val partnerRows = partner?.let { dao.rows(it.id) }.orEmpty()
+        val inRound = partnerRows.any { !it.done && it.position <= round }
+        val nextRound = pair?.flatMap { part -> dao.rows(part.id).filterNot { it.done }.map { part to it } }
+            ?.minWithOrNull(compareBy({ it.second.position }, { it.first.position }))?.first
         val timer = (rows.last().restSeconds ?: item.restSeconds ?: restSeconds).coerceIn(0, 600)
-            .takeIf { it > 0 && dao.remainingSets(workout.id) > 0 }
+            .takeIf { it > 0 && !inRound && dao.remainingSets(workout.id) > 0 }
         dao.save(workout.copy(
-            timerEndsAt = timer?.let { timestamp + it * 1000L }, timerRemainingMs = null,
+            timerEndsAt = timer?.let { timestamp + it * 1000L },
+            timerMonotonicMs = timer?.let { monotonic() + it * 1000L }, timerRemainingMs = null,
+            activeInstanceId = if (inRound) partner?.id else nextRound?.id ?: item.id,
             timerSetId = rows.last().id.takeIf { timer != null }, updatedAt = timestamp
         ))
     }
@@ -195,10 +210,19 @@ class GymRepository(
     private fun validTitle(title: String) = title.trim().also { require(it.isNotBlank()) }
 }
 
-fun Workout.elapsed(wallMs: Long, monotonicMs: Long): Long {
+fun Workout.elapsed(wallMs: Long, monotonicMs: Long, currentBoot: Int? = null): Long {
     val start = activeSince ?: return elapsedMs
     val wallDelta = (wallMs - start).coerceAtLeast(0)
     val monotonicDelta = activeMonotonicMs?.let { monotonicMs - it }
-    val delta = monotonicDelta?.takeIf { it >= 0 } ?: wallDelta
+    val delta = monotonicDelta?.takeIf { it >= 0 && (bootCount == null || bootCount == currentBoot) } ?: wallDelta
     return elapsedMs + delta
+}
+
+fun deviceBootCount(context: Context): Int? =
+    Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1).takeIf { it >= 0 }
+
+fun Workout.restRemaining(wallMs: Long, monotonicMs: Long, currentBoot: Int?): Long? {
+    val deadline = timerEndsAt ?: return timerRemainingMs
+    val stable = bootCount != null && bootCount == currentBoot
+    return timerMonotonicMs?.takeIf { stable }?.minus(monotonicMs) ?: (deadline - wallMs)
 }

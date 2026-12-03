@@ -47,3 +47,10 @@
 - 통과. `assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest`, JVM 테스트 3건, APK 서명. 계측 테스트의 RoomDatabase 자원 해제 컴파일 오류는 명시적 `close()`로 수정 후 재빌드했다.
 - 실행 결과 대기. 파일 DB를 다시 열고 루틴 복사·운동 시작·세트 완료·일시정지·재개·단일 완료·루틴 원본 유지를 확인하는 API 34 계측 테스트를 추가했다.
 - 미검증. 스마트폰에서 맞춤 키패드·입력 전환·휴식 화면과 강제 종료 또는 재부팅 후 동작.
+
+## 2026-12-04 / v0.4 개발 빌드
+
+- 통과. `assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest`, JVM 테스트 4건, APK 서명. 같은 부팅에서 벽시계가 변할 때 및 재부팅 후 시간 기준을 검증했다. 사진 미리보기 상태의 Compose lint 오류를 상태와 생명주기 효과 분리로 수정했다.
+- v0.2 Actions `47158175220`의 APK 빌드는 성공했고, 에뮬레이터는 Android 데이터 파티션 기본값 7,372.8MB에 비해 가용 7,241.12MB로 부팅 실패. 워크플로에 `disk-size: 2048M`을 적용했다.
+- 결과 대기. 1→2→3 데이터 보존, 슈퍼세트 불균형 라운드 및 삭제·실행 취소 값 보존 계측 테스트.
+- 미검증. 실제 기기 재부팅, 장시간 화면 꺼짐, 백그라운드 알림 지연, 첨부 사진·동영상 재생 및 큰 글자 레이아웃.

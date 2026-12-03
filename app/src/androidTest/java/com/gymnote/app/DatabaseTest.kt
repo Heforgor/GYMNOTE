@@ -50,11 +50,13 @@ class DatabaseTest {
                 """.trimIndent())
             }
             migrations.runMigrationsAndValidate(name, 2, true, GymDatabase.migration1To2).close()
+            migrations.runMigrationsAndValidate(name, 3, true, GymDatabase.migration2To3).close()
             val db = Room.databaseBuilder(context, GymDatabase::class.java, name)
-                .addMigrations(GymDatabase.migration1To2).build()
+                .addMigrations(GymDatabase.migration1To2, GymDatabase.migration2To3).build()
             try {
                 assertEquals("light", db.dao().setting("theme"))
                 assertEquals("2026-12-03", db.dao().workout("workout")?.date)
+                assertNull(db.dao().workout("workout")?.timerMonotonicMs)
                 assertEquals("스쿼트", db.dao().items("workout").single().nameKo)
                 val set = db.dao().rows("instance").single()
                 assertEquals(80_000_000L, set.weightMg)

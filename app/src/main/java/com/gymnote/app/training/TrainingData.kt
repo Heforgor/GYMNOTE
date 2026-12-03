@@ -1,5 +1,6 @@
 package com.gymnote.app.training
 
+import android.os.SystemClock
 import androidx.room.withTransaction
 import com.gymnote.app.data.*
 import kotlinx.coroutines.flow.first
@@ -34,17 +35,49 @@ internal class TrainingEdits(private val db: GymDatabase) {
         check(dao.workout(item.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE")) { "운동 상태를 확인해 주세요." }
         dao.save(change(row))
     }
+    suspend fun changeExercise(id: String, change: (WorkoutExercise) -> WorkoutExercise) = db.withTransaction {
+        val item = requireNotNull(dao.instance(id))
+        check(dao.workout(item.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
+        dao.save(change(item))
+    }
     suspend fun addSet(itemId: String, before: String? = null) = db.withTransaction {
         val rows = dao.rows(itemId).sortedBy { it.position }
         val p = if (before == null) rows.size else rows.indexOfFirst { it.id == before }.takeIf { it >= 0 } ?: rows.size
         val source = rows.getOrNull(p) ?: rows.lastOrNull() ?: WorkoutSet(instanceId = itemId)
         for ((index, row) in rows.withIndex()) if (index >= p) dao.save(row.copy(position = index + 1))
-        dao.save(source.copy(id = UUID.randomUUID().toString(), position = p, done = false, completedAt = null, rpe = null))
+        dao.save(source.copy(id = UUID.randomUUID().toString(), position = p, done = false, completedAt = null,
+            completionIntervalMs = null, rpe = null))
+    }
+    suspend fun deleteSet(id: String): WorkoutSet? = db.withTransaction {
+        val row = dao.set(id) ?: return@withTransaction null
+        val item = requireNotNull(dao.instance(row.instanceId))
+        val workout = requireNotNull(dao.workout(item.workoutId))
+        check(workout.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
+        dao.deleteSet(id)
+        dao.rows(item.id).forEachIndexed { index, set ->
+            if (set.position != index) dao.save(set.copy(position = index))
+        }
+        if (workout.timerSetId == id) dao.save(workout.copy(
+            timerSetId = null, timerEndsAt = null, timerRemainingMs = null, timerMonotonicMs = null
+        ))
+        row
+    }
+
+    suspend fun restoreSet(row: WorkoutSet) = db.withTransaction {
+        val item = requireNotNull(dao.instance(row.instanceId)) { "운동이 이미 제거되었습니다." }
+        check(dao.workout(item.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
+        if (dao.set(row.id) != null) return@withTransaction
+        val remaining = dao.rows(item.id)
+        val index = row.position.coerceIn(0, remaining.size)
+        remaining.drop(index).forEach { dao.save(it.copy(position = it.position + 1)) }
+        dao.save(row.copy(position = index))
     }
     suspend fun move(item: WorkoutExercise, offset: Int) = db.withTransaction {
         val rows = dao.items(item.workoutId).sortedBy { it.position }.toMutableList()
-        val from = rows.indexOfFirst { it.id == item.id }; val to = from + offset
-        if (from < 0 || to !in rows.indices) return@withTransaction
+        val from = rows.indexOfFirst { it.id == item.id }
+        if (from < 0) return@withTransaction
+        val to = (from + offset).coerceIn(rows.indices)
+        if (from == to) return@withTransaction
         rows.add(to, rows.removeAt(from))
         normalize(rows)
     }
@@ -66,27 +99,44 @@ internal class TrainingEdits(private val db: GymDatabase) {
         }
     }
     suspend fun remove(item: WorkoutExercise) = db.withTransaction {
+        val workout = requireNotNull(dao.workout(item.workoutId))
+        check(workout.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
+        val timerWasFromItem = dao.rows(item.id).any { it.id == workout.timerSetId }
         dao.deleteInstance(item.id)
-        normalize(dao.items(item.workoutId).sortedBy { it.position })
+        val remaining = dao.items(item.workoutId).sortedBy { it.position }
+        normalize(remaining)
+        if (timerWasFromItem || workout.activeInstanceId == item.id) dao.save(workout.copy(
+            activeInstanceId = if (workout.activeInstanceId == item.id) remaining.firstOrNull()?.id else workout.activeInstanceId,
+            timerEndsAt = workout.timerEndsAt.takeUnless { timerWasFromItem },
+            timerMonotonicMs = workout.timerMonotonicMs.takeUnless { timerWasFromItem },
+            timerRemainingMs = workout.timerRemainingMs.takeUnless { timerWasFromItem },
+            timerSetId = workout.timerSetId.takeUnless { timerWasFromItem }
+        ))
     }
     suspend fun replace(item: WorkoutExercise, id: String) = db.withTransaction {
-        val source = dao.exercises().first().first { it.id == id && it.deletedAt == null }
+        val source = requireNotNull(dao.exercise(id)?.takeIf { it.deletedAt == null })
+        val current = requireNotNull(dao.instance(item.id))
+        check(dao.workout(current.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
         for (row in dao.rows(item.id)) dao.deleteSet(row.id)
-        dao.save(item.copy(exerciseId = id, nameKo = source.nameKo, nameEn = source.nameEn, equipment = source.equipment,
-            primaryMuscle = source.primaryMuscle, secondaryMuscle = source.secondaryMuscle, restSeconds = null))
+        dao.save(current.copy(exerciseId = id, nameKo = source.nameKo, nameEn = source.nameEn, equipment = source.equipment,
+            primaryMuscle = source.primaryMuscle, secondaryMuscle = source.secondaryMuscle, restSeconds = null,
+            weightMode = source.weightMode))
         dao.save(WorkoutSet(instanceId = item.id))
     }
-    suspend fun timer(id: String, operation: String, value: Long = 0) = changeWorkout(id) { w ->
+    suspend fun timer(id: String, operation: String, value: Long = 0, currentBoot: Int? = null) = changeWorkout(id) { w ->
         val now = System.currentTimeMillis()
-        val left = w.timerEndsAt?.minus(now) ?: w.timerRemainingMs ?: 0L
+        val mono = SystemClock.elapsedRealtime()
+        val left = w.restRemaining(now, mono, currentBoot) ?: 0L
         when (operation) {
-            "stop" -> w.copy(timerEndsAt = null, timerRemainingMs = null)
-            "pause" -> w.copy(timerEndsAt = null, timerRemainingMs = left.coerceAtLeast(0))
-            "resume" -> if (w.status == "ACTIVE") w.copy(timerEndsAt = now + left.coerceAtLeast(0), timerRemainingMs = null) else w
+            "stop" -> w.copy(timerEndsAt = null, timerRemainingMs = null, timerMonotonicMs = null, resumeRest = false)
+            "pause" -> w.copy(timerEndsAt = null, timerRemainingMs = left.coerceAtLeast(0), timerMonotonicMs = null)
+            "resume" -> if (w.status == "ACTIVE") w.copy(timerEndsAt = now + left.coerceAtLeast(0),
+                timerMonotonicMs = mono + left.coerceAtLeast(0), timerRemainingMs = null) else w
             else -> {
                 val duration = (if (operation == "set") value else left + value).coerceIn(0L, 600_000L)
-                if (w.timerEndsAt != null || w.status == "ACTIVE" && w.timerRemainingMs == null) w.copy(timerEndsAt = now + duration, timerRemainingMs = null)
-                else w.copy(timerEndsAt = null, timerRemainingMs = duration)
+                if (w.timerEndsAt != null || w.status == "ACTIVE" && w.timerRemainingMs == null) {
+                    w.copy(timerEndsAt = now + duration, timerRemainingMs = null, timerMonotonicMs = mono + duration)
+                } else w.copy(timerEndsAt = null, timerRemainingMs = duration, timerMonotonicMs = null)
             }
         }
     }

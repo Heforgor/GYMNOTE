@@ -1,9 +1,15 @@
 package com.gymnote.app
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -13,15 +19,21 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
+import com.gymnote.app.data.deviceBootCount
+import com.gymnote.app.data.restRemaining
 import com.gymnote.app.ui.*
 import com.gymnote.app.training.CatalogScreen
 import com.gymnote.app.training.TrainingScreen
+import com.gymnote.app.training.SessionNotifications
+import com.gymnote.app.training.SessionMiniBar
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -46,11 +58,37 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     val settings by remember(db) { db.dao().settings() }.collectAsStateWithLifecycle(emptyList())
     val options = remember(settings) { settings.associate { it.key to it.value } }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val workouts by remember(db) { db.dao().workouts() }.collectAsStateWithLifecycle(emptyList())
+    val active = workouts.firstOrNull { it.activeSlot == 1 }
+    var permissionRevision by remember { mutableIntStateOf(0) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permissionRevision++ }
+    var resumeSignal by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var route by rememberSaveable { mutableStateOf("") }
     var trainingFocused by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
 
+    LaunchedEffect(active?.id, active?.status, options["notificationPermissionAsked"]) {
+        if (active?.status == "ACTIVE" && Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            options["notificationPermissionAsked"] != "true"
+        ) {
+            db.dao().save(Setting("notificationPermissionAsked", "true"))
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    LaunchedEffect(active, options["sessionNotice"], permissionRevision) {
+        SessionNotifications.sync(context, active, options["sessionNotice"] != "false")
+    }
+    LaunchedEffect(SessionNotifications.token(active), permissionRevision) {
+        val token = SessionNotifications.token(active)
+        val remaining = active?.restRemaining(System.currentTimeMillis(), SystemClock.elapsedRealtime(), deviceBootCount(context))
+        if (token != null && remaining != null && remaining > 0) {
+            delay(remaining)
+            SessionNotifications.ring(context, db, token)
+        }
+    }
     BackHandler(route.isNotEmpty()) { route = if (route == "theme") "settings" else "" }
     GymTheme(options) {
         val light = MaterialTheme.colorScheme.background.red > .5f
@@ -78,7 +116,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                         }
                         "catalog" -> CatalogScreen(db) { route = "" }
                         else -> {
-                            if (selected == 0) TrainingScreen(db) { trainingFocused = it }
+                            if (selected == 0) TrainingScreen(db, resumeSignal) { trainingFocused = it }
                             else PageTitle(tabNames[selected])
                             if (selected == 4) {
                                 TextButton(onClick = { route = "catalog" }, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -91,7 +129,13 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                         }
                     }
                 }
-                if (route.isEmpty() && !trainingFocused) TabBar(selected) { selected = it }
+                if (route.isEmpty() && !trainingFocused) {
+                    if (selected != 0 && active != null) SessionMiniBar(db, active) {
+                        selected = 0
+                        resumeSignal++
+                    }
+                    TabBar(selected) { selected = it }
+                }
             }
         }
         if (error) AlertDialog(

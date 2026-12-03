@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [Exercise::class, Workout::class, WorkoutExercise::class, WorkoutSet::class,
         BodyRecord::class, Note::class, Gym::class, Setting::class, Goal::class, CalcResult::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class GymDatabase : RoomDatabase() {
@@ -28,9 +28,15 @@ abstract class GymDatabase : RoomDatabase() {
             }
         }
 
+        val migration2To3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Workout ADD COLUMN timerMonotonicMs INTEGER")
+            }
+        }
+
         fun open(context: Context): GymDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, GymDatabase::class.java, "gymnote.db")
-                .addMigrations(migration1To2)
+                .addMigrations(migration1To2, migration2To3)
                 .build().also { instance = it }
         }
     }
