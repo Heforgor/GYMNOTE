@@ -33,3 +33,9 @@
 - 통과. JDK 21, Android SDK 35에서 `assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest`. 세션 슬롯 단위 테스트 1건 통과. `apksigner verify`에서 디버그 APK의 v2 서명 확인. APK 최소 Android API 26 확인.
 - 실행 결과 대기. GitHub Actions API 34 에뮬레이터에서 앱 시작, 5탭 이동, 테마 저장, Room 1→2 기록 보존, 복수 활성 세션 제약을 확인하도록 구성. 계측용 테스트 APK 컴파일 성공.
 - 미검증. 실제 스마트폰 설치, 대형 글꼴·작은 화면에서 대비와 배치, 동일 서명 앱 업데이트 후 기록·첨부 유지.
+
+## 2026-12-04 / v0.2 개발 빌드
+
+- 통과. `assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest`, JVM 테스트 2건. 앱 내 카탈로그 80종의 고정 ID와 한국어·영어·별칭 검색을 확인했다. 개발 APK 서명 확인.
+- 미실행. 에뮬레이터의 검색 → 선택 → 필터 변경 → 선택 결과 전달, Room 재등록 후 즐겨찾기·삭제 상태 보존. 테스트 APK에 포함했다.
+- 미검증. 외부 운동 미디어의 독립 사용 권한, 실제 장시간 운동 흐름에서 검색 성능.

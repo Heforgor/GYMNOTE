@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.ui.*
+import com.gymnote.app.training.CatalogScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -73,10 +74,16 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                                 Text("테마")
                             }
                         }
+                        "catalog" -> CatalogScreen(db) { route = "" }
                         else -> {
                             PageTitle(if (selected == 0) "GYMNOTE" else tabNames[selected])
-                            if (selected == 4) TextButton(onClick = { route = "settings" }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                Text("설정")
+                            if (selected == 4) {
+                                TextButton(onClick = { route = "catalog" }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text("운동 목록")
+                                }
+                                TextButton(onClick = { route = "settings" }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text("설정")
+                                }
                             }
                         }
                     }

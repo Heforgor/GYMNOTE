@@ -76,6 +76,12 @@ abstract class GymDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun seedCatalog(rows: List<Exercise>)
 
+    @Query("UPDATE Exercise SET favorite = NOT favorite, updatedAt = :now WHERE id = :id AND deletedAt IS NULL")
+    abstract suspend fun toggleFavorite(id: String, now: Long)
+
+    @Query("UPDATE Exercise SET deletedAt = :now, updatedAt = :now WHERE id = :id AND custom AND deletedAt IS NULL")
+    abstract suspend fun archiveCustomExercise(id: String, now: Long)
+
     @Query("DELETE FROM WorkoutSet WHERE id=:id")
     abstract suspend fun deleteSet(id: String)
     @Query("DELETE FROM WorkoutExercise WHERE id=:id")
