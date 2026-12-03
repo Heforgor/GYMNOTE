@@ -38,3 +38,24 @@
 
 ## Codex/Astra 첫 요청 예시
 > 이 폴더의 AGENTS.md와 README.md를 먼저 읽고 나머지 명세 및 참고 이미지 인덱스를 확인해. 아직 앱 전체를 구현하지 말고 ROADMAP.md의 v0.1 범위만 수행해. 실제 개발 환경과 라이선스 등 검증 필요 항목을 확인하고 구현 계획을 알려준 뒤, 해당 범위의 코드·빌드·테스트 결과를 보고해. 승인하지 않은 기능 추가나 디자인 변경은 하지 마.
+
+## 개발 빌드 받기
+
+비공개 저장소의 [Android APK 워크플로](https://github.com/Heforgor/GYMNOTE/actions/workflows/android.yml)에서 `codex/gymnote-android` 브랜치의 실행을 연다. 실행 화면의 **Artifacts → GYMNOTE-debug** ZIP 안에 APK와 SHA-256 확인 파일이 있다. Android 8.0(API 26) 이상에서 설치할 수 있다.
+
+GitHub의 각 호스팅 러너는 개발용 디버그 키를 생성할 수 있다. 기기에 설치된 앱과 APK 서명이 일치할 때만 Android에서 앱을 업데이트한다. 정식 배포 패키지와 키는 사용자 결정 후 적용한다.
+
+## 로컬 검증
+
+JDK 21, Android 플랫폼 35와 빌드 도구 35.0.0을 사용했다. 설치된 Android SDK를 환경에 연결한 뒤 Wrapper를 실행한다.
+
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew connectedDebugAndroidTest
+```
+
+워크플로를 수동 실행할 때 `verify_debug_upgrade`를 선택하면 한 에뮬레이터에 같은 개발용 키로 빌드한 v0.1과 현재 버전을 순서대로 설치해 Room 마이그레이션과 앱 내부 파일 보존을 검사한다.
+
+## Google Drive 개발 검증
+
+파일 선택기가 지원하는 저장소에서는 기본 ZIP을 수동 저장·복원할 수 있다. Drive API의 직접 백업은 사용자가 권한 화면에서 승인한 계정에 `drive.file` 범위로 접근한다. Google Cloud OAuth에 확정 패키지 및 해당 APK 서명 인증서 SHA-1을 등록하고 실제 기기에서 검증해야 한다. 인증 토큰은 ZIP이나 저장소에 포함하지 않는다.
