@@ -56,7 +56,7 @@ internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note
         write {
             saving = true
             try {
-                val attachment = uri?.let { copyNoteAttachment(context, Uri.parse(it)) }
+                val attachment = uri?.let { copyAttachment(context, Uri.parse(it), "note", allowVideo = true) }
                 try {
                     db.dao().save((previous ?: Note(exerciseId = exerciseId, text = message)).copy(
                         text = message, attachment = attachment ?: previous?.attachment
@@ -141,7 +141,7 @@ internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note
 }
 
 @Composable
-private fun NoteAttachment(path: String) {
+internal fun NoteAttachment(path: String) {
     val file = attachmentFile(LocalContext.current, path)
     if (file == null || !file.isFile) {
         Text("첨부 파일을 찾을 수 없습니다.")
@@ -166,21 +166,21 @@ private fun NoteAttachment(path: String) {
                 BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
             }
         }
-        bitmap?.let { Image(it.asImageBitmap(), "메모 사진", Modifier.heightIn(max = 300.dp)) }
+        bitmap?.let { Image(it.asImageBitmap(), "첨부 사진", Modifier.heightIn(max = 300.dp)) }
     }
 }
 
-private fun attachmentFile(context: Context, name: String): File? {
+internal fun attachmentFile(context: Context, name: String): File? {
     if (!name.matches(Regex("[a-zA-Z0-9_.-]{1,120}")) || name in listOf(".", "..")) return null
     return File(File(context.filesDir, "attachments"), name)
 }
 
-private suspend fun copyNoteAttachment(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+internal suspend fun copyAttachment(context: Context, uri: Uri, prefix: String, allowVideo: Boolean): String = withContext(Dispatchers.IO) {
     val resolver = context.contentResolver
     val mime = requireNotNull(resolver.getType(uri)) { "파일 형식을 확인할 수 없습니다." }
-    require(mime.startsWith("image/") || mime.startsWith("video/")) { "사진 또는 영상을 선택해 주세요." }
+    require(mime.startsWith("image/") || (allowVideo && mime.startsWith("video/"))) { "사진 또는 영상을 선택해 주세요." }
     val suffix = requireNotNull(MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)) { "지원하는 파일 형식이 아닙니다." }
-    val name = "note-${UUID.randomUUID()}.$suffix"
+    val name = "$prefix-${UUID.randomUUID()}.$suffix"
     val target = requireNotNull(attachmentFile(context, name))
     target.parentFile?.mkdirs()
     try {

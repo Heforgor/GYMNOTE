@@ -35,6 +35,10 @@ import com.gymnote.app.training.SessionNotifications
 import com.gymnote.app.training.SessionMiniBar
 import com.gymnote.app.history.HistoryScreen
 import com.gymnote.app.history.TrashScreen
+import com.gymnote.app.metrics.BodyScreen
+import com.gymnote.app.metrics.StatsScreen
+import com.gymnote.app.metrics.GoalsScreen
+import com.gymnote.app.metrics.CalculatorScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -70,6 +74,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     var route by rememberSaveable { mutableStateOf("") }
     var trainingFocused by rememberSaveable { mutableStateOf(false) }
     var historyFocused by rememberSaveable { mutableStateOf(false) }
+    var bodyFocused by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
 
     LaunchedEffect(active?.id, active?.status, options["notificationPermissionAsked"]) {
@@ -119,13 +124,32 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                         }
                         "catalog" -> CatalogScreen(db) { route = "" }
                         "trash" -> TrashScreen(db) { route = "" }
+                        "goals" -> {
+                            PageTitle("목표") { route = "" }
+                            GoalsScreen(db)
+                        }
+                        "calculators" -> {
+                            PageTitle("계산기") { route = "" }
+                            listOf("1RM", "원판", "칼로리", "매크로").forEach { kind ->
+                                TextButton(onClick = { route = "calc/$kind" }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text(kind)
+                                }
+                            }
+                        }
                         else -> {
+                            if (route.startsWith("calc/")) {
+                                val kind = route.substringAfter('/')
+                                PageTitle("$kind 계산기") { route = "calculators" }
+                                CalculatorScreen(db, kind)
+                            } else {
                             when (selected) {
                                 0 -> TrainingScreen(db, resumeSignal) { trainingFocused = it }
                                 1 -> HistoryScreen(db, onResumeWorkout = {
                                     selected = 0
                                     resumeSignal++
                                 }) { historyFocused = it }
+                                2 -> StatsScreen(db)
+                                3 -> BodyScreen(db) { bodyFocused = it }
                                 else -> PageTitle(tabNames[selected])
                             }
                             if (selected == 4) {
@@ -135,14 +159,17 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                                 TextButton(onClick = { route = "trash" }, modifier = Modifier.padding(horizontal = 8.dp)) {
                                     Text("휴지통")
                                 }
+                                TextButton(onClick = { route = "goals" }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("목표") }
+                                TextButton(onClick = { route = "calculators" }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("계산기") }
                                 TextButton(onClick = { route = "settings" }, modifier = Modifier.padding(horizontal = 8.dp)) {
                                     Text("설정")
                                 }
                             }
+                            }
                         }
                     }
                 }
-                if (route.isEmpty() && !trainingFocused && !historyFocused) {
+                if (route.isEmpty() && !trainingFocused && !historyFocused && !bodyFocused) {
                     if (selected != 0 && active != null) SessionMiniBar(db, active) {
                         selected = 0
                         resumeSignal++

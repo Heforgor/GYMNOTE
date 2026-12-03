@@ -160,7 +160,7 @@ fun HistoryScreen(db: GymDatabase, onResumeWorkout: () -> Unit = {}, onFocusChan
                             }
                             HistoryAction("더보기") { action = w.id }
                         }
-                        Divider()
+                        HorizontalDivider()
                     }
                 }
             }

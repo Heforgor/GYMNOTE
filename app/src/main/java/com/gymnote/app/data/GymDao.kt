@@ -105,6 +105,9 @@ abstract class GymDao {
     @Query("DELETE FROM BodyRecord WHERE id = :id AND deletedAt = :stamp")
     abstract suspend fun purgeBody(id: String, stamp: Long)
 
+    @Query("UPDATE Goal SET achievedAt = :now WHERE id = :id AND achievedAt IS NULL")
+    abstract suspend fun markGoalAchieved(id: String, now: Long)
+
     @Query("DELETE FROM WorkoutSet WHERE id=:id")
     abstract suspend fun deleteSet(id: String)
     @Query("DELETE FROM WorkoutExercise WHERE id=:id")
