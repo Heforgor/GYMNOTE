@@ -1,10 +1,7 @@
 package com.gymnote.app
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -47,11 +44,10 @@ class NavigationTest {
         }
         compose.onNodeWithText("설정").performClick()
         compose.onNodeWithText("테마").performClick()
-        compose.onNodeWithText("다크").assertIsSelected()
+        compose.onNodeWithText("화면 테마").performClick()
         compose.onNodeWithText("라이트").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodes(hasText("라이트") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
-                .fetchSemanticsNodes().size == 1
+            runBlocking { db.dao().setting("theme") } == "light"
         }
         assertEquals("light", runBlocking { db.dao().setting("theme") })
         compose.onNodeWithText("‹ 뒤로").performClick()

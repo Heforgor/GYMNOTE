@@ -159,6 +159,9 @@ internal fun WorkoutEntry(
     val restMs = workout.restRemaining(now, SystemClock.elapsedRealtime(), boot)
     val overtime = restMs != null && restMs < 0
     LaunchedEffect(overtime) { if (overtime && options["timerMinimize"] != "false") expandedTimer = false }
+    LaunchedEffect(workout.timerSetId, options["timerFull"]) {
+        if (workout.timerEndsAt != null && options["timerFull"] == "true" && !overtime) expandedTimer = true
+    }
     Column(Modifier.fillMaxSize()) {
         TitleBar(if (isLive) elapsed(workout.elapsed(now, SystemClock.elapsedRealtime(), boot)) else workout.title, back) {
             if (isLive) Text("$completedAll/$total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -425,6 +428,7 @@ private fun NumberPad(
     val small = options["keySmall"]?.toDoubleOrNull() ?: 1.0
     val large = options["keyLarge"]?.toDoubleOrNull() ?: 5.0
     val height = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64).dp
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val keys = listOf(
         listOf("1", "2", "3", "‹", "+${labelAmount(small)}"),
         listOf("4", "5", "6", "›", "−${labelAmount(small)}"),
@@ -441,7 +445,11 @@ private fun NumberPad(
                             3 -> when (row) { 0 -> { { move(-1) } }; 1 -> { { move(1) } }; 2 -> backspace; else -> close }
                             else -> { { key(label) } }
                         }
-                        TextButton(onClick = action, enabled = label.isNotBlank() && (label != "." || weight),
+                        TextButton(onClick = {
+                            if (options["haptics"] != "false") haptics.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            action()
+                        }, enabled = label.isNotBlank() && (label != "." || weight),
                             modifier = Modifier.weight(1f).height(height), contentPadding = PaddingValues(1.dp),
                             colors = ButtonDefaults.textButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(4.dp)) { Text(label) }

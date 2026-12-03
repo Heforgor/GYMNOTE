@@ -11,6 +11,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.core.app.NotificationCompat
 import androidx.room.withTransaction
 import com.gymnote.app.MainActivity
@@ -21,13 +23,15 @@ import com.gymnote.app.data.Workout
 import com.gymnote.app.data.deviceBootCount
 import com.gymnote.app.data.elapsed
 import com.gymnote.app.data.restRemaining
+import com.gymnote.app.preferences.RestAudio
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 internal object SessionNotifications {
     private const val SESSION_CHANNEL = "workout-progress"
-    private const val REST_CHANNEL = "rest-complete"
+    private const val REST_CHANNEL = "rest-complete-custom"
     private const val WORKOUT_NOTICE = 330
     private const val REST_NOTICE = 331
     private const val ALARM_REQUEST = 332
@@ -46,8 +50,8 @@ internal object SessionNotifications {
         notifications(context).createNotificationChannels(listOf(
             NotificationChannel(SESSION_CHANNEL, "운동 진행 상태", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(REST_CHANNEL, "휴식 종료", NotificationManager.IMPORTANCE_HIGH).apply {
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 160, 130, 160)
+                setSound(null, null)
+                enableVibration(false)
             }
         ))
     }
@@ -91,20 +95,20 @@ internal object SessionNotifications {
         manager.notify(WORKOUT_NOTICE, notification)
     }
 
-    suspend fun ring(context: Context, db: GymDatabase, token: String) {
-        if (!allowed(context)) return
+    suspend fun ring(context: Context, db: GymDatabase, token: String, inApp: Boolean = false) {
+        if (!inApp && !allowed(context)) return
         val ready = db.withTransaction {
             val dao = db.dao()
             val row = dao.active()
             val remaining = row?.restRemaining(System.currentTimeMillis(), SystemClock.elapsedRealtime(), deviceBootCount(context))
             if (token(row) != token || remaining == null || remaining !in -60_000..0 ||
-                dao.setting(MARKER) == token || dao.setting("timerEndSound") == "false") return@withTransaction false
+                dao.setting(MARKER) == token) return@withTransaction false
             dao.save(Setting(MARKER, token))
             true
         }
         if (ready) {
             initialize(context)
-            notifications(context).notify(REST_NOTICE, NotificationCompat.Builder(context, REST_CHANNEL)
+            if (allowed(context)) notifications(context).notify(REST_NOTICE, NotificationCompat.Builder(context, REST_CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle("휴식 종료")
                 .setContentText("다음 세트를 시작할 수 있습니다.")
@@ -112,7 +116,25 @@ internal object SessionNotifications {
                 .setAutoCancel(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .build())
+            val dao = db.dao()
+            if (dao.setting("timerVibration") != "false" &&
+                notifications(context).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
+            ) vibrateEnd(context)
+            if (dao.setting("timerEndSound") != "false") {
+                try {
+                    RestAudio.play(context, dao.setting("endVoice") ?: "beep",
+                        dao.setting("voiceVolume")?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f,
+                        dao.setting("duckAudio") != "false", countdown = null)
+                } catch (cancel: CancellationException) { throw cancel }
+                catch (_: RuntimeException) { return }
+            }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrateEnd(context: Context) {
+        context.getSystemService(Vibrator::class.java)
+            .vibrate(VibrationEffect.createWaveform(longArrayOf(0, 160, 130, 160), -1))
     }
 
     private fun openApp(context: Context) = PendingIntent.getActivity(context, 0,

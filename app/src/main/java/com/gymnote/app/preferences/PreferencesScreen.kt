@@ -1,0 +1,257 @@
+package com.gymnote.app.preferences
+
+import android.graphics.Typeface
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.room.withTransaction
+import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.Setting
+import com.gymnote.app.training.*
+import com.gymnote.app.ui.LocalOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@Composable
+fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
+    val context = LocalContext.current
+    val options = LocalOptions.current
+    val write = rememberWrite()
+    val dao = db.dao()
+    var page by rememberSaveable(start) { mutableStateOf(start) }
+    var license by remember { mutableStateOf(false) }
+    var textEdit by rememberSaveable { mutableStateOf("") }
+    var picker by rememberSaveable { mutableStateOf("") }
+    val dashboard = listOf("일반", "알림", "운동·루틴", "휴식 타이머", "키보드", "테마", "홈 화면", "운동 화면", "통계", "앱 정보")
+    fun back() { if (page.isNotEmpty() && page != start) page = if (page == "사용자 음성") "휴식 타이머" else "" else close() }
+    fun save(key: String, value: String) = write { dao.save(Setting(key, value)) }
+    val font = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) write {
+            val name = copyFont(context, uri)
+            db.withTransaction {
+                dao.save(Setting("fontPath", name))
+                dao.save(Setting("font", "custom"))
+            }
+        }
+    }
+    BackHandler(onBack = ::back)
+    Column(Modifier.fillMaxSize()) {
+        TitleBar(page.ifBlank { "앱 설정" }, ::back)
+        if (page == "사용자 음성") {
+            VoiceScreen(db)
+        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            when (page) {
+                "" -> dashboard.forEach { name -> PrefAction(name, "") { page = name } }
+                "일반" -> {
+                    PrefAction("무게 단위", options["unit"] ?: "kg") { picker = "unit" }
+                    PrefAction("주 시작 요일", if (options["weekStart"] == "Sunday") "일요일" else "월요일") { picker = "weekStart" }
+                    PrefToggle("24시간 표시", enabled(options, "clock24"), { save("clock24", it.toString()) })
+                    PrefToggle("버튼 진동", enabled(options, "haptics"), { save("haptics", it.toString()) })
+                    PrefToggle("운동 중 화면 켜짐", enabled(options, "keepScreen"), { save("keepScreen", it.toString()) })
+                }
+                "알림" -> {
+                    PrefToggle("운동 진행 상태", enabled(options, "sessionNotice"), { save("sessionNotice", it.toString()) })
+                    PrefToggle("휴식 종료 알림", enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
+                    PrefToggle("종료 진동", enabled(options, "timerVibration"), { save("timerVibration", it.toString()) })
+                }
+                "운동·루틴" -> {
+                    PrefToggle("중복 운동 추가", enabled(options, "duplicates"), { save("duplicates", it.toString()) })
+                    PrefToggle("스와이프로 세트 삭제", options["swipeDelete"] == "true", { save("swipeDelete", it.toString()) })
+                    PrefToggle("RIR로 표시", options["useRir"] == "true", { save("useRir", it.toString()) })
+                    PrefToggle("마지막 세트 후 다음 운동", enabled(options, "autoNext"), { save("autoNext", it.toString()) })
+                    PrefToggle("완료 후 루틴 변경 확인", enabled(options, "confirmRoutineUpdate"), { save("confirmRoutineUpdate", it.toString()) })
+                    PrefToggle("이전 기록 구성 불러오기", enabled(options, "autoLoad"), { save("autoLoad", it.toString()) })
+                    PrefToggle("과부하 제안", enabled(options, "enableOverload"), { save("enableOverload", it.toString()) })
+                    PrefAction("자동 저장", "항상 사용", null)
+                }
+                "휴식 타이머" -> {
+                    PrefAction("기본 휴식 시간", "${options["restSeconds"] ?: "60"}초") { textEdit = "restSeconds" }
+                    PrefToggle("종료 3초 전 카운트다운", enabled(options, "count3"), { save("count3", it.toString()) })
+                    PrefToggle("종료 10초 전 알림", options["count10"] == "true", { save("count10", it.toString()) })
+                    PrefToggle("종료음", enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
+                    PrefToggle("초과 시간 표시", enabled(options, "timerOvertime"), { save("timerOvertime", it.toString()) })
+                    PrefToggle("전체화면 자동 표시", options["timerFull"] == "true", { save("timerFull", it.toString()) })
+                    PrefToggle("종료 후 자동 최소화", enabled(options, "timerMinimize"), { save("timerMinimize", it.toString()) })
+                    PrefAction("사용자 음성과 알림음", "") { page = "사용자 음성" }
+                }
+                "키보드" -> {
+                    PrefAction("키 높이", "${options["keyHeight"] ?: "48"} dp") { textEdit = "keyHeight" }
+                    PrefAction("작은 증감 값", options["keySmall"] ?: "1") { textEdit = "keySmall" }
+                    PrefAction("큰 증감 값", options["keyLarge"] ?: "5") { textEdit = "keyLarge" }
+                    val height = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64).dp
+                    listOf(listOf("1","2","3","‹","+"), listOf("4","5","6","›","−"), listOf("7","8","9","⌫","+"), listOf(".","0"," ","✓","−"))
+                        .forEach { row -> Row(Modifier.fillMaxWidth()) {
+                            row.forEach { label ->
+                                Surface(modifier = Modifier.weight(1f).height(height).padding(1.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                    Box(contentAlignment = Alignment.Center) { Text(label) }
+                                }
+                            }
+                        } }
+                }
+                "테마" -> {
+                    PrefAction("화면 테마", mapOf("dark" to "다크", "light" to "라이트", "system" to "시스템")[options["theme"]] ?: "다크") { picker = "theme" }
+                    PrefAction("강조 색", options["accent"] ?: "#A3FF12") { picker = "accent" }
+                    PrefAction("글꼴", mapOf("custom" to "사용자 글꼴", "system" to "시스템", "noto" to "Noto Sans KR")[options["font"]] ?: "Pretendard") { picker = "font" }
+                    PrefAction("글자 크기", "${((options["fontScale"]?.toDoubleOrNull() ?: 1.0) * 100).toInt()}%") { textEdit = "fontScale" }
+                    PrefToggle("강조된 글자 굵기", options["bold"] == "true", { save("bold", it.toString()) })
+                    PrefAction("테마 기본값 복원", "") {
+                        write { db.withTransaction {
+                            mapOf("theme" to "dark", "accent" to "#A3FF12", "font" to "pretendard", "fontScale" to "1.0", "bold" to "false")
+                                .forEach { (key, value) -> dao.save(Setting(key, value)) }
+                        } }
+                    }
+                }
+                "홈 화면" -> HomePreferences(options, ::save)
+                "운동 화면" -> listOf("근육 그림" to "showMedia", "총볼륨" to "showVolume", "고정 메모" to "showNotes",
+                    "이전 비교" to "showComparison", "현재 통계" to "showStats", "원판 도구" to "showPlates")
+                    .forEach { (label, key) -> PrefToggle(label, enabled(options, key), { save(key, it.toString()) }) }
+                "통계" -> {
+                    PrefAction("1RM 공식", options["formula"] ?: "Epley") { picker = "formula" }
+                    PrefToggle("웜업 포함", options["includeWarmup"] == "true", { save("includeWarmup", it.toString()) })
+                    PrefToggle("드랍 포함", enabled(options, "includeDrop"), { save("includeDrop", it.toString()) })
+                    PrefToggle("보조근 표시", enabled(options, "includeSecondary"), { save("includeSecondary", it.toString()) })
+                    PrefToggle("이전 기간 비교", enabled(options, "comparePeriod"), { save("comparePeriod", it.toString()) })
+                }
+                "앱 정보" -> {
+                    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+                    PrefAction("GYMNOTE", version, null)
+                    PrefAction("Pretendard 라이선스", "OFL 1.1") { license = true }
+                }
+            }
+        }
+    }
+    if (picker.isNotEmpty()) {
+        val choices = when (picker) {
+            "unit" -> listOf("kg" to "kg", "lb" to "lb")
+            "weekStart" -> listOf("Monday" to "월요일", "Sunday" to "일요일")
+            "theme" -> listOf("dark" to "다크", "light" to "라이트", "system" to "시스템")
+            "font" -> listOf("pretendard" to "Pretendard", "system" to "시스템", "noto" to "Noto Sans KR", "file" to "TTF·OTF 가져오기")
+            "accent" -> listOf("#A3FF12" to "라임", "#72CCFF" to "하늘색", "#FF9E56" to "주황", "#D7A7FA" to "보라", "hex" to "HEX 직접 입력")
+            else -> listOf("Epley" to "Epley", "Brzycki" to "Brzycki")
+        }
+        Options(when(picker) { "theme" -> "테마"; "font" -> "글꼴"; "accent" -> "강조 색"; else -> "선택" }, { picker = "" }) {
+            choices.forEach { (value, label) ->
+                PrefAction(label, if (options[picker] == value) "선택됨" else "") {
+                    when (value) {
+                        "file" -> font.launch(arrayOf("font/*", "application/octet-stream"))
+                        "hex" -> textEdit = "accent"
+                        else -> save(picker, value)
+                    }
+                    picker = ""
+                }
+            }
+        }
+    }
+    if (textEdit.isNotBlank()) {
+        val key = textEdit
+        val title = when (key) { "keyHeight" -> "키 높이 (44~64 dp)"; "keySmall" -> "작은 증감 값"; "keyLarge" -> "큰 증감 값"
+            "fontScale" -> "글자 크기 (0.85~1.4)"; "accent" -> "강조 색 (#RRGGBB)"; else -> "기본 휴식 시간 (0~600초)" }
+        val default = when (key) { "keyHeight" -> "48"; "keySmall" -> "1"; "keyLarge" -> "5"; "fontScale" -> "1"; "accent" -> "#A3FF12"; else -> "60" }
+        EditText(title, options[key] ?: default, { textEdit = "" }) { value ->
+            write {
+                val valid = when (key) { "accent" -> value.matches(Regex("#[0-9a-fA-F]{6}"))
+                    "fontScale" -> value.toDoubleOrNull()?.let { it in .85..1.4 } == true
+                    "keySmall", "keyLarge" -> value.toDoubleOrNull()?.let { it.isFinite() && it > 0 && it <= 1000 } == true
+                    "keyHeight" -> value.toIntOrNull()?.let { it in 44..64 } == true
+                    else -> value.toIntOrNull()?.let { it in 0..600 } == true
+                }
+                require(valid) { "설정 범위를 확인해 주세요." }
+                dao.save(Setting(key, value))
+                textEdit = ""
+            }
+        }
+    }
+    if (license) AlertDialog(onDismissRequest = { license = false }, title = { Text("Pretendard · SIL OFL 1.1") },
+        text = {
+            val legal = remember { context.assets.open("licenses/Pretendard-OFL.txt").bufferedReader().use { it.readText() } }
+            Text(legal, Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
+        }, confirmButton = { TextButton(onClick = { license = false }) { Text("닫기") } })
+}
+
+@Composable
+internal fun PrefToggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked, change)
+    }
+    HorizontalDivider()
+}
+
+@Composable
+internal fun PrefAction(label: String, value: String, action: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = action != null) { action?.invoke() }.padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        if (value.isNotBlank()) Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+    HorizontalDivider()
+}
+
+private fun enabled(options: Map<String, String>, key: String) = options[key] != "false"
+
+private suspend fun copyFont(context: android.content.Context, uri: Uri): String = withContext(Dispatchers.IO) {
+    val name = "font-${java.util.UUID.randomUUID()}.ttf"
+    val root = File(context.filesDir, "attachments").apply { mkdirs() }
+    val target = File(root, name)
+    try {
+        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(8192)
+                var length = 0
+                while (true) {
+                    val size = input.read(buffer)
+                    if (size == -1) break
+                    length += size
+                    require(length <= 20 * 1024 * 1024) { "글꼴은 20MB까지 가져올 수 있습니다." }
+                    output.write(buffer, 0, size)
+                }
+                require(length > 0)
+            }
+        }
+        Typeface.createFromFile(target)
+        name
+    } catch (e: Exception) { target.delete(); throw e }
+}
+
+internal val homeDefaults = listOf("weekly", "routines", "recent", "goals")
+internal val homeLabels = mapOf("weekly" to "이번 주", "routines" to "내 루틴", "recent" to "최근 운동", "goals" to "목표")
+internal fun homeOrder(options: Map<String, String>) = (options["homeOrder"].orEmpty().split(',').filter { it in homeDefaults } + homeDefaults).distinct()
+
+@Composable
+private fun HomePreferences(options: Map<String, String>, save: (String, String) -> Unit) {
+    val order = homeOrder(options)
+    order.forEachIndexed { position, key ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(homeLabels.getValue(key), Modifier.weight(1f))
+            if (key != "routines") Switch(options["home:$key"]?.toBoolean() ?: (key != "goals"), { save("home:$key", it.toString()) })
+            else Text("항상 표시", style = MaterialTheme.typography.labelSmall)
+            for ((step, icon) in listOf(-1 to "↑", 1 to "↓")) {
+                TextButton(enabled = position + step in order.indices, onClick = {
+                    val copy = order.toMutableList()
+                    copy.add(position + step, copy.removeAt(position))
+                    save("homeOrder", copy.joinToString(","))
+                }) { Text(icon) }
+            }
+        }
+    }
+    TextButton(onClick = {
+        save("homeOrder", homeDefaults.joinToString(","))
+        save("home:weekly", "true")
+        save("home:recent", "true")
+        save("home:goals", "false")
+    }) { Text("기본 구성 복원") }
+}

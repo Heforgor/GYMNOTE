@@ -12,15 +12,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,9 +37,10 @@ import com.gymnote.app.metrics.StatsScreen
 import com.gymnote.app.metrics.GoalsScreen
 import com.gymnote.app.metrics.CalculatorScreen
 import com.gymnote.app.metrics.PlacesScreen
+import com.gymnote.app.preferences.*
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +62,6 @@ class MainActivity : ComponentActivity() {
 internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) {
     val settings by remember(db) { db.dao().settings() }.collectAsStateWithLifecycle(emptyList())
     val options = remember(settings) { settings.associate { it.key to it.value } }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val workouts by remember(db) { db.dao().workouts() }.collectAsStateWithLifecycle(emptyList())
     val active = workouts.firstOrNull { it.activeSlot == 1 }
@@ -76,7 +73,6 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     var trainingFocused by rememberSaveable { mutableStateOf(false) }
     var historyFocused by rememberSaveable { mutableStateOf(false) }
     var bodyFocused by rememberSaveable { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
 
     LaunchedEffect(active?.id, active?.status, options["notificationPermissionAsked"]) {
         if (active?.status == "ACTIVE" && Build.VERSION.SDK_INT >= 33 &&
@@ -90,15 +86,32 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     LaunchedEffect(active, options["sessionNotice"], permissionRevision) {
         SessionNotifications.sync(context, active, options["sessionNotice"] != "false")
     }
-    LaunchedEffect(SessionNotifications.token(active), permissionRevision) {
+    LaunchedEffect(SessionNotifications.token(active), permissionRevision, options["count3"], options["count10"]) {
         val token = SessionNotifications.token(active)
         val remaining = active?.restRemaining(System.currentTimeMillis(), SystemClock.elapsedRealtime(), deviceBootCount(context))
         if (token != null && remaining != null && remaining > 0) {
+            val countdown = buildList {
+                if (options["count10"] == "true") add(10)
+                if (options["count3"] != "false") addAll(listOf(3, 2, 1))
+            }
+            countdown.filter { remaining > it * 1000L }.forEach { seconds ->
+                launch {
+                    delay(remaining - seconds * 1000)
+                    if (SessionNotifications.token(db.dao().active()) == token) {
+                        try {
+                            RestAudio.play(context, options["countVoice"] ?: "spoken",
+                                options["voiceVolume"]?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f,
+                                options["duckAudio"] != "false", seconds)
+                        } catch (cancel: CancellationException) { throw cancel }
+                        catch (_: RuntimeException) { return@launch }
+                    }
+                }
+            }
             delay(remaining)
-            SessionNotifications.ring(context, db, token)
+            SessionNotifications.ring(context, db, token, inApp = true)
         }
     }
-    BackHandler(route.isNotEmpty()) { route = if (route == "theme") "settings" else "" }
+    BackHandler(route.isNotEmpty()) { route = "" }
     GymTheme(options) {
         val light = MaterialTheme.colorScheme.background.red > .5f
         SideEffect { updateSystemBars(light) }
@@ -106,23 +119,9 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
             Column(Modifier.safeDrawingPadding().imePadding()) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     when (route) {
-                        "theme" -> ThemeOptions(options["theme"] ?: "dark", { value ->
-                            scope.launch {
-                                try {
-                                    db.dao().save(Setting("theme", value))
-                                } catch (cancel: CancellationException) {
-                                    throw cancel
-                                } catch (_: Exception) {
-                                    error = true
-                                }
-                            }
-                        }) { route = "settings" }
-                        "settings" -> {
-                            PageTitle("설정") { route = "" }
-                            TextButton(onClick = { route = "theme" }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                Text("테마")
-                            }
-                        }
+                        "settings", "info" -> PreferencesScreen(db, { route = "" }, if (route == "info") "앱 정보" else "")
+                        "profile" -> ProfileScreen(db) { route = "" }
+                        "notes" -> AllNotesScreen(db) { route = "" }
                         "catalog" -> CatalogScreen(db) { route = "" }
                         "trash" -> TrashScreen(db) { route = "" }
                         "goals" -> {
@@ -133,21 +132,12 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                             PageTitle("헬스장·기구") { route = "" }
                             PlacesScreen(db)
                         }
-                        "calculators" -> {
-                            PageTitle("계산기") { route = "" }
-                            listOf("1RM", "원판", "칼로리", "매크로").forEach { kind ->
-                                TextButton(onClick = { route = "calc/$kind" }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                    Text(kind)
-                                }
-                            }
-                        }
                         else -> {
                             if (route.startsWith("calc/")) {
                                 val kind = route.substringAfter('/')
-                                PageTitle("$kind 계산기") { route = "calculators" }
+                                PageTitle("$kind 계산기") { route = "" }
                                 CalculatorScreen(db, kind)
-                            } else {
-                            when (selected) {
+                            } else when (selected) {
                                 0 -> TrainingScreen(db, resumeSignal) { trainingFocused = it }
                                 1 -> HistoryScreen(db, onResumeWorkout = {
                                     selected = 0
@@ -155,22 +145,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                                 }) { historyFocused = it }
                                 2 -> StatsScreen(db)
                                 3 -> BodyScreen(db) { bodyFocused = it }
-                                else -> PageTitle(tabNames[selected])
-                            }
-                            if (selected == 4) {
-                                TextButton(onClick = { route = "catalog" }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                    Text("운동 목록")
-                                }
-                                TextButton(onClick = { route = "trash" }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                    Text("휴지통")
-                                }
-                                TextButton(onClick = { route = "goals" }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("목표") }
-                                TextButton(onClick = { route = "places" }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("헬스장·기구") }
-                                TextButton(onClick = { route = "calculators" }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("계산기") }
-                                TextButton(onClick = { route = "settings" }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                    Text("설정")
-                                }
-                            }
+                                else -> MenuScreen { route = it }
                             }
                         }
                     }
@@ -184,11 +159,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                 }
             }
         }
-        if (error) AlertDialog(
-            onDismissRequest = { error = false },
-            title = { Text("테마를 저장할 수 없습니다") },
-            confirmButton = { TextButton(onClick = { error = false }) { Text("확인") } }
-        )
+
     }
 }
 
@@ -200,24 +171,5 @@ internal fun PageTitle(title: String, onBack: (() -> Unit)? = null) {
     ) {
         if (onBack != null) TextButton(onClick = onBack) { Text("‹ 뒤로") }
         Text(title, style = MaterialTheme.typography.titleLarge)
-    }
-}
-
-@Composable
-private fun ThemeOptions(selected: String, choose: (String) -> Unit, back: () -> Unit) {
-    PageTitle("테마", back)
-    Column(Modifier.selectableGroup()) {
-        listOf("dark" to "다크", "light" to "라이트", "system" to "시스템").forEach { (value, label) ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
-                    selected = value == selected, role = Role.RadioButton, onClick = { choose(value) }
-                ).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(label)
-                RadioButton(selected = value == selected, onClick = null)
-            }
-        }
     }
 }

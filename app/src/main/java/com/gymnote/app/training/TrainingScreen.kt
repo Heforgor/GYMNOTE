@@ -24,6 +24,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.history.WorkoutResultScreen
+import com.gymnote.app.preferences.homeOrder
+import com.gymnote.app.metrics.GoalSummary
 import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
@@ -102,7 +104,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         write { edits.changeWorkout(row.workoutId) { it.copy(activeInstanceId = row.id) } }
     }
     when (page) {
-        "home" -> HomeScreen(
+        "home" -> HomeScreen(db,
             routines.sortedByDescending { routineRow -> history.firstOrNull { it.routineId == routineRow.id }?.createdAt ?: routineRow.createdAt },
             history, items, rows, active, ::open, ::create, { homeMenu = true }, { routineMenuId = it.id }
         )
@@ -314,7 +316,7 @@ internal fun SessionMiniBar(db: GymDatabase, active: Workout, open: () -> Unit) 
 
 @Composable
 private fun HomeScreen(
-    routines: List<Workout>, history: List<Workout>, exercises: List<WorkoutExercise>, sets: List<WorkoutSet>,
+    db: GymDatabase, routines: List<Workout>, history: List<Workout>, exercises: List<WorkoutExercise>, sets: List<WorkoutSet>,
     active: Workout?, open: (Workout) -> Unit, start: (Workout?) -> Unit, add: () -> Unit, more: (Workout) -> Unit
 ) {
     val options = LocalOptions.current
@@ -338,6 +340,8 @@ private fun HomeScreen(
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            for (widget in homeOrder(options)) when (widget) {
+                "weekly" -> if (options["home:weekly"] != "false") {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                     Text("이번 주", style = MaterialTheme.typography.titleMedium)
@@ -358,6 +362,8 @@ private fun HomeScreen(
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 5.dp))
                 }
             }
+                }
+                "routines" -> {
             item { Text("내 루틴", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
             if (routines.isEmpty()) item { Text("저장된 루틴이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
             items(routines, key = { it.id }) { row ->
@@ -374,6 +380,8 @@ private fun HomeScreen(
                     TextButton(onClick = { more(row) }) { Text("•••") }
                 }
             }
+                }
+                "recent" -> if (options["home:recent"] != "false") {
             item { Text("최근 운동", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
             if (history.isEmpty()) item { Text("완료한 운동이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
             items(history.take(4), key = { it.id }) { row ->
@@ -384,6 +392,9 @@ private fun HomeScreen(
                     }
                     TextButton(onClick = { start(row) }) { Text("다시 시작") }
                 }
+            }
+                }
+                "goals" -> if (options["home:goals"] == "true") item { GoalSummary(db, compact = true) }
             }
         }
         if (active != null) {
