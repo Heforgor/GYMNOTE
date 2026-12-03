@@ -1,0 +1,85 @@
+package com.gymnote.app.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class GymDao {
+    @Query("SELECT * FROM Exercise ORDER BY nameKo, id")
+    abstract fun exercises(): Flow<List<Exercise>>
+    @Query("SELECT * FROM Workout ORDER BY date DESC, createdAt DESC, id")
+    abstract fun workouts(): Flow<List<Workout>>
+    @Query("SELECT * FROM WorkoutExercise ORDER BY workoutId, position, id")
+    abstract fun instances(): Flow<List<WorkoutExercise>>
+    @Query("SELECT * FROM WorkoutSet ORDER BY instanceId, position, id")
+    abstract fun sets(): Flow<List<WorkoutSet>>
+    @Query("SELECT * FROM BodyRecord ORDER BY date DESC, createdAt DESC, id")
+    abstract fun bodies(): Flow<List<BodyRecord>>
+    @Query("SELECT * FROM Note ORDER BY pinned DESC, createdAt DESC, id")
+    abstract fun notes(): Flow<List<Note>>
+    @Query("SELECT * FROM Goal ORDER BY endDate, id")
+    abstract fun goals(): Flow<List<Goal>>
+    @Query("SELECT * FROM Gym ORDER BY isDefault DESC, name, id")
+    abstract fun gyms(): Flow<List<Gym>>
+    @Query("SELECT * FROM Setting ORDER BY `key`")
+    abstract fun settings(): Flow<List<Setting>>
+    @Query("SELECT * FROM CalcResult ORDER BY createdAt DESC, id")
+    abstract fun calculations(): Flow<List<CalcResult>>
+
+    @Query("SELECT * FROM Workout WHERE id=:id")
+    abstract suspend fun workout(id: String): Workout?
+    @Query("SELECT * FROM Exercise WHERE id=:id")
+    abstract suspend fun exercise(id: String): Exercise?
+    @Query("SELECT * FROM WorkoutExercise WHERE id=:id")
+    abstract suspend fun instance(id: String): WorkoutExercise?
+    @Query("SELECT * FROM WorkoutSet WHERE id=:id")
+    abstract suspend fun set(id: String): WorkoutSet?
+    @Query("SELECT * FROM WorkoutExercise WHERE workoutId=:workoutId ORDER BY position, id")
+    abstract suspend fun items(workoutId: String): List<WorkoutExercise>
+    @Query("SELECT * FROM WorkoutSet WHERE instanceId=:instanceId ORDER BY position, id")
+    abstract suspend fun rows(instanceId: String): List<WorkoutSet>
+    @Query("SELECT * FROM Workout WHERE activeSlot=1 LIMIT 1")
+    abstract suspend fun active(): Workout?
+    @Query("SELECT * FROM Gym WHERE isDefault=1 ORDER BY id LIMIT 1")
+    abstract suspend fun defaultGym(): Gym?
+    @Query("SELECT value FROM Setting WHERE `key`=:key")
+    abstract suspend fun setting(key: String): String?
+
+    @Query("""SELECT i.* FROM WorkoutExercise i JOIN Workout w ON w.id=i.workoutId
+        WHERE i.exerciseId=:exerciseId AND w.status='FINISHED' AND w.deletedAt IS NULL AND w.gymId IS :gymId
+        AND i.weightMode=:weightMode AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.instanceId=i.id AND s.done=1)
+        ORDER BY w.date DESC, COALESCE(w.endedAt,w.createdAt) DESC, i.position DESC LIMIT 1""")
+    abstract suspend fun previousInstance(exerciseId: String, gymId: String?, weightMode: String): WorkoutExercise?
+
+    @Query("""SELECT COUNT(*) FROM WorkoutSet s JOIN WorkoutExercise i ON i.id=s.instanceId
+        WHERE i.workoutId=:workoutId AND s.done=0""")
+    abstract suspend fun remainingSets(workoutId: String): Int
+    @Query("""SELECT MAX(s.completedAt) FROM WorkoutSet s JOIN WorkoutExercise i ON i.id=s.instanceId
+        WHERE i.workoutId=:workoutId AND s.done=1""")
+    abstract suspend fun latestCompletion(workoutId: String): Long?
+
+    @Upsert abstract suspend fun save(row: Exercise)
+    @Upsert protected abstract suspend fun writeWorkout(row: Workout)
+    suspend fun save(row: Workout) = writeWorkout(row.copy(activeSlot = sessionSlot(row.status)))
+    @Upsert abstract suspend fun save(row: WorkoutExercise)
+    @Upsert abstract suspend fun save(row: WorkoutSet)
+    @Upsert abstract suspend fun save(row: BodyRecord)
+    @Upsert abstract suspend fun save(row: Goal)
+    @Upsert abstract suspend fun save(row: Note)
+    @Upsert abstract suspend fun save(row: Gym)
+    @Upsert abstract suspend fun save(row: Setting)
+    @Upsert abstract suspend fun save(row: CalcResult)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun seedCatalog(rows: List<Exercise>)
+
+    @Query("DELETE FROM WorkoutSet WHERE id=:id")
+    abstract suspend fun deleteSet(id: String)
+    @Query("DELETE FROM WorkoutExercise WHERE id=:id")
+    abstract suspend fun deleteInstance(id: String)
+    @Query("DELETE FROM Goal WHERE id=:id")
+    abstract suspend fun deleteGoal(id: String)
+}
