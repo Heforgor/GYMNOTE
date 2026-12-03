@@ -39,3 +39,5 @@
 - 통과. `assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest`, JVM 테스트 2건. 앱 내 카탈로그 80종의 고정 ID와 한국어·영어·별칭 검색을 확인했다. 개발 APK 서명 확인.
 - 미실행. 에뮬레이터의 검색 → 선택 → 필터 변경 → 선택 결과 전달, Room 재등록 후 즐겨찾기·삭제 상태 보존. 테스트 APK에 포함했다.
 - 미검증. 외부 운동 미디어의 독립 사용 권한, 실제 장시간 운동 흐름에서 검색 성능.
+
+- v0.1 Actions `47157654499`. APK 빌드 성공. API 34 계측에서 앱 시작, 탭·테마, Room 1→2 데이터 보존 통과. 복수 활성 세션 검사 1건 실패. Room Upsert가 보조 UNIQUE 인덱스 충돌을 무시해 호출자에게 실패를 전달하지 않았다. 운동 저장의 INSERT와 UPDATE를 트랜잭션 내부에서 구분하도록 수정했고 동일 테스트를 유지한다.

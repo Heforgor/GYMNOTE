@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -63,8 +65,14 @@ abstract class GymDao {
     abstract suspend fun latestCompletion(workoutId: String): Long?
 
     @Upsert abstract suspend fun save(row: Exercise)
-    @Upsert protected abstract suspend fun writeWorkout(row: Workout)
-    suspend fun save(row: Workout) = writeWorkout(row.copy(activeSlot = sessionSlot(row.status)))
+    @Insert protected abstract suspend fun insertWorkout(row: Workout)
+    @Update protected abstract suspend fun updateWorkout(row: Workout)
+
+    @Transaction
+    open suspend fun save(row: Workout) {
+        val normalized = row.copy(activeSlot = sessionSlot(row.status))
+        if (workout(row.id) == null) insertWorkout(normalized) else updateWorkout(normalized)
+    }
     @Upsert abstract suspend fun save(row: WorkoutExercise)
     @Upsert abstract suspend fun save(row: WorkoutSet)
     @Upsert abstract suspend fun save(row: BodyRecord)
