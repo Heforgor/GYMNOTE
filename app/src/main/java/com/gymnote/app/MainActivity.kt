@@ -39,6 +39,7 @@ import com.gymnote.app.metrics.BodyScreen
 import com.gymnote.app.metrics.StatsScreen
 import com.gymnote.app.metrics.GoalsScreen
 import com.gymnote.app.metrics.CalculatorScreen
+import com.gymnote.app.metrics.PlacesScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -128,6 +129,10 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                             PageTitle("목표") { route = "" }
                             GoalsScreen(db)
                         }
+                        "places" -> {
+                            PageTitle("헬스장·기구") { route = "" }
+                            PlacesScreen(db)
+                        }
                         "calculators" -> {
                             PageTitle("계산기") { route = "" }
                             listOf("1RM", "원판", "칼로리", "매크로").forEach { kind ->
@@ -160,6 +165,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                                     Text("휴지통")
                                 }
                                 TextButton(onClick = { route = "goals" }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("목표") }
+                                TextButton(onClick = { route = "places" }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("헬스장·기구") }
                                 TextButton(onClick = { route = "calculators" }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("계산기") }
                                 TextButton(onClick = { route = "settings" }, modifier = Modifier.padding(horizontal = 8.dp)) {
                                     Text("설정")

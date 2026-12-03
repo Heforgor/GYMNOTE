@@ -57,6 +57,12 @@ abstract class GymDao {
         ORDER BY w.date DESC, COALESCE(w.endedAt,w.createdAt) DESC, i.position DESC LIMIT 1""")
     abstract suspend fun previousInstance(exerciseId: String, gymId: String?, weightMode: String): WorkoutExercise?
 
+    @Query("""SELECT i.* FROM WorkoutExercise i JOIN Workout w ON w.id=i.workoutId
+        WHERE i.exerciseId=:exerciseId AND w.status='FINISHED' AND w.deletedAt IS NULL AND w.gymId IS NOT :gymId
+        AND i.weightMode=:weightMode AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.instanceId=i.id AND s.done=1)
+        ORDER BY w.date DESC, COALESCE(w.endedAt,w.createdAt) DESC, i.position DESC LIMIT 1""")
+    abstract suspend fun previousDifferentPlace(exerciseId: String, gymId: String?, weightMode: String): WorkoutExercise?
+
     @Query("""SELECT COUNT(*) FROM WorkoutSet s JOIN WorkoutExercise i ON i.id=s.instanceId
         WHERE i.workoutId=:workoutId AND s.done=0""")
     abstract suspend fun remainingSets(workoutId: String): Int
@@ -107,6 +113,10 @@ abstract class GymDao {
 
     @Query("UPDATE Goal SET achievedAt = :now WHERE id = :id AND achievedAt IS NULL")
     abstract suspend fun markGoalAchieved(id: String, now: Long)
+    @Query("UPDATE Gym SET isDefault = 0 WHERE isDefault = 1")
+    abstract suspend fun clearDefaultGym()
+    @Query("UPDATE Workout SET revision = revision + 1, updatedAt = :now WHERE id = :id AND status = 'ROUTINE'")
+    abstract suspend fun reviseRoutine(id: String, now: Long)
 
     @Query("DELETE FROM WorkoutSet WHERE id=:id")
     abstract suspend fun deleteSet(id: String)

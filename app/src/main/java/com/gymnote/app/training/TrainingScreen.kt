@@ -38,6 +38,8 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     val workouts by remember(db) { repo.dao.workouts() }.collectAsStateWithLifecycle(emptyList())
     val items by remember(db) { repo.dao.instances() }.collectAsStateWithLifecycle(emptyList())
     val rows by remember(db) { repo.dao.sets() }.collectAsStateWithLifecycle(emptyList())
+    val gyms by remember(db) { repo.dao.gyms() }.collectAsStateWithLifecycle(emptyList())
+    val options = LocalOptions.current
     val write = rememberWrite()
     val active = workouts.firstOrNull { it.activeSlot == 1 }
     val history = workouts.filter { it.status == "FINISHED" && it.deletedAt == null }
@@ -53,6 +55,8 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     var editRoutine by rememberSaveable { mutableStateOf("") }
     var selectedSource by rememberSaveable { mutableStateOf<String?>(null) }
     var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var changes by remember { mutableStateOf(emptyList<String>()) }
+    var choosePlace by remember { mutableStateOf(false) }
     var handledSignal by rememberSaveable { mutableIntStateOf(0) }
     val selected = workouts.find { it.id == workoutId }
     val routine = routines.find { it.id == routineMenuId }
@@ -147,6 +151,8 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                 stop = { confirm = "discard" },
                 rename = { title -> write { edits.changeWorkout(row.id) { it.copy(title = title) } } },
                 routine = isRoutine,
+                place = gyms.find { it.id == row.gymId }?.name ?: "장소 미지정",
+                choosePlace = { choosePlace = true }.takeIf { row.status == "DRAFT" && gyms.isNotEmpty() },
                 move = { exercise, offset -> write { edits.move(exercise, offset) } },
                 link = { exercise -> write { edits.link(exercise) } },
                 remove = { exercise -> write { edits.remove(exercise) } },
@@ -248,12 +254,33 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                     }
                 }
             }, confirmButton = { TextButton(onClick = { write {
+                val differences = if (row.routineId != null && options["confirmRoutineUpdate"] != "false")
+                    repo.routineChanges(row.id) else emptyList()
                 val saved = repo.finish(row.id)
                 confirm = ""
                 page = "result"
                 if (saved && makeRoutine) repo.copyRoutine(row.id, row.title)
+                if (saved) changes = differences
             } }) { Text("저장") } }, dismissButton = { TextButton(onClick = { confirm = "" }) { Text("취소") } })
         }
+    }
+    if (choosePlace) Options("운동 장소", { choosePlace = false }) {
+        (listOf(null to "장소 미지정") + gyms.map { it.id to it.name }).forEach { (id, name) ->
+            PickLine(name, {
+                workoutId?.let { workout -> write {
+                    edits.changeWorkout(workout) { it.copy(gymId = id) }
+                    choosePlace = false
+                } }
+            })
+        }
+    }
+    if (changes.isNotEmpty() && selected != null) Options("루틴 변경 확인", { changes = emptyList() }) {
+        changes.forEach { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 3.dp)) }
+        Text("완료 세트의 실제 값과 미완료 세트에 입력된 계획값이 루틴에 저장됩니다.",
+            Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+        PickLine("기존 루틴 업데이트", { write { repo.updateRoutineFromWorkout(selected.id); changes = emptyList() } })
+        PickLine("새 루틴으로 저장", { write { repo.copyRoutine(selected.id, selected.title); changes = emptyList() } })
+        PickLine("그대로 유지", { changes = emptyList() })
     }
 }
 
@@ -378,6 +405,7 @@ private fun OverviewScreen(
     row: Workout, items: List<WorkoutExercise>, sets: List<WorkoutSet>, back: () -> Unit,
     open: (WorkoutExercise) -> Unit, add: () -> Unit, primary: () -> Unit, stop: () -> Unit,
     rename: (String) -> Unit, routine: Boolean, pause: () -> Unit,
+    place: String, choosePlace: (() -> Unit)?,
     move: (WorkoutExercise, Int) -> Unit, link: (WorkoutExercise) -> Unit,
     remove: (WorkoutExercise) -> Unit, replace: (WorkoutExercise) -> Unit
 ) {
@@ -394,6 +422,8 @@ private fun OverviewScreen(
                 MuscleMap(items.flatMap { muscles(it.primaryMuscle) }.toSet(), items.flatMap { muscles(it.secondaryMuscle) }.toSet(),
                     Modifier.padding(vertical = 8.dp))
                 if (row.memo.isNotBlank()) Text(row.memo, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+                if (choosePlace != null) TextButton(onClick = choosePlace, modifier = Modifier.padding(start = 8.dp)) { Text(place) }
+                else if (row.gymId != null) Text(place, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
             }
             items(items, key = { it.id }) { item ->
                 val itemSets = sets.filter { it.instanceId == item.id }

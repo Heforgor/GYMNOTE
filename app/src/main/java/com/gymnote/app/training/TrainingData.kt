@@ -27,18 +27,22 @@ internal class TrainingEdits(private val db: GymDatabase) {
     private val dao = db.dao()
     suspend fun changeWorkout(id: String, change: (Workout) -> Workout) = db.withTransaction {
         val old = requireNotNull(dao.workout(id))
-        dao.save(change(old).copy(updatedAt = System.currentTimeMillis()))
+        val changed = change(old)
+        dao.save(changed.copy(updatedAt = System.currentTimeMillis(),
+            revision = if (old.status == "ROUTINE") old.revision + 1 else old.revision))
     }
     suspend fun changeSet(id: String, change: (WorkoutSet) -> WorkoutSet) = db.withTransaction {
         val row = requireNotNull(dao.set(id))
         val item = requireNotNull(dao.instance(row.instanceId))
         check(dao.workout(item.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE")) { "운동 상태를 확인해 주세요." }
         dao.save(change(row))
+        dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
     suspend fun changeExercise(id: String, change: (WorkoutExercise) -> WorkoutExercise) = db.withTransaction {
         val item = requireNotNull(dao.instance(id))
         check(dao.workout(item.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
         dao.save(change(item))
+        dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
     suspend fun addSet(itemId: String, before: String? = null) = db.withTransaction {
         val rows = dao.rows(itemId).sortedBy { it.position }
@@ -47,6 +51,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
         for ((index, row) in rows.withIndex()) if (index >= p) dao.save(row.copy(position = index + 1))
         dao.save(source.copy(id = UUID.randomUUID().toString(), position = p, done = false, completedAt = null,
             completionIntervalMs = null, rpe = null))
+        dao.instance(itemId)?.let { dao.reviseRoutine(it.workoutId, System.currentTimeMillis()) }
     }
     suspend fun deleteSet(id: String): WorkoutSet? = db.withTransaction {
         val row = dao.set(id) ?: return@withTransaction null
@@ -60,6 +65,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
         if (workout.timerSetId == id) dao.save(workout.copy(
             timerSetId = null, timerEndsAt = null, timerRemainingMs = null, timerMonotonicMs = null
         ))
+        dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
         row
     }
 
@@ -71,6 +77,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
         val index = row.position.coerceIn(0, remaining.size)
         remaining.drop(index).forEach { dao.save(it.copy(position = it.position + 1)) }
         dao.save(row.copy(position = index))
+        dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
     suspend fun move(item: WorkoutExercise, offset: Int) = db.withTransaction {
         val rows = dao.items(item.workoutId).sortedBy { it.position }.toMutableList()
@@ -80,6 +87,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
         if (from == to) return@withTransaction
         rows.add(to, rows.removeAt(from))
         normalize(rows)
+        dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
     private suspend fun normalize(rows: List<WorkoutExercise>) {
         val valid = rows.withIndex().filter { it.value.groupId != null }.groupBy { it.value.groupId }
@@ -97,6 +105,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
             val link = UUID.randomUUID().toString()
             dao.save(current.copy(groupId = link)); dao.save(next.copy(groupId = link))
         }
+        dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
     suspend fun remove(item: WorkoutExercise) = db.withTransaction {
         val workout = requireNotNull(dao.workout(item.workoutId))
@@ -105,6 +114,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
         dao.deleteInstance(item.id)
         val remaining = dao.items(item.workoutId).sortedBy { it.position }
         normalize(remaining)
+        dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
         if (timerWasFromItem || workout.activeInstanceId == item.id) dao.save(workout.copy(
             activeInstanceId = if (workout.activeInstanceId == item.id) remaining.firstOrNull()?.id else workout.activeInstanceId,
             timerEndsAt = workout.timerEndsAt.takeUnless { timerWasFromItem },
@@ -122,6 +132,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
             primaryMuscle = source.primaryMuscle, secondaryMuscle = source.secondaryMuscle, restSeconds = null,
             weightMode = source.weightMode))
         dao.save(WorkoutSet(instanceId = item.id))
+        dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
     suspend fun timer(id: String, operation: String, value: Long = 0, currentBoot: Int? = null) = changeWorkout(id) { w ->
         val now = System.currentTimeMillis()

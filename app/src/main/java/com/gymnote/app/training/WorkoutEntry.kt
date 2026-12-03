@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.gymnote.app.data.*
 import com.gymnote.app.ui.LocalOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.room.withTransaction
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +50,16 @@ internal fun WorkoutEntry(
     var details by rememberSaveable(current) { mutableStateOf(false) }
     var tips by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    val smart = remember(repo.db) { SmartTraining(repo.db) }
+    val gyms by remember(repo.db) { repo.dao.gyms() }.collectAsStateWithLifecycle(emptyList())
+    var showPrior by rememberSaveable(current) { mutableStateOf(false) }
+    var otherPlace by rememberSaveable(current) { mutableStateOf(false) }
+    var prior by remember { mutableStateOf<PriorExercise?>(null) }
+    var configureTarget by rememberSaveable(current) { mutableStateOf(false) }
+    var showPlates by rememberSaveable(current) { mutableStateOf(false) }
+    var bulkDialog by remember { mutableStateOf<Pair<WorkoutSet, Boolean>?>(null) }
+    var inputScope by rememberSaveable(current) { mutableStateOf("one") }
+    var undoInput by remember { mutableStateOf<List<WorkoutSet>?>(null) }
     val notes by remember(repo.db) { repo.dao.notes() }.collectAsStateWithLifecycle(emptyList())
     val exerciseNotes = notes.filter { it.exerciseId == item.exerciseId && it.deletedAt == null }
     val context = LocalContext.current
@@ -58,6 +70,9 @@ internal fun WorkoutEntry(
     val editable = workout.status != "PAUSED"
     val isLive = workout.status in listOf("ACTIVE", "PAUSED")
     val field = sets.find { it.id == fieldId }
+    LaunchedEffect(showPrior, item.id, otherPlace, workout.gymId) {
+        if (showPrior) prior = smart.previous(workout, item, otherPlace)
+    }
     LaunchedEffect(workout.id) {
         while (true) { now = System.currentTimeMillis(); delay(250) }
     }
@@ -68,28 +83,38 @@ internal fun WorkoutEntry(
         onDispose { view.keepScreenOn = original }
     }
 
-    fun focus(row: WorkoutSet, weight: Boolean) {
+    fun focus(row: WorkoutSet, weight: Boolean, changeScope: String = "one") {
         fieldId = row.id
         fieldWeight = weight
         input = if (weight) displayWeight(row.weightMg, unit) else row.reps?.toString().orEmpty()
         selectAll = true
+        inputScope = changeScope
+        undoInput = sets.takeIf { changeScope != "one" }
     }
     fun update(value: String) {
         val id = fieldId ?: return
         val weight = fieldWeight
+        val changeScope = inputScope
         val accepted = if (weight) value.matches(Regex("[0-9]{0,8}([.][0-9]{0,6})?"))
             else value.matches(Regex("[0-9]{0,6}"))
         if (!accepted) return
         input = value
         selectAll = false
         write {
-            edits.changeSet(id) { row ->
-                if (row.done) row
-                else if (weight) row.copy(weightMg = weightMg(value, unit), originalUnit = unit,
-                    originalWeight = value.takeIf { it.isNotEmpty() })
-                else row.copy(reps = value.toIntOrNull())
-            }
+            smart.applyInput(id, unit, value, weight, changeScope)
         }
+    }
+    suspend fun undoable(before: List<WorkoutSet>, message: String) {
+        val applied = smart.inputSnapshot(item.id)
+        if (before != applied &&
+            snackbar.showSnackbar(message, "실행 취소", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed
+        ) smart.restoreInputs(item.id, before, applied)
+    }
+    fun closeKeyboard() {
+        val snapshot = undoInput
+        fieldId = null
+        undoInput = null
+        if (snapshot != null) write { undoable(snapshot, "미완료 세트를 변경했습니다.") }
     }
     fun moveField(step: Int) {
         val index = sets.indexOfFirst { it.id == fieldId }
@@ -116,7 +141,7 @@ internal fun WorkoutEntry(
             }
         }
     }
-    BackHandler(fieldId != null) { fieldId = null }
+    BackHandler(fieldId != null) { closeKeyboard() }
 
     val done = sets.filter { countsSet(it, options) }
     val volume = done.sumOf { (it.weightMg ?: 0) * (it.reps ?: 0).toDouble() }
@@ -164,6 +189,24 @@ internal fun WorkoutEntry(
                     TextButton(onClick = { details = !details }) { Text(if (details) "⌄ 기록" else "› 기록") }
                     TextButton(onClick = { tips = true }) { Text("?") }
                 }
+                if (options["showComparison"] != "false") {
+                    TextButton(onClick = { showPrior = !showPrior }) {
+                        Text(if (showPrior) "⌄ 이전 운동 비교" else "› 이전 운동 비교")
+                    }
+                    if (showPrior) {
+                        val proposal = if (options["enableOverload"] != "false" && !otherPlace) overload(prior?.sets.orEmpty(),
+                            options["overloadMin:${item.exerciseId}"]?.toIntOrNull(),
+                            options["overloadMax:${item.exerciseId}"]?.toIntOrNull(),
+                            options["stepMg:${item.exerciseId}"]?.toLongOrNull()) else null
+                        PriorPanel(prior, gyms.find { it.id == prior?.workout?.gymId }?.name, !otherPlace, unit, done,
+                            proposal,
+                            { prior = null; otherPlace = !otherPlace },
+                            { prior?.let { previous -> write { undoable(smart.applyValues(item, previous), "이전 값을 적용했습니다.") } } },
+                            { proposal?.let { new -> write {
+                                undoable(smart.applyRecommendation(item, new.weight), "제안 중량을 미완료 세트에 적용했습니다.")
+                            } } })
+                    }
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("세트", Modifier.weight(.7f), style = MaterialTheme.typography.labelMedium)
                     Text(unit.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
@@ -187,9 +230,9 @@ internal fun WorkoutEntry(
                         Text(if (row.type == "일반") "${row.position + 1}" else row.type, maxLines = 1)
                     }
                     SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit),
-                        selected && fieldWeight, editable && !row.done, { focus(row, true) }, Modifier.weight(1f))
+                        selected && fieldWeight, editable && !row.done, { focus(row, true) }, { bulkDialog = row to true }, Modifier.weight(1f))
                     SetCell(if (selected && !fieldWeight) input else row.reps?.toString().orEmpty(),
-                        selected && !fieldWeight, editable && !row.done, { focus(row, false) }, Modifier.weight(1f))
+                        selected && !fieldWeight, editable && !row.done, { focus(row, false) }, { bulkDialog = row to false }, Modifier.weight(1f))
                     if (isLive) Checkbox(row.done, {
                         write {
                             repo.toggleSet(row.id, restSeconds)
@@ -238,7 +281,9 @@ internal fun WorkoutEntry(
             }
         }
         SnackbarHost(snackbar)
-        if (field != null) NumberPad(fieldWeight, options,
+        val step = options["stepMg:${item.exerciseId}"]?.toLongOrNull()
+        val keypadOptions = if (fieldWeight && step != null) options + ("keySmall" to displayWeight(step, unit)) else options
+        if (field != null) NumberPad(fieldWeight, keypadOptions,
             key = { character -> update(if (selectAll) character else input + character) },
             backspace = { update(if (selectAll) "" else input.dropLast(1)) },
             increment = { amount ->
@@ -246,7 +291,7 @@ internal fun WorkoutEntry(
                 update((currentValue + amount.toBigDecimal()).max(java.math.BigDecimal.ZERO).stripTrailingZeros().toPlainString())
             },
             move = ::moveField, close = {
-                if (input == ".") error = "숫자를 입력해 주세요." else fieldId = null
+                if (input == ".") error = "숫자를 입력해 주세요." else closeKeyboard()
             }
         ) else if (restMs != null && (!overtime || options["timerOvertime"] != "false")) {
             RestControls(workout, restMs, { expandedTimer = true }) { operation, amount ->
@@ -259,6 +304,10 @@ internal fun WorkoutEntry(
         PickLine("단위 변경 ($unit)", { unit = if (unit == "kg") "lb" else "kg"; fieldId = null; showMenu = false })
         PickLine("운동 메모", { showMenu = false; noteOpen = true })
         PickLine("운동별 휴식 시간", { showMenu = false; detailSet = item.id to "exerciseRest" })
+        PickLine("목표 반복과 증감 단위", { showMenu = false; configureTarget = true })
+        if (options["showPlates"] != "false" && workout.gymId != null && item.equipment == "바벨") {
+            PickLine("원판 구성", { showMenu = false; showPlates = true })
+        }
         PickLine("운동 추가", { showMenu = false; add() })
         if (isLive) PickLine(if (workout.status == "PAUSED") "재개" else "일시정지", {
             fieldId = null
@@ -308,6 +357,38 @@ internal fun WorkoutEntry(
     if (error.isNotBlank()) AlertDialog(onDismissRequest = { error = "" }, text = { Text(error) },
         confirmButton = { TextButton(onClick = { error = "" }) { Text("확인") } })
     if (noteOpen) ExerciseNotes(repo.db, item.exerciseId, exerciseNotes, options["noteHelpClosed"] != "true") { noteOpen = false }
+    bulkDialog?.let { (row, weight) ->
+        Options(if (weight) "중량 변경 범위" else "횟수 변경 범위", { bulkDialog = null }) {
+            listOf("one" to "현재 세트", "all" to "모든 미완료 세트", "next" to "현재 이후 미완료 세트")
+                .forEach { (scope, label) -> PickLine(label, { bulkDialog = null; focus(row, weight, scope) }) }
+        }
+    }
+    if (configureTarget) TrainingTarget(options, item.exerciseId, { configureTarget = false }) { lower, upper, step ->
+        write {
+            repo.db.withTransaction {
+                repo.dao.save(Setting("overloadMin:${item.exerciseId}", lower.toString()))
+                repo.dao.save(Setting("overloadMax:${item.exerciseId}", upper.toString()))
+                repo.dao.save(Setting("stepMg:${item.exerciseId}", step.toString()))
+            }
+            configureTarget = false
+        }
+    }
+    if (showPlates) {
+        val gym = gyms.find { it.id == workout.gymId }
+        val target = field?.weightMg ?: sets.firstNotNullOfOrNull { it.weightMg }
+        val plates = if (gym != null && target != null) plateLoad(target, gym) else null
+        AlertDialog(onDismissRequest = { showPlates = false }, title = { Text("원판 구성") }, text = {
+            Column {
+                if (plates == null) Text("장소의 바벨·원판과 세트 중량을 확인하세요.")
+                else {
+                    Text("실제 중량 ${displayWeight(plates.total * 1000L, unit)} $unit")
+                    plates.eachSide.forEach { (grams, count) ->
+                        Text("한쪽 ${displayWeight(grams * 1000L, unit)} $unit × $count")
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { showPlates = false }) { Text("닫기") } })
+    }
     if (tips) AlertDialog(onDismissRequest = { tips = false }, title = { Text("기록 팁") },
         text = { Text("중량과 횟수를 입력하고 완료를 체크하세요. 세트 번호를 누르면 세트 타입을 변경할 수 있습니다.") },
         confirmButton = { TextButton(onClick = { tips = false }) { Text("닫기") } })
@@ -321,9 +402,11 @@ internal fun WorkoutEntry(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SetCell(value: String, selected: Boolean, enabled: Boolean, click: () -> Unit, modifier: Modifier) {
-    Box(modifier.heightIn(min = 44.dp).clickable(enabled = enabled, onClick = click), contentAlignment = Alignment.CenterStart) {
+private fun SetCell(value: String, selected: Boolean, enabled: Boolean, click: () -> Unit, longClick: () -> Unit, modifier: Modifier) {
+    Box(modifier.heightIn(min = 44.dp).combinedClickable(enabled = enabled, onLongClick = longClick, onClick = click),
+        contentAlignment = Alignment.CenterStart) {
         Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(4.dp), modifier = Modifier.fillMaxWidth(.84f)) {
             Box(Modifier.heightIn(min = 27.dp), contentAlignment = Alignment.Center) {

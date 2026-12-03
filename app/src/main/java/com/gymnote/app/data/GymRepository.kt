@@ -25,7 +25,7 @@ class GymRepository(
         val draft = Workout(
             title = validTitle(title), routineId = source?.takeIf { it.status == "ROUTINE" }?.id,
             routineRevision = source?.takeIf { it.status == "ROUTINE" }?.revision,
-            gymId = gymId ?: source?.gymId ?: dao.defaultGym()?.id
+            gymId = gymId ?: dao.defaultGym()?.id ?: source?.gymId
         )
         dao.save(draft)
         if (source != null) copyItems(source.id, draft.id)
@@ -81,8 +81,62 @@ class GymRepository(
                 weightMode = exercise.weightMode, position = start + index
             )
             dao.save(item)
-            dao.save(WorkoutSet(instanceId = item.id))
+            val previous = if (workout.status != "ROUTINE" && dao.setting("autoLoad") != "false")
+                dao.previousInstance(id, workout.gymId, item.weightMode) else null
+            val seeds = previous?.let { dao.rows(it.id).filter(WorkoutSet::done) }.orEmpty()
+            if (seeds.isEmpty()) dao.save(WorkoutSet(instanceId = item.id))
+            else seeds.forEachIndexed { position, row ->
+                dao.save(row.copy(id = newId(), instanceId = item.id, position = position,
+                    done = false, rpe = null, completedAt = null, completionIntervalMs = null,
+                    plannedWeightMg = row.weightMg, plannedReps = row.reps))
+            }
         }
+        if (workout.status == "ROUTINE") dao.reviseRoutine(workoutId, now())
+    }
+
+    suspend fun routineChanges(id: String): List<String> = db.withTransaction {
+        val workout = dao.workout(id) ?: return@withTransaction emptyList()
+        val originalId = workout.routineId ?: return@withTransaction emptyList()
+        val plan = dao.workout(originalId)?.takeIf { it.status == "ROUTINE" && it.deletedAt == null }
+            ?: return@withTransaction listOf("원본 루틴을 찾을 수 없습니다.")
+        val old = dao.items(plan.id)
+        val current = dao.items(id)
+        if (old.map { it.exerciseId } != current.map { it.exerciseId }) return@withTransaction listOf(
+            "종목 또는 순서가 바뀌었습니다.",
+            "이전: " + old.joinToString(" · ") { it.nameKo },
+            "현재: " + current.joinToString(" · ") { it.nameKo }
+        )
+        val differences = mutableListOf<String>()
+        val oldLinks = old.zipWithNext().map { (a, b) -> a.groupId != null && a.groupId == b.groupId }
+        val currentLinks = current.zipWithNext().map { (a, b) -> a.groupId != null && a.groupId == b.groupId }
+        if (oldLinks != currentLinks) differences.add("슈퍼세트 연결이 바뀌었습니다.")
+        for ((base, changed) in old.zip(current)) {
+            val planned = dao.rows(base.id)
+            val latest = dao.rows(changed.id)
+            val before = planned.map { listOf(it.weightMg, it.reps, it.type, it.grip, it.restSeconds) }
+            val after = latest.map { listOf(it.weightMg, it.reps, it.type, it.grip, it.restSeconds) }
+            if (before != after || base.restSeconds != changed.restSeconds) {
+                val delta = planned.zip(latest).mapIndexedNotNull { index, (a, b) ->
+                    if (a.weightMg == b.weightMg && a.reps == b.reps) null
+                    else "${index + 1}세트 ${formatPlanned(a)} → ${formatPlanned(b)}"
+                }
+                differences.add("${changed.nameKo} · ${planned.size} → ${latest.size}세트" +
+                    if (delta.isNotEmpty()) "\n" + delta.joinToString("\n") else "")
+            }
+        }
+        differences
+    }
+
+    suspend fun updateRoutineFromWorkout(id: String) = db.withTransaction {
+        val workout = requireNotNull(dao.workout(id))
+        check(workout.status == "FINISHED" && workout.deletedAt == null)
+        val original = requireNotNull(workout.routineId?.let { dao.workout(it) }) { "원본 루틴이 없습니다." }
+        check(original.status == "ROUTINE" && original.deletedAt == null && original.revision == workout.routineRevision) {
+            "원본 루틴이 변경되었습니다. 새 루틴을 선택해 주세요."
+        }
+        dao.items(original.id).forEach { dao.deleteInstance(it.id) }
+        copyItems(id, original.id)
+        dao.reviseRoutine(original.id, now())
     }
 
     suspend fun start(id: String) = db.withTransaction {
@@ -208,6 +262,10 @@ class GymRepository(
     }
 
     private fun validTitle(title: String) = title.trim().also { require(it.isNotBlank()) }
+
+    private fun formatPlanned(row: WorkoutSet) =
+        (row.weightMg?.let { java.math.BigDecimal.valueOf(it, 6).stripTrailingZeros().toPlainString() } ?: "—") +
+            " kg × " + (row.reps?.toString() ?: "—")
 }
 
 fun Workout.elapsed(wallMs: Long, monotonicMs: Long, currentBoot: Int? = null): Long {
