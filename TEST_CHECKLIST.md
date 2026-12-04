@@ -144,3 +144,4 @@
 - 검증 대상. 완료 세트·근육별 최신 기록 선택, 웜업 및 미래·삭제·진행 중 기록 제외, 보조근 옵션, 설정한 기준까지 남은 시간, 종료 시각이 없는 기록의 빈 값.
 - 검증 대상. 실제 근육별 통계에서 시간 슬라이더를 움직여 기준 시간이 지난 상태로 바뀌는지 확인한다. 홈 초기 숨김, 선택형 표시, 기본 복원과 함께 검증한다.
 - 로컬 통과. JVM 테스트 24건, debug·release lint, 개발·계측·미서명 release APK, 개발 APK 서명, 최소 API 26, versionCode 18.
+- 임시 검증용 PKCS#12 키스토어에서 `assembleRelease -PgymnoteSignRelease=true`를 실행했다. 릴리스 APK의 등록된 키 지문과 `apksigner` 서명 지문, 패키지 `com.gymnote.app`, versionCode 18이 일치했다. 임시 키와 APK는 검증 후 폐기했다.
