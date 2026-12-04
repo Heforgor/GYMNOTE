@@ -2,6 +2,7 @@ package com.gymnote.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -43,12 +44,24 @@ class NavigationTest {
         compose.onNodeWithText("언어").performClick()
         compose.onNodeWithText("English").performClick()
         compose.waitUntil(5_000) { runBlocking { db.dao().setting("language") } == "en" }
-        compose.onNodeWithText("Language").assertIsDisplayed()
+        awaitDisplayed("Language")
         repeat(2) { compose.onNodeWithText("‹ Back").performClick() }
-        compose.onNodeWithText("Exercises").assertIsDisplayed()
+        awaitDisplayed("Exercises")
         compose.onNodeWithTag("tab-0").performClick()
-        compose.onNodeWithText("My routines").assertIsDisplayed()
-        compose.onNodeWithText("ϟ Free workout").assertIsDisplayed()
+        awaitDisplayed("My routines")
+        awaitDisplayed("ϟ Free workout")
+        compose.onNodeWithTag("tab-3").performClick()
+        awaitDisplayed("Chart")
+        awaitDisplayed("No measurements in this period.")
+        compose.onNodeWithTag("tab-4").performClick()
+        compose.onNodeWithText("Exercises").performClick()
+        awaitDisplayed("Custom")
+    }
+
+    private fun awaitDisplayed(label: String) {
+        val node = compose.onNodeWithText(label)
+        compose.waitUntil(conditionDescription = "Visible label: $label", timeoutMillis = 8_000) { node.isDisplayed() }
+        node.assertIsDisplayed()
     }
 
     @Test
