@@ -24,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gymnote.app.data.*
@@ -268,18 +271,21 @@ internal fun WorkoutEntry(
                                 enabled = editable, contentPadding = PaddingValues(0.dp)) {
                                 Text(if (row.type == "일반") "${row.position + 1}" else row.type, maxLines = 1)
                             }
-                            SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit),
+                            val setName = "세트 ${row.position + 1}"
+                            SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit), "$setName 중량 ($unit)",
                                 selected && fieldWeight, editable && !row.done, { focus(row, true) }, { bulkDialog = row to true }, Modifier.weight(1f))
-                            SetCell(if (selected && !fieldWeight) input else row.reps?.toString().orEmpty(),
+                            SetCell(if (selected && !fieldWeight) input else row.reps?.toString().orEmpty(), "$setName 반복 횟수",
                                 selected && !fieldWeight, editable && !row.done, { focus(row, false) }, { bulkDialog = row to false }, Modifier.weight(1f))
                             if (isLive) Checkbox(row.done, {
                                 write {
                                     repo.toggleSet(row.id, restSeconds)
                                     if (!row.done) navigateAfterCompletion()
                                 }
-                            }, modifier = Modifier.width(56.dp), enabled = editable)
+                            }, modifier = Modifier.width(56.dp).semantics { contentDescription = "$setName 완료" }, enabled = editable)
                             else Spacer(Modifier.width(56.dp))
-                            TextButton(onClick = { setMenu = row }, modifier = Modifier.width(48.dp), enabled = editable) { Text("•••") }
+                            TextButton(onClick = { setMenu = row },
+                                modifier = Modifier.width(48.dp).semantics { contentDescription = "$setName 옵션" },
+                                enabled = editable) { Text("•••") }
                         }
                         if (details) {
                             val exertion = row.rpe?.let { if (options["useRir"] == "true") "RIR ${labelAmount(10 - it)}" else "RPE ${labelAmount(it)}" }
@@ -463,8 +469,16 @@ internal fun WorkoutEntry(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SetCell(value: String, selected: Boolean, enabled: Boolean, click: () -> Unit, longClick: () -> Unit, modifier: Modifier) {
-    Box(modifier.heightIn(min = 48.dp).combinedClickable(enabled = enabled, onLongClick = longClick, onClick = click),
+private fun SetCell(
+    value: String, label: String, selected: Boolean, enabled: Boolean,
+    click: () -> Unit, longClick: () -> Unit, modifier: Modifier
+) {
+    Box(modifier.heightIn(min = 48.dp)
+        .semantics {
+            contentDescription = label
+            stateDescription = value.ifEmpty { "입력 없음" }
+        }
+        .combinedClickable(enabled = enabled, onLongClick = longClick, onLongClickLabel = "입력 범위 선택", onClick = click),
         contentAlignment = Alignment.CenterStart) {
         Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(4.dp), modifier = Modifier.fillMaxWidth(.84f)) {

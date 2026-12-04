@@ -1,0 +1,90 @@
+package com.gymnote.app
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.gymnote.app.data.Catalog
+import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.Setting
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class WorkoutFlowTest {
+    @get:Rule val compose = createComposeRule()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val databaseName = "workout-flow-${UUID.randomUUID()}.db"
+    private val db = Room.databaseBuilder(context, GymDatabase::class.java, databaseName).build()
+
+    @After fun closeDatabase() {
+        db.close()
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun freeWorkoutUsesKeypadAndPersistsCompletedSet() {
+        runBlocking {
+            db.dao().save(Setting("notificationPermissionAsked", "true"))
+            db.dao().seedCatalog(Catalog.entries)
+        }
+        compose.setContent { GymRoot(db) }
+        compose.onNodeWithText("ϟ 자유운동").performClick()
+        clickWhenShown("＋ 운동 추가")
+        compose.onNodeWithTag("exercise-query").performTextInput("barbell back squat")
+        clickWhenShown("바벨 스쿼트")
+        compose.onNodeWithText("＋ 1 운동 추가").performClick()
+        awaitText("바벨 스쿼트")
+        compose.onNodeWithText("▶ 시작").performClick()
+        compose.onNodeWithText("시작").performClick()
+        compose.waitUntil(8_000) {
+            compose.onAllNodesWithContentDescription("세트 1 중량 (kg)").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("세트 1 중량 (kg)").performClick()
+        compose.onNodeWithContentDescription("6").performClick()
+        compose.onNodeWithContentDescription("0").performClick()
+        compose.onNodeWithContentDescription("다음 입력 칸").performClick()
+        compose.onNodeWithContentDescription("8").performClick()
+        compose.onNodeWithContentDescription("확인").performClick()
+        compose.onNodeWithContentDescription("세트 1 완료").performClick()
+        clickWhenShown("운동 완료")
+        awaitText("1개 완료 세트를 포함해 운동을 저장하시겠습니까?")
+        compose.onNodeWithText("저장").performClick()
+        awaitText("홈으로")
+        compose.onNodeWithText("운동 완료").assertIsDisplayed()
+        val reopened = Room.databaseBuilder(context, GymDatabase::class.java, databaseName).build()
+        try {
+            runBlocking {
+                val dao = reopened.dao()
+                val session = dao.workouts().first().single { it.status == "FINISHED" }
+                val movement = dao.items(session.id).single()
+                val done = dao.rows(movement.id).single { it.done }
+                assertEquals(60_000_000L, done.weightMg)
+                assertEquals(8, done.reps)
+            }
+        } finally { reopened.close() }
+    }
+
+    private fun awaitText(text: String) {
+        compose.waitUntil(8_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun clickWhenShown(text: String) {
+        awaitText(text)
+        compose.onNodeWithText(text).performClick()
+    }
+}
