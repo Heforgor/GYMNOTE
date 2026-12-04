@@ -15,14 +15,17 @@ import com.gymnote.app.R
 internal enum class DeviceNotice(private val channel: String, private val title: String, private val id: Int) {
     GOAL("goals", "목표 달성", 340),
     LOCAL_BACKUP("backup_local", "로컬 백업", 350),
-    DRIVE_BACKUP("backup_drive", "Google Drive 백업", 351);
+    DRIVE_BACKUP("backup_drive", "Google Drive 백업", 351),
+    BODY_REMINDER("body_reminder", "신체 측정", 352);
 
-    fun post(context: Context, message: String) {
+    fun post(context: Context, message: String): Boolean {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) return false
         val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return false
         manager.createNotificationChannel(NotificationChannel(channel, title, NotificationManager.IMPORTANCE_DEFAULT))
+        if (manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val open = PendingIntent.getActivity(context, id,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -34,8 +37,11 @@ internal enum class DeviceNotice(private val channel: String, private val title:
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .build()
-        try { manager.notify(id, notification) } catch (_: SecurityException) {
-            // Permission can be revoked between checking and posting.
+        return try {
+            manager.notify(id, notification)
+            true
+        } catch (_: SecurityException) {
+            false
         }
     }
 }

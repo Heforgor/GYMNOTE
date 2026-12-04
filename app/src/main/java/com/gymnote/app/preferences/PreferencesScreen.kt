@@ -1,7 +1,10 @@
 package com.gymnote.app.preferences
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
+import com.gymnote.app.metrics.BODY_REMINDER
+import com.gymnote.app.metrics.BODY_REMINDER_ENABLED_ON
+import com.gymnote.app.metrics.BODY_REMINDER_INTERVAL
+import com.gymnote.app.metrics.reminderInterval
 import com.gymnote.app.training.*
 import com.gymnote.app.transfer.BACKUP_FAILURE_NOTICE
 import com.gymnote.app.transfer.BACKUP_SUCCESS_NOTICE
@@ -30,6 +37,7 @@ import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
 
 @Composable
 fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
@@ -44,6 +52,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     val dashboard = listOf("일반", "알림", "운동·루틴", "휴식 타이머", "키보드", "테마", "홈 화면", "운동 화면", "통계", "앱 정보")
     fun back() { if (page.isNotEmpty() && page != start) page = if (page == "사용자 음성") "휴식 타이머" else "" else close() }
     fun save(key: String, value: String) = write { dao.save(Setting(key, value)) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val font = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) write {
             val name = copyFont(context, uri)
@@ -76,6 +85,22 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle("운동 진행 상태", enabled(options, "sessionNotice"), { save("sessionNotice", it.toString()) })
                     PrefToggle("백업 성공 알림", options[BACKUP_SUCCESS_NOTICE] == "true", { save(BACKUP_SUCCESS_NOTICE, it.toString()) })
                     PrefToggle("백업 실패 알림", enabled(options, BACKUP_FAILURE_NOTICE), { save(BACKUP_FAILURE_NOTICE, it.toString()) })
+                    PrefToggle("신체 측정 알림", options[BODY_REMINDER] == "true") { on ->
+                        write {
+                            db.withTransaction {
+                                dao.save(Setting(BODY_REMINDER, on.toString()))
+                                if (on) dao.save(Setting(BODY_REMINDER_ENABLED_ON, LocalDate.now().toString()))
+                            }
+                            if (on && Build.VERSION.SDK_INT >= 33 &&
+                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                    if (options[BODY_REMINDER] == "true") {
+                        PrefAction("신체 측정 주기", "${reminderInterval(options[BODY_REMINDER_INTERVAL])}일") {
+                            picker = BODY_REMINDER_INTERVAL
+                        }
+                    }
                     PrefToggle("휴식 종료 알림", enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
                     PrefToggle("종료 진동", enabled(options, "timerVibration"), { save("timerVibration", it.toString()) })
                 }
@@ -145,14 +170,23 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         val choices = when (picker) {
             "unit" -> listOf("kg" to "kg", "lb" to "lb")
             "weekStart" -> listOf("Monday" to "월요일", "Sunday" to "일요일")
+            BODY_REMINDER_INTERVAL -> listOf(1, 3, 7, 14, 30).map { it.toString() to "${it}일" }
             "theme" -> listOf("dark" to "다크", "light" to "라이트", "system" to "시스템")
             "font" -> listOf("pretendard" to "Pretendard", "system" to "시스템", "noto" to "Noto Sans KR", "file" to "TTF·OTF 가져오기")
             "accent" -> listOf("#A3FF12" to "라임", "#72CCFF" to "하늘색", "#FF9E56" to "주황", "#D7A7FA" to "보라", "hex" to "HEX 직접 입력")
             else -> listOf("Epley" to "Epley", "Brzycki" to "Brzycki")
         }
-        Options(when(picker) { "theme" -> "테마"; "font" -> "글꼴"; "accent" -> "강조 색"; else -> "선택" }, { picker = "" }) {
+        val title = when (picker) {
+            "theme" -> "테마"
+            "font" -> "글꼴"
+            "accent" -> "강조 색"
+            BODY_REMINDER_INTERVAL -> "신체 측정 주기"
+            else -> "선택"
+        }
+        val selected = if (picker == BODY_REMINDER_INTERVAL) reminderInterval(options[picker]).toString() else options[picker]
+        Options(title, { picker = "" }) {
             choices.forEach { (value, label) ->
-                PrefAction(label, if (options[picker] == value) "선택됨" else "") {
+                PrefAction(label, if (selected == value) "선택됨" else "") {
                     when (value) {
                         "file" -> font.launch(arrayOf("font/*", "application/octet-stream"))
                         "hex" -> textEdit = "accent"

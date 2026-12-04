@@ -43,6 +43,7 @@ import com.gymnote.app.metrics.PlacesScreen
 import com.gymnote.app.metrics.GoalMonitor
 import com.gymnote.app.ui.DeviceNotice
 import com.gymnote.app.metrics.displayName
+import com.gymnote.app.metrics.observeBodyReminder
 import com.gymnote.app.preferences.*
 import com.gymnote.app.transfer.BackupSchedule
 import com.gymnote.app.transfer.TransferScreen
@@ -85,6 +86,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     val notices = remember { SnackbarHostState() }
 
     LaunchedEffect(db) { BackupSchedule.observe(context.applicationContext, db) }
+    LaunchedEffect(db) { observeBodyReminder(context.applicationContext, db) }
     LaunchedEffect(db, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             GoalMonitor(db).observe { goals ->
