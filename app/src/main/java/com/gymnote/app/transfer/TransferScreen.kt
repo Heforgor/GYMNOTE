@@ -53,6 +53,7 @@ fun TransferScreen(db: GymDatabase) {
     var end by rememberSaveable { mutableStateOf("") }
     var exportForm by rememberSaveable { mutableStateOf(false) }
     var chooseRecovery by remember { mutableStateOf(false) }
+    var folderHistory by remember { mutableStateOf<List<LocalArchive>?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     fun run(action: String, task: suspend () -> Unit) {
@@ -77,16 +78,7 @@ fun TransferScreen(db: GymDatabase) {
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) run("zip-read") {
-            val archive = File.createTempFile("gym-import-", ".zip", context.cacheDir)
-            try {
-                withContext(Dispatchers.IO) {
-                    requireNotNull(resolver.openInputStream(uri)).use { source ->
-                        archive.outputStream().use { output -> ArchiveFiles.copy(source, output, ArchiveFiles.MAX_BYTES) }
-                    }
-                }
-                importing?.close()
-                importing = backup.inspect(archive)
-            } finally { archive.delete() }
+            importing = local.read(uri)
         }
     }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -147,6 +139,9 @@ fun TransferScreen(db: GymDatabase) {
             dao.save(Setting("_device:lastBackup", System.currentTimeMillis().toString()))
             status = "폴더에 백업했습니다."
         } } })
+        if (configured) PrefAction("폴더 백업 이력", "", if (busy) null else { {
+            run("backup-history") { folderHistory = local.history(Uri.parse(options.getValue(FOLDER_URI))) }
+        } })
         PrefAction("백업 ZIP 내보내기", "", if (busy) null else { { export.launch("GYMNOTE-${LocalDate.now()}.zip") } })
         PrefAction("백업 ZIP 복원", "", if (busy) null else { { restore.launch(arrayOf("application/zip", "application/octet-stream")) } })
         PrefAction("복원 전 보관본", "", if (busy) null else { { chooseRecovery = true } })
@@ -192,6 +187,19 @@ fun TransferScreen(db: GymDatabase) {
                 status = "백업에서 복원했습니다."
             }
         }, "교체 후 복원")
+    }
+    folderHistory?.let { archives ->
+        Options("폴더 백업 이력", { if (!busy) folderHistory = null }) {
+            if (archives.isEmpty()) Text("저장된 백업이 없습니다.", Modifier.padding(16.dp))
+            archives.forEach { archive ->
+                PrefAction(archive.name, "", if (busy) null else { {
+                    run("backup-history-open") {
+                        importing = local.read(archive.uri)
+                        folderHistory = null
+                    }
+                } })
+            }
+        }
     }
     if (chooseRecovery) Options("복원 전 보관본", { chooseRecovery = false }) {
         val copies = remember { backup.recoveries() }

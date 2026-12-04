@@ -25,6 +25,9 @@ private const val DAILY = "gymnote-daily-backup"
 private const val AFTER_WORKOUT = "gymnote-after-workout-backup"
 private const val DRIVE_DAILY = "gymnote-drive-daily"
 private const val DRIVE_AFTER_WORKOUT = "gymnote-drive-after-workout"
+private val backupFilename = Regex("GYMNOTE-[0-9]{8}-[0-9]{6}-[0-9a-f]{8}\\.zip")
+
+internal data class LocalArchive(val name: String, val uri: Uri)
 
 internal class LocalBackup(private val context: Context, private val db: GymDatabase) {
     suspend fun output(uri: Uri) = withContext(Dispatchers.IO) {
@@ -70,29 +73,49 @@ internal class LocalBackup(private val context: Context, private val db: GymData
         } finally { check.delete() }
     }
 
-    private suspend fun prune(tree: Uri) {
+    suspend fun read(uri: Uri): Snapshot = withContext(Dispatchers.IO) {
+        val file = File.createTempFile("gym-import-", ".zip", context.cacheDir)
+        try {
+            download(uri, file)
+            BackupStore(context, db).inspect(file)
+        } finally { file.delete() }
+    }
+
+    suspend fun history(tree: Uri): List<LocalArchive> = withContext(Dispatchers.IO) {
+        require(DocumentsContract.isTreeUri(tree)) { "백업 폴더를 다시 선택하세요." }
         val resolver = context.contentResolver
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val candidates = resolver.query(children, arrayOf(
+        resolver.query(children, arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME
         ), null, null, null)?.use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(1).orEmpty()
-                    if (name.matches(Regex("GYMNOTE-[0-9]{8}-[0-9]{6}-[0-9a-f]{8}\\.zip"))) add(name to cursor.getString(0))
+                    if (backupFilename.matches(name)) {
+                        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+                        add(LocalArchive(name, uri))
+                    }
                 }
             }
-        }.orEmpty().sortedByDescending { it.first }
+        }.orEmpty().sortedByDescending(LocalArchive::name)
+    }
+
+    private fun download(from: Uri, to: File) {
+        requireNotNull(context.contentResolver.openInputStream(from)) { "백업 파일을 읽을 수 없습니다." }.use { input ->
+            to.outputStream().use { output -> ArchiveFiles.copy(input, output, ArchiveFiles.MAX_BYTES) }
+        }
+    }
+
+    private suspend fun prune(tree: Uri) {
+        val resolver = context.contentResolver
+        val candidates = history(tree)
         if (candidates.size <= 10) return
         var good = 0
-        for ((_, id) in candidates) {
-            val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+        for ((_, uri) in candidates) {
             val file = File.createTempFile("gym-retention-", ".zip", context.cacheDir)
             try {
                 val valid = try {
-                    requireNotNull(resolver.openInputStream(uri)).use { input ->
-                        file.outputStream().use { output -> ArchiveFiles.copy(input, output, ArchiveFiles.MAX_BYTES) }
-                    }
+                    download(uri, file)
                     BackupStore(context, db).verify(file)
                     true
                 } catch (cancel: CancellationException) {
