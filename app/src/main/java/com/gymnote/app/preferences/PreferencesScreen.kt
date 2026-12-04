@@ -56,6 +56,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         TitleBar(page.ifBlank { "앱 설정" }, ::back)
         if (page == "사용자 음성") {
             VoiceScreen(db)
+        } else if (page == "키보드") {
+            KeyboardPreferences(options, ::save) { textEdit = it }
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             when (page) {
                 "" -> dashboard.forEach { name -> PrefAction(name, "") { page = name } }
@@ -68,6 +70,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                 }
                 "알림" -> {
                     PrefToggle("최고기록 알림", enabled(options, "prNotice"), { save("prNotice", it.toString()) })
+                    PrefToggle("목표 달성 알림", enabled(options, "goalNotice"), { save("goalNotice", it.toString()) })
                     PrefToggle("운동 진행 상태", enabled(options, "sessionNotice"), { save("sessionNotice", it.toString()) })
                     PrefToggle("휴식 종료 알림", enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
                     PrefToggle("종료 진동", enabled(options, "timerVibration"), { save("timerVibration", it.toString()) })
@@ -91,20 +94,6 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle("전체화면 자동 표시", options["timerFull"] == "true", { save("timerFull", it.toString()) })
                     PrefToggle("종료 후 자동 최소화", enabled(options, "timerMinimize"), { save("timerMinimize", it.toString()) })
                     PrefAction("사용자 음성과 알림음", "") { page = "사용자 음성" }
-                }
-                "키보드" -> {
-                    PrefAction("키 높이", "${options["keyHeight"] ?: "48"} dp") { textEdit = "keyHeight" }
-                    PrefAction("작은 증감 값", options["keySmall"] ?: "1") { textEdit = "keySmall" }
-                    PrefAction("큰 증감 값", options["keyLarge"] ?: "5") { textEdit = "keyLarge" }
-                    val height = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64).dp
-                    listOf(listOf("1","2","3","‹","+"), listOf("4","5","6","›","−"), listOf("7","8","9","⌫","+"), listOf(".","0"," ","✓","−"))
-                        .forEach { row -> Row(Modifier.fillMaxWidth()) {
-                            row.forEach { label ->
-                                Surface(modifier = Modifier.weight(1f).height(height).padding(1.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    Box(contentAlignment = Alignment.Center) { Text(label) }
-                                }
-                            }
-                        } }
                 }
                 "테마" -> {
                     PrefAction("화면 테마", mapOf("dark" to "다크", "light" to "라이트", "system" to "시스템")[options["theme"]] ?: "다크") { picker = "theme" }
@@ -163,15 +152,30 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     }
     if (textEdit.isNotBlank()) {
         val key = textEdit
-        val title = when (key) { "keyHeight" -> "키 높이 (44~64 dp)"; "keySmall" -> "작은 증감 값"; "keyLarge" -> "큰 증감 값"
-            "fontScale" -> "글자 크기 (0.85~1.4)"; "accent" -> "강조 색 (#RRGGBB)"; else -> "기본 휴식 시간 (0~600초)" }
-        val default = when (key) { "keyHeight" -> "48"; "keySmall" -> "1"; "keyLarge" -> "5"; "fontScale" -> "1"; "accent" -> "#A3FF12"; else -> "60" }
+        val title = when (key) {
+            "keySmallWeight" -> "중량 작은 증감"
+            "keyLargeWeight" -> "중량 큰 증감"
+            "keySmallReps" -> "횟수 작은 증감"
+            "keyLargeReps" -> "횟수 큰 증감"
+            "fontScale" -> "글자 크기 (0.85~1.4)"
+            "accent" -> "강조 색 (#RRGGBB)"
+            else -> "기본 휴식 시간 (0~600초)"
+        }
+        val default = when {
+            key.startsWith("key") -> {
+                val values = keyAmounts(options, weight = key.endsWith("Weight"))
+                labelAmount(if (key.startsWith("keySmall")) values.small else values.large)
+            }
+            key == "fontScale" -> "1"
+            key == "accent" -> "#A3FF12"
+            else -> "60"
+        }
         EditText(title, options[key] ?: default, { textEdit = "" }) { value ->
             write {
                 val valid = when (key) { "accent" -> value.matches(Regex("#[0-9a-fA-F]{6}"))
                     "fontScale" -> value.toDoubleOrNull()?.let { it in .85..1.4 } == true
-                    "keySmall", "keyLarge" -> value.toDoubleOrNull()?.let { it.isFinite() && it > 0 && it <= 1000 } == true
-                    "keyHeight" -> value.toIntOrNull()?.let { it in 44..64 } == true
+                    "keySmallWeight", "keyLargeWeight" -> value.toDoubleOrNull()?.let { it.isFinite() && it in 0.000001..1000.0 } == true
+                    "keySmallReps", "keyLargeReps" -> value.toIntOrNull()?.let { it in 1..1000 } == true
                     else -> value.toIntOrNull()?.let { it in 0..600 } == true
                 }
                 require(valid) { "설정 범위를 확인해 주세요." }
@@ -272,4 +276,27 @@ private fun HomePreferences(options: Map<String, String>, save: (String, String)
         save("home:recent", "true")
         save("home:goals", "false")
     }) { Text("기본 구성 복원") }
+}
+
+@Composable
+private fun KeyboardPreferences(options: Map<String, String>, save: (String, String) -> Unit, change: (String) -> Unit) {
+    var weight by rememberSaveable { mutableStateOf(true) }
+    val storedHeight = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64)
+    var height by remember(storedHeight) { mutableFloatStateOf(storedHeight.toFloat()) }
+    val amounts = keyAmounts(options, weight)
+    val suffix = if (weight) "Weight" else "Reps"
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            Text("키 높이 · ${height.toInt()} dp", modifier = Modifier.padding(vertical = 6.dp))
+            Slider(height, { height = it }, valueRange = 44f..64f, steps = 19,
+                onValueChangeFinished = { save("keyHeight", height.toInt().toString()) })
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(weight, { weight = true }, label = { Text("중량") })
+                FilterChip(!weight, { weight = false }, label = { Text("횟수") })
+            }
+            PrefAction("작은 증감 값", labelAmount(amounts.small)) { change("keySmall$suffix") }
+            PrefAction("큰 증감 값", labelAmount(amounts.large)) { change("keyLarge$suffix") }
+        }
+        WorkoutKeypad(weight, options + ("keyHeight" to height.toInt().toString()), amounts)
+    }
 }

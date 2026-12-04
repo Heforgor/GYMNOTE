@@ -6,6 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -72,6 +77,7 @@ internal fun WorkoutEntry(
     val context = LocalContext.current
     val boot = remember(context) { deviceBootCount(context) }
     var error by remember { mutableStateOf("") }
+    var directInput by rememberSaveable(current) { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val restSeconds = options["restSeconds"]?.toIntOrNull()?.coerceIn(0, 600) ?: 60
     val editable = workout.status != "PAUSED"
@@ -106,9 +112,7 @@ internal fun WorkoutEntry(
         val id = fieldId ?: return
         val weight = fieldWeight
         val changeScope = inputScope
-        val accepted = if (weight) value.matches(Regex("[0-9]{0,8}([.][0-9]{0,6})?"))
-            else value.matches(Regex("[0-9]{0,6}"))
-        if (!accepted) return
+        if (!validSetNumber(value, weight)) return
         input = value
         selectAll = false
         write {
@@ -128,9 +132,14 @@ internal fun WorkoutEntry(
         if (snapshot != null) write { undoable(snapshot, "미완료 세트를 변경했습니다.") }
     }
     fun moveField(step: Int) {
-        val index = sets.indexOfFirst { it.id == fieldId }
+        val available = sets.filterNot { it.done }
+        val index = available.indexOfFirst { it.id == fieldId }
+        if (index < 0) return
         val offset = index * 2 + (if (fieldWeight) 0 else 1) + step
-        if (offset in 0 until sets.size * 2) focus(sets[offset / 2], offset % 2 == 0)
+        if (offset in 0 until available.size * 2) {
+            closeKeyboard()
+            focus(available[offset / 2], offset % 2 == 0)
+        }
     }
     fun completed() {
         fieldId = null
@@ -314,18 +323,23 @@ internal fun WorkoutEntry(
         }
         SnackbarHost(snackbar)
         val step = options["stepMg:${item.exerciseId}"]?.toLongOrNull()
-        val keypadOptions = if (fieldWeight && step != null) options + ("keySmall" to displayWeight(step, unit)) else options
-        if (field != null) NumberPad(fieldWeight, keypadOptions,
-            key = { character -> update(if (selectAll) character else input + character) },
-            backspace = { update(if (selectAll) "" else input.dropLast(1)) },
-            increment = { amount ->
-                val currentValue = input.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
-                update((currentValue + amount.toBigDecimal()).max(java.math.BigDecimal.ZERO).stripTrailingZeros().toPlainString())
-            },
-            move = ::moveField, close = {
-                if (input == ".") error = "숫자를 입력해 주세요." else closeKeyboard()
+        if (field != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { directInput = true }) { Text("직접 입력") }
             }
-        ) else {
+            WorkoutKeypad(
+                fieldWeight, options, keyAmounts(options, fieldWeight, displayWeight(step, unit).toDoubleOrNull()),
+                digit = { character -> update(if (selectAll) character else input + character) },
+                erase = { update(if (selectAll) "" else input.dropLast(1)) },
+                increment = { amount ->
+                    val currentValue = input.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
+                    update((currentValue + amount.toBigDecimal()).max(java.math.BigDecimal.ZERO).stripTrailingZeros().toPlainString())
+                },
+                move = ::moveField, confirm = {
+                    if (!validSetNumber(input, fieldWeight, final = true)) error = "숫자를 입력해 주세요." else closeKeyboard()
+                }
+            )
+        } else {
             if (workout.status == "ACTIVE" && sets.firstOrNull { !it.done }?.let { it.startedAt == null } == true) {
                 TextButton(onClick = { write { repo.markNextSetStarted(workout.id, item.id) } }) { Text("다음 세트 시작") }
             }
@@ -334,6 +348,14 @@ internal fun WorkoutEntry(
                     write { edits.timer(workout.id, operation, amount, boot) }
                 }
             }
+        }
+    }
+
+    if (directInput && field != null) {
+        DirectSetInput(input, fieldWeight, { directInput = false }) { value ->
+            update(value)
+            directInput = false
+            closeKeyboard()
         }
     }
 
@@ -442,7 +464,7 @@ internal fun WorkoutEntry(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SetCell(value: String, selected: Boolean, enabled: Boolean, click: () -> Unit, longClick: () -> Unit, modifier: Modifier) {
-    Box(modifier.heightIn(min = 44.dp).combinedClickable(enabled = enabled, onLongClick = longClick, onClick = click),
+    Box(modifier.heightIn(min = 48.dp).combinedClickable(enabled = enabled, onLongClick = longClick, onClick = click),
         contentAlignment = Alignment.CenterStart) {
         Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(4.dp), modifier = Modifier.fillMaxWidth(.84f)) {
@@ -455,46 +477,19 @@ private fun SetCell(value: String, selected: Boolean, enabled: Boolean, click: (
 }
 
 @Composable
-private fun NumberPad(
-    weight: Boolean, options: Map<String, String>, key: (String) -> Unit, backspace: () -> Unit,
-    increment: (Double) -> Unit, move: (Int) -> Unit, close: () -> Unit
-) {
-    val small = options["keySmall"]?.toDoubleOrNull() ?: 1.0
-    val large = options["keyLarge"]?.toDoubleOrNull() ?: 5.0
-    val height = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64).dp
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val keys = listOf(
-        listOf("1", "2", "3", "‹", "+${labelAmount(small)}"),
-        listOf("4", "5", "6", "›", "−${labelAmount(small)}"),
-        listOf("7", "8", "9", "⌫", "+${labelAmount(large)}"),
-        listOf(".", "0", "", "✓", "−${labelAmount(large)}")
-    )
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            keys.forEachIndexed { row, line ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    line.forEachIndexed { column, label ->
-                        val action: () -> Unit = when (column) {
-                            4 -> { { increment(listOf(small, -small, large, -large)[row]) } }
-                            3 -> when (row) { 0 -> { { move(-1) } }; 1 -> { { move(1) } }; 2 -> backspace; else -> close }
-                            else -> { { key(label) } }
-                        }
-                        TextButton(onClick = {
-                            if (options["haptics"] != "false") haptics.performHapticFeedback(
-                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                            action()
-                        }, enabled = label.isNotBlank() && (label != "." || weight),
-                            modifier = Modifier.weight(1f).height(height), contentPadding = PaddingValues(1.dp),
-                            colors = ButtonDefaults.textButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            shape = RoundedCornerShape(4.dp)) { Text(label) }
-                    }
-                }
-            }
-        }
-    }
+private fun DirectSetInput(initial: String, weight: Boolean, close: () -> Unit, save: (String) -> Unit) {
+    var value by rememberSaveable { mutableStateOf(initial) }
+    val requester = remember { FocusRequester() }
+    AlertDialog(onDismissRequest = close, title = { Text(if (weight) "중량 입력" else "횟수 입력") },
+        text = {
+            OutlinedTextField(value, { next -> if (validSetNumber(next, weight)) value = next },
+                modifier = Modifier.fillMaxWidth().focusRequester(requester), singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = if (weight) KeyboardType.Decimal else KeyboardType.Number))
+            LaunchedEffect(Unit) { requester.requestFocus() }
+        },
+        confirmButton = { TextButton(onClick = { save(value) }, enabled = validSetNumber(value, weight, final = true)) { Text("저장") } },
+        dismissButton = { TextButton(onClick = close) { Text("취소") } })
 }
-
-private fun labelAmount(n: Double): String = n.toBigDecimal().stripTrailingZeros().toPlainString()
 
 private fun restLabel(ms: Long): String {
     val seconds = if (ms > 0) (ms + 999) / 1000 else (-ms) / 1000
@@ -504,7 +499,15 @@ private fun restLabel(ms: Long): String {
 @Composable
 private fun RestControls(workout: Workout, remaining: Long, expand: (() -> Unit)?, action: (String, Long) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val gesture = if (expand == null) Modifier else Modifier.pointerInput(expand) {
+            var distance = 0f
+            detectVerticalDragGestures(
+                onDragStart = { distance = 0f },
+                onVerticalDrag = { change, delta -> change.consume(); distance += delta },
+                onDragEnd = { if (distance < -24.dp.toPx()) expand() }
+            )
+        }
+        Row(Modifier.fillMaxWidth().then(gesture).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (expand != null) TextButton(onClick = expand, modifier = Modifier.weight(1f)) { Text("휴식  ${restLabel(remaining)}") }
             TextButton(onClick = { action("adjust", -5_000) }) { Text("−5") }
             TextButton(onClick = { action("adjust", 5_000) }) { Text("+5") }
