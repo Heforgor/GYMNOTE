@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gymnote.app.R
+import com.gymnote.app.ui.currentGymResources
 
 internal data class KeyAmounts(val small: Double, val large: Double)
 
@@ -57,22 +59,23 @@ internal fun WorkoutKeypad(
 ) {
     val height = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64).dp
     val haptics = LocalHapticFeedback.current
+    val resources = currentGymResources()
     fun number(s: String) = Key(s, action = digit?.let { a -> { a(s) } })
     fun adjust(value: Double, large: Boolean): Key {
         val absolute = kotlin.math.abs(value)
         val sign = if (value < 0) "−" else "+"
         val label = sign + if (large || absolute != 1.0) labelAmount(absolute) else ""
-        val description = if (value < 0) "${labelAmount(absolute)} 줄이기" else "${labelAmount(absolute)} 늘리기"
+        val description = resources.getString(if (value < 0) R.string.key_subtract else R.string.key_add, labelAmount(absolute))
         return Key(label, description, repeat = true, action = increment?.let { a -> { a(value) } })
     }
     val rows = listOf(
         listOf(number("1"), number("2"), number("3"),
-            Key("‹", "이전 입력 칸", action = move?.let { a -> { a(-1) } }),
-            Key("›", "다음 입력 칸", action = move?.let { a -> { a(1) } })),
+            Key("‹", resources.getString(R.string.key_previous_field), action = move?.let { a -> { a(-1) } }),
+            Key("›", resources.getString(R.string.key_next_field), action = move?.let { a -> { a(1) } })),
         listOf(number("4"), number("5"), number("6"), adjust(-amounts.small, false), adjust(amounts.small, false)),
         listOf(number("7"), number("8"), number("9"), adjust(-amounts.large, true), adjust(amounts.large, true)),
-        listOf(Key(if (weight) "." else "", "소수점", action = if (weight) digit?.let { a -> { a(".") } } else null),
-            number("0"), Key("⌫", "지우기", action = erase), Key("✓", "확인", span = 2f, confirm = true, action = confirm))
+        listOf(Key(if (weight) "." else "", resources.getString(R.string.key_decimal), action = if (weight) digit?.let { a -> { a(".") } } else null),
+            number("0"), Key("⌫", resources.getString(R.string.key_erase), action = erase), Key("✓", resources.getString(R.string.confirm), span = 2f, confirm = true, action = confirm))
     )
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

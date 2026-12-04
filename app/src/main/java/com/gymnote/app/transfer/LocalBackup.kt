@@ -1,5 +1,10 @@
 package com.gymnote.app.transfer
 
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.gymResources
+import com.gymnote.app.R
+import androidx.compose.runtime.Composable
+import androidx.annotation.StringRes
 import android.content.Context
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -186,24 +191,24 @@ class LocalBackupWorker(context: Context, parameters: WorkerParameters) : Corout
         val folder = dao.setting(FOLDER_URI)?.takeIf(String::isNotBlank) ?: return Result.success()
         return try {
             LocalBackup(applicationContext, db).inTree(Uri.parse(folder))
-            val message = "백업 성공"
+            val status = BackupStatus.LocalSuccess
             db.withTransaction {
-                dao.save(Setting("_device:backupResult", message))
+                dao.save(Setting("_device:backupResult", status.savedValue))
                 dao.save(Setting("_device:lastBackup", System.currentTimeMillis().toString()))
             }
-            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, message, successful = true)
+            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, status)
             Result.success()
         } catch (cancel: CancellationException) { throw cancel }
         catch (_: SecurityException) {
-            val message = "폴더 권한이 만료되었습니다. 폴더를 다시 선택하세요."
-            dao.save(Setting("_device:backupResult", message))
-            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, message, successful = false)
+            val status = BackupStatus.FolderExpired
+            dao.save(Setting("_device:backupResult", status.savedValue))
+            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, status)
             Result.failure()
         } catch (_: Exception) {
-            val message = "백업 실패. 백업 폴더 또는 저장 공간을 확인하세요."
-            dao.save(Setting("_device:backupResult", message))
+            val status = BackupStatus.LocalFailure
+            dao.save(Setting("_device:backupResult", status.savedValue))
             if (runAttemptCount < 3) return Result.retry()
-            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, message, successful = false)
+            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, status)
             Result.failure()
         }
     }
@@ -224,8 +229,24 @@ internal fun driveBackupConstraints(wifiOnly: Boolean): Constraints {
 internal const val BACKUP_SUCCESS_NOTICE = "backupSuccessNotice"
 internal const val BACKUP_FAILURE_NOTICE = "backupFailureNotice"
 
-internal suspend fun DeviceNotice.postBackup(context: Context, dao: GymDao, message: String, successful: Boolean) {
-    val allowed = if (successful) dao.setting(BACKUP_SUCCESS_NOTICE) == "true"
+internal enum class BackupStatus(val savedValue: String, @StringRes val message: Int, val successful: Boolean = false) {
+    LocalSuccess("백업 성공", R.string.notice_backup_ok, true),
+    FolderExpired("폴더 권한이 만료되었습니다. 폴더를 다시 선택하세요.", R.string.notice_folder_expired),
+    LocalFailure("백업 실패. 백업 폴더 또는 저장 공간을 확인하세요.", R.string.notice_backup_failed),
+    DriveReconnect("Drive 자동 백업을 계속하려면 다시 연결하세요.", R.string.notice_drive_reconnect),
+    DriveSuccess("Drive 자동 백업 성공", R.string.notice_drive_ok, true),
+    DriveFailure("Drive 자동 백업 실패. 네트워크 또는 권한을 확인하세요.", R.string.notice_drive_failed);
+}
+
+@Composable
+internal fun backupStatusLabel(saved: String): String =
+    BackupStatus.entries.firstOrNull { it.savedValue == saved }?.let { gymString(it.message) } ?: saved
+
+internal suspend fun DeviceNotice.postBackup(context: Context, dao: GymDao, status: BackupStatus) {
+    val allowed = if (status.successful) dao.setting(BACKUP_SUCCESS_NOTICE) == "true"
     else dao.setting(BACKUP_FAILURE_NOTICE) != "false"
-    if (allowed) post(context, message)
+    if (allowed) {
+        val resources = gymResources(context, dao.setting("language"))
+        post(context, resources, resources.getString(status.message))
+    }
 }

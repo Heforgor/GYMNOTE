@@ -109,7 +109,7 @@ internal fun DriveBackup(
             write { db.dao().save(Setting("_device:driveWifiOnly", enabled.toString())) }
         }
     }
-    options["_device:driveResult"]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    options["_device:driveResult"]?.let { Text(backupStatusLabel(it), style = MaterialTheme.typography.bodySmall) }
     if (upload) Confirm(gymString(R.string.backup_to_drive), "운동·신체 기록과 사진, 사용자 음성이 포함된 ZIP을 Drive의 GYMNOTE 폴더에 저장하시겠습니까?",
         { upload = false }, {
             upload = false
@@ -309,9 +309,9 @@ class DriveBackupWorker(context: Context, parameters: WorkerParameters) : Corout
         val dao = db.dao()
         val folder = dao.setting(DRIVE_FOLDER)?.takeIf { it.isNotBlank() && dao.setting("_device:driveAuto") == "true" }
             ?: return Result.success()
-        suspend fun report(message: String, successful: Boolean, notify: Boolean = true) {
-            dao.save(Setting("_device:driveResult", message))
-            if (notify) DeviceNotice.DRIVE_BACKUP.postBackup(applicationContext, dao, message, successful)
+        suspend fun report(status: BackupStatus, notify: Boolean = true) {
+            dao.save(Setting("_device:driveResult", status.savedValue))
+            if (notify) DeviceNotice.DRIVE_BACKUP.postBackup(applicationContext, dao, status)
         }
 
         val wifi = if (dao.setting("_device:driveWifiOnly") != "false") {
@@ -325,7 +325,7 @@ class DriveBackupWorker(context: Context, parameters: WorkerParameters) : Corout
             val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DRIVE_SCOPE))).build()
             val approval = Identity.getAuthorizationClient(applicationContext).authorize(request).resultAwait()
             if (approval.pendingIntent != null || DRIVE_SCOPE !in approval.grantedScopes || approval.accessToken.isNullOrBlank()) {
-                report("Drive 자동 백업을 계속하려면 다시 연결하세요.", successful = false)
+                report(BackupStatus.DriveReconnect)
                 return Result.failure()
             }
             val file = File.createTempFile("gym-drive-worker-", ".zip", applicationContext.cacheDir)
@@ -333,12 +333,12 @@ class DriveBackupWorker(context: Context, parameters: WorkerParameters) : Corout
                 BackupStore(applicationContext, db).create(file)
                 DriveFiles(requireNotNull(approval.accessToken), wifi).upload(file, folder)
             } finally { file.delete() }
-            report("Drive 자동 백업 성공", successful = true)
+            report(BackupStatus.DriveSuccess)
             Result.success()
         } catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) {
             val retry = runAttemptCount < 3
-            report("Drive 자동 백업 실패. 네트워크 또는 권한을 확인하세요.", successful = false, notify = !retry)
+            report(BackupStatus.DriveFailure, notify = !retry)
             if (retry) Result.retry() else Result.failure()
         }
     }

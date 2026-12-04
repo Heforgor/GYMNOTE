@@ -126,10 +126,11 @@ fun TransferScreen(db: GymDatabase) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         options["_device:lastBackup"]?.toLongOrNull()?.let {
-            Text("마지막 자동 백업 ${Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDateTime().withSecond(0).withNano(0)}",
+            Text(gymString(R.string.backup_last,
+                Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDateTime().withSecond(0).withNano(0).toString()),
                 style = MaterialTheme.typography.bodySmall)
         }
-        options["_device:backupResult"]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        options["_device:backupResult"]?.let { Text(backupStatusLabel(it), style = MaterialTheme.typography.bodySmall) }
         val configured = !options[FOLDER_URI].isNullOrBlank()
         PrefAction(gymString(R.string.auto_backup_folder), if (configured) "선택됨" else "선택 필요", if (busy) null else { { folder.launch(null) } })
         PrefToggle(gymString(R.string.backup_daily), options["backupDaily"] == "true") { run("settings") { dao.save(Setting("backupDaily", it.toString())) } }

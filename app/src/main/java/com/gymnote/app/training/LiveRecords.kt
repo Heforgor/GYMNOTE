@@ -7,8 +7,10 @@ import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.metrics.FitnessMath
 
+internal data class LiveRecord(val kind: String, val value: Double, val unit: String)
+
 internal class LiveRecords(private val db: GymDatabase) {
-    suspend fun afterCompletion(exercise: WorkoutExercise): String? = db.withTransaction {
+    suspend fun afterCompletion(exercise: WorkoutExercise): LiveRecord? = db.withTransaction {
         val dao = db.dao()
         val active = dao.workout(exercise.workoutId) ?: return@withTransaction null
         if (active.status != "ACTIVE" || dao.setting("prNotice") == "false") return@withTransaction null
@@ -40,15 +42,7 @@ internal class LiveRecords(private val db: GymDatabase) {
             }
         }
         val (metric, value) = improved.firstOrNull() ?: return@withTransaction null
-        val description = when (metric) {
-            "weight" -> "최대 중량"
-            "1rm" -> "예상 1RM"
-            "volume" -> "종목 볼륨"
-            else -> "동일 중량 최대 반복"
-        }
-        val amount = if (metric.startsWith("reps:")) "${value.toInt()}회"
-            else "${displayWeight((value * 1_000_000).toLong(), unit)} $unit"
-        "${exercise.nameKo} $description 최고기록 · $amount"
+        LiveRecord(metric, value, unit)
     }
 }
 

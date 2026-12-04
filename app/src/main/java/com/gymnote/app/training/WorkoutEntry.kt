@@ -1,5 +1,7 @@
 package com.gymnote.app.training
 
+import com.gymnote.app.ui.exerciseName
+import com.gymnote.app.ui.currentGymResources
 import com.gymnote.app.ui.displayName
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -69,6 +71,7 @@ internal fun WorkoutEntry(
     val snackbar = remember { SnackbarHostState() }
     val smart = remember(repo.db) { SmartTraining(repo.db) }
     val records = remember(repo.db) { LiveRecords(repo.db) }
+    val recordResources = currentGymResources()
     val gyms by remember(repo.db) { repo.dao.gyms() }.collectAsStateWithLifecycle(emptyList())
     var showPrior by rememberSaveable(current) { mutableStateOf(false) }
     var otherPlace by rememberSaveable(current) { mutableStateOf(false) }
@@ -152,7 +155,19 @@ internal fun WorkoutEntry(
         if (options["autoNext"] != "false") advance(true)
     }
     suspend fun navigateAfterCompletion() {
-        records.afterCompletion(item)?.let(notifyPr)
+        records.afterCompletion(item)?.let { record ->
+            val metric = recordResources.getString(when (record.kind) {
+                "weight" -> R.string.record_max_weight
+                "1rm" -> R.string.estimated_1rm
+                "volume" -> R.string.record_volume_per_exercise
+                else -> R.string.pr_reps_same_weight
+            })
+            val value = if (record.kind.startsWith("reps:"))
+                recordResources.getString(R.string.completed_rep_count, record.value.toInt())
+            else "${displayWeight((record.value * 1_000_000).toLong(), record.unit)} ${record.unit}"
+            val name = exerciseName(item.nameKo, item.nameEn, options["language"])
+            notifyPr(recordResources.getString(R.string.personal_record_message, name, metric, value))
+        }
         val target = repo.dao.workout(workout.id)?.activeInstanceId
         if (item.groupId != null && target != null && current != target) {
             fieldId = null
@@ -274,20 +289,22 @@ internal fun WorkoutEntry(
                                 enabled = editable, contentPadding = PaddingValues(0.dp)) {
                                 Text(if (row.type == "일반") "${row.position + 1}" else row.type, maxLines = 1)
                             }
-                            val setName = "세트 ${row.position + 1}"
-                            SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit), "$setName 중량 ($unit)",
+                            val setNumber = row.position + 1
+                            val completion = gymString(R.string.set_done_description, setNumber)
+                            val menuLabel = gymString(R.string.set_menu_description, setNumber)
+                            SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit), gymString(R.string.set_weight_description, setNumber, unit),
                                 selected && fieldWeight, editable && !row.done, { focus(row, true) }, { bulkDialog = row to true }, Modifier.weight(1f))
-                            SetCell(if (selected && !fieldWeight) input else row.reps?.toString().orEmpty(), "$setName 반복 횟수",
+                            SetCell(if (selected && !fieldWeight) input else row.reps?.toString().orEmpty(), gymString(R.string.set_reps_description, setNumber),
                                 selected && !fieldWeight, editable && !row.done, { focus(row, false) }, { bulkDialog = row to false }, Modifier.weight(1f))
                             if (isLive) Checkbox(row.done, {
                                 write {
                                     repo.toggleSet(row.id, restSeconds)
                                     if (!row.done) navigateAfterCompletion()
                                 }
-                            }, modifier = Modifier.width(56.dp).semantics { contentDescription = "$setName 완료" }, enabled = editable)
+                            }, modifier = Modifier.width(56.dp).semantics { contentDescription = completion }, enabled = editable)
                             else Spacer(Modifier.width(56.dp))
                             TextButton(onClick = { setMenu = row },
-                                modifier = Modifier.width(48.dp).semantics { contentDescription = "$setName 옵션" },
+                                modifier = Modifier.width(48.dp).semantics { contentDescription = menuLabel },
                                 enabled = editable) { Text("•••") }
                         }
                         if (details) {
@@ -476,12 +493,13 @@ private fun SetCell(
     value: String, label: String, selected: Boolean, enabled: Boolean,
     click: () -> Unit, longClick: () -> Unit, modifier: Modifier
 ) {
+    val empty = gymString(R.string.set_empty_description)
     Box(modifier.heightIn(min = 48.dp)
         .semantics {
             contentDescription = label
-            stateDescription = value.ifEmpty { "입력 없음" }
+            stateDescription = value.ifEmpty { empty }
         }
-        .combinedClickable(enabled = enabled, onLongClick = longClick, onLongClickLabel = "입력 범위 선택", onClick = click),
+        .combinedClickable(enabled = enabled, onLongClick = longClick, onLongClickLabel = gymString(R.string.set_entry_range), onClick = click),
         contentAlignment = Alignment.CenterStart) {
         Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(4.dp), modifier = Modifier.fillMaxWidth(.84f)) {
@@ -497,7 +515,7 @@ private fun SetCell(
 private fun DirectSetInput(initial: String, weight: Boolean, close: () -> Unit, save: (String) -> Unit) {
     var value by rememberSaveable { mutableStateOf(initial) }
     val requester = remember { FocusRequester() }
-    AlertDialog(onDismissRequest = close, title = { Text(if (weight) "중량 입력" else "횟수 입력") },
+    AlertDialog(onDismissRequest = close, title = { Text(gymString(if (weight) R.string.enter_weight else R.string.enter_reps)) },
         text = {
             OutlinedTextField(value, { next -> if (validSetNumber(next, weight)) value = next },
                 modifier = Modifier.fillMaxWidth().focusRequester(requester), singleLine = true,

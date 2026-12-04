@@ -1,5 +1,7 @@
 package com.gymnote.app.metrics
 
+import com.gymnote.app.ui.gymResources
+import com.gymnote.app.R
 import android.content.Context
 import androidx.room.withTransaction
 import androidx.work.CoroutineWorker
@@ -55,9 +57,12 @@ class BodyReminderWorker(context: Context, parameters: WorkerParameters) : Corou
             val lastRecord = dao.latestBody(today.toString()).first()?.date?.let(::dateOrNull)
             val lastNotice = dao.setting(LAST_REMINDER)?.let(::dateOrNull)
             val interval = reminderInterval(dao.setting(BODY_REMINDER_INTERVAL))
-            if (reminderDue(today, enabledOn, lastNotice, lastRecord, interval) &&
-                DeviceNotice.BODY_REMINDER.post(applicationContext, "체중이나 체성분을 기록할 시간입니다.")
-            ) dao.save(Setting(LAST_REMINDER, today.toString()))
+            if (reminderDue(today, enabledOn, lastNotice, lastRecord, interval)) {
+                val resources = gymResources(applicationContext, dao.setting("language"))
+                if (DeviceNotice.BODY_REMINDER.post(applicationContext, resources, resources.getString(R.string.notice_body_prompt))) {
+                    dao.save(Setting(LAST_REMINDER, today.toString()))
+                }
+            }
         }
         return Result.success()
     }

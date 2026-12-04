@@ -91,9 +91,14 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             GoalMonitor(db).observe { goals ->
                 if (db.dao().setting("goalNotice") != "false") {
-                    val message = if (goals.size == 1) "${goals.single().displayName()} 목표를 달성했습니다."
-                    else "목표 ${goals.size}개를 달성했습니다."
-                    DeviceNotice.GOAL.post(context, message)
+                    val resources = gymResources(context, db.dao().setting("language"))
+                    val message = if (goals.size == 1) {
+                        val goal = goals.single()
+                        val label = if (goal.metric == "사용자 지정") goal.displayName()
+                            else optionLabelResource(goal.metric)?.let(resources::getString) ?: goal.metric
+                        resources.getString(R.string.notice_one_goal, label)
+                    } else resources.getString(R.string.notice_goals_count, goals.size)
+                    DeviceNotice.GOAL.post(context, resources, message)
                     notices.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Short)
                 }
             }
@@ -108,8 +113,8 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    LaunchedEffect(active, options["sessionNotice"], permissionRevision) {
-        SessionNotifications.sync(context, active, options["sessionNotice"] != "false")
+    LaunchedEffect(active, options["sessionNotice"], options["language"], permissionRevision) {
+        SessionNotifications.sync(context, active, options["sessionNotice"] != "false", options["language"])
     }
     LaunchedEffect(SessionNotifications.token(active), permissionRevision, options["count3"], options["count10"]) {
         val token = SessionNotifications.token(active)

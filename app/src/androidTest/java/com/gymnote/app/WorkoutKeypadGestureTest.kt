@@ -36,4 +36,20 @@ class WorkoutKeypadGestureTest {
             increase.performTouchInput { up() }
         }
     }
+
+    @Test
+    fun englishKeypadExposesActionsToAccessibility() {
+        val current = AtomicInteger()
+        compose.setContent {
+            GymTheme(mapOf("language" to "en")) {
+                WorkoutKeypad(weight = true, options = mapOf("haptics" to "false"),
+                    increment = { current.addAndGet(it.toInt()) },
+                    move = { current.addAndGet(it * 10) })
+            }
+        }
+
+        compose.onNodeWithContentDescription("Increase by 1").performClick()
+        compose.onNodeWithContentDescription("Next field").performClick()
+        assertEquals(11, current.get())
+    }
 }

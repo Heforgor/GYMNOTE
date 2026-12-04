@@ -1,5 +1,7 @@
 package com.gymnote.app.training
 
+import com.gymnote.app.ui.gymResources
+import android.content.res.Resources
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -46,10 +48,10 @@ internal object SessionNotifications {
     private fun allowed(context: Context) = Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun initialize(context: Context) {
+    private fun initialize(context: Context, resources: Resources) {
         notifications(context).createNotificationChannels(listOf(
-            NotificationChannel(SESSION_CHANNEL, "운동 진행 상태", NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel(REST_CHANNEL, "휴식 종료", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(SESSION_CHANNEL, resources.getString(R.string.session_status), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(REST_CHANNEL, resources.getString(R.string.notice_rest_complete), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
                 enableVibration(false)
             }
@@ -58,8 +60,9 @@ internal object SessionNotifications {
 
     fun token(row: Workout?): String? = row?.timerEndsAt?.let { "${row.id}:${row.timerSetId}:$it" }
 
-    fun sync(context: Context, row: Workout?, showProgress: Boolean) {
-        initialize(context)
+    fun sync(context: Context, row: Workout?, showProgress: Boolean, language: String?) {
+        val resources = gymResources(context, language)
+        initialize(context, resources)
         val manager = notifications(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
         val mono = SystemClock.elapsedRealtime()
@@ -84,7 +87,7 @@ internal object SessionNotifications {
         val notification = NotificationCompat.Builder(context, SESSION_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(row.title)
-            .setContentText(if (row.status == "PAUSED") "일시정지" else "운동 중")
+            .setContentText(resources.getString(if (row.status == "PAUSED") R.string.notice_paused else R.string.notice_training))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setWhen(wall - row.elapsed(wall, mono, boot))
@@ -107,16 +110,17 @@ internal object SessionNotifications {
             true
         }
         if (ready) {
-            initialize(context)
+            val dao = db.dao()
+            val resources = gymResources(context, dao.setting("language"))
+            initialize(context, resources)
             if (allowed(context)) notifications(context).notify(REST_NOTICE, NotificationCompat.Builder(context, REST_CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("휴식 종료")
-                .setContentText("다음 세트를 시작할 수 있습니다.")
+                .setContentTitle(resources.getString(R.string.notice_rest_complete))
+                .setContentText(resources.getString(R.string.notice_next_set))
                 .setContentIntent(openApp(context))
                 .setAutoCancel(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .build())
-            val dao = db.dao()
             if (dao.setting("timerVibration") != "false" &&
                 notifications(context).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
             ) vibrateEnd(context)
@@ -149,7 +153,8 @@ class RestReceiver : BroadcastReceiver() {
             try {
                 val db = GymDatabase.open(context)
                 if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-                    SessionNotifications.sync(context, db.dao().active(), db.dao().setting("sessionNotice") != "false")
+                    val dao = db.dao()
+                    SessionNotifications.sync(context, dao.active(), dao.setting("sessionNotice") != "false", dao.setting("language"))
                 } else intent.getStringExtra("rest")?.let { SessionNotifications.ring(context, db, it) }
             } finally {
                 pending.finish()
