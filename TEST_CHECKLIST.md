@@ -168,4 +168,6 @@
 
 - 게시 조건 스크립트 단위 테스트 2건과 Actions 워크플로 구문 검사를 통과했다. 같은 버전의 중복 태그, 감소하거나 같은 versionCode 및 다른 applicationId를 거부한다.
 - Android 회귀에 앱 정보의 현재 버전 및 Releases 이동, 카탈로그에서 기존 운동 메모 열기, 운동 중 시범 메뉴 및 종목 대체를 추가했다. 기존 테스트와 v0.1 동일 개발키 업데이트 검증을 유지한다.
+- 로컬 통과. `LiveRecordsTest` JVM 3건, debug/release lint, 개발·계측·미서명 릴리스 APK 빌드 및 개발 APK v2 서명. 실제 v1.0 정식 서명의 APK는 사용자 검증 단계다.
+- API 34 전체 회귀와 동일 개발키 덮어쓰기 검증 실행은 `47300961982`다. 사용자 확인 대기 상태다. [Actions 실행 결과](https://github.com/Heforgor/GYMNOTE/actions/runs/47300961982)
 - 사용자 검증 대상. Windows에서 Android Studio 동기화와 실행, 정식 키로 설치·업데이트·기록 보존, Drive 계정 및 폴더 변경·수동/자동 백업, 실제 실기기 알림·음성·접근성. [설치·검증·릴리스 안내](RELEASE_GUIDE.md)
