@@ -1,6 +1,7 @@
 package com.gymnote.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -47,9 +48,8 @@ class WorkoutFlowTest {
         compose.onNodeWithTag("exercise-query").performTextInput("barbell back squat")
         clickWhenShown("바벨 스쿼트")
         compose.onNodeWithText("＋ 1 운동 추가").performClick()
-        awaitText("바벨 스쿼트")
-        compose.onNodeWithText("▶ 시작").performClick()
-        compose.onNodeWithText("시작").performClick()
+        clickWhenShown("▶ 시작")
+        clickWhenShown("시작")
         compose.waitUntil(8_000) {
             compose.onAllNodesWithContentDescription("세트 1 중량 (kg)").fetchSemanticsNodes().isNotEmpty()
         }
@@ -62,7 +62,7 @@ class WorkoutFlowTest {
         compose.onNodeWithContentDescription("세트 1 완료").performClick()
         clickWhenShown("운동 완료")
         awaitText("1개 완료 세트를 포함해 운동을 저장하시겠습니까?")
-        compose.onNodeWithText("저장").performClick()
+        clickWhenShown("저장")
         awaitText("홈으로")
         compose.onNodeWithText("운동 완료").assertIsDisplayed()
         val reopened = Room.databaseBuilder(context, GymDatabase::class.java, databaseName).build()
@@ -83,7 +83,8 @@ class WorkoutFlowTest {
     }
 
     private fun clickWhenShown(text: String) {
-        awaitText(text)
-        compose.onNodeWithText(text).performClick()
+        val node = compose.onNodeWithText(text)
+        compose.waitUntil(conditionDescription = "Visible workout control: $text", timeoutMillis = 8_000) { node.isDisplayed() }
+        node.performClick()
     }
 }
