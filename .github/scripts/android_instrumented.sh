@@ -11,3 +11,5 @@ if [[ "${CHECK_UPGRADE:-}" == true ]]; then
 else
     ./gradlew --stacktrace connectedDebugAndroidTest
 fi
+
+adb logcat -d -s 'GymnotePerf:I' '*:S'
