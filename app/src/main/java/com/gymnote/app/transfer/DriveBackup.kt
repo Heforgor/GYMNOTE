@@ -2,7 +2,11 @@ package com.gymnote.app.transfer
 
 import android.app.Activity
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +31,7 @@ import com.gymnote.app.preferences.PrefToggle
 import com.gymnote.app.training.Confirm
 import com.gymnote.app.training.Options
 import com.gymnote.app.training.rememberWrite
+import com.gymnote.app.ui.DeviceNotice
 import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -146,7 +151,7 @@ private suspend fun <T> Task<T>.resultAwait(): T = suspendCancellableCoroutine {
 
 private data class DriveFile(val id: String, val name: String, val size: Long, val md5: String)
 
-private class DriveFiles(private val token: String) {
+private class DriveFiles(private val token: String, private val network: Network? = null) {
     private val endpoint = "https://www.googleapis.com/drive/v3"
     private val uploadEndpoint = "https://www.googleapis.com/upload/drive/v3"
     private val folderQuery = "trashed = false and mimeType = 'application/vnd.google-apps.folder' and " +
@@ -254,12 +259,16 @@ private class DriveFiles(private val token: String) {
         }
     }
 
-    private fun open(method: String, location: String) = (URL(location).openConnection() as HttpURLConnection).apply {
-        requestMethod = method
-        instanceFollowRedirects = false
-        connectTimeout = 15_000
-        readTimeout = 60_000
-        setRequestProperty("Authorization", "Bearer $token")
+    private fun open(method: String, location: String): HttpURLConnection {
+        val url = URL(location)
+        val connection = if (network == null) url.openConnection() else network.openConnection(url)
+        return (connection as HttpURLConnection).apply {
+            requestMethod = method
+            instanceFollowRedirects = false
+            connectTimeout = 15_000
+            readTimeout = 60_000
+            setRequestProperty("Authorization", "Bearer $token")
+        }
     }
 
     private fun checkCode(connection: HttpURLConnection) {
@@ -298,22 +307,40 @@ class DriveBackupWorker(context: Context, parameters: WorkerParameters) : Corout
         val dao = db.dao()
         val folder = dao.setting(DRIVE_FOLDER)?.takeIf { it.isNotBlank() && dao.setting("_device:driveAuto") == "true" }
             ?: return Result.success()
-        val file = File.createTempFile("gym-drive-worker-", ".zip", applicationContext.cacheDir)
+        suspend fun report(message: String, successful: Boolean, notify: Boolean = true) {
+            dao.save(Setting("_device:driveResult", message))
+            if (notify) DeviceNotice.DRIVE_BACKUP.postBackup(applicationContext, dao, message, successful)
+        }
+
+        val wifi = if (dao.setting("_device:driveWifiOnly") != "false") {
+            val connections = applicationContext.getSystemService(ConnectivityManager::class.java)
+            val scheduled = if (Build.VERSION.SDK_INT >= 28) network else null
+            sequenceOf(scheduled, connections.activeNetwork).filterNotNull().firstOrNull {
+                connections.getNetworkCapabilities(it)?.usesWifi() == true
+            } ?: return Result.retry()
+        } else null
         return try {
             val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DRIVE_SCOPE))).build()
             val approval = Identity.getAuthorizationClient(applicationContext).authorize(request).resultAwait()
             if (approval.pendingIntent != null || DRIVE_SCOPE !in approval.grantedScopes || approval.accessToken.isNullOrBlank()) {
-                dao.save(Setting("_device:driveResult", "Drive 자동 백업을 계속하려면 다시 연결하세요."))
+                report("Drive 자동 백업을 계속하려면 다시 연결하세요.", successful = false)
                 return Result.failure()
             }
-            BackupStore(applicationContext, db).create(file)
-            DriveFiles(requireNotNull(approval.accessToken)).upload(file, folder)
-            dao.save(Setting("_device:driveResult", "Drive 자동 백업 성공"))
+            val file = File.createTempFile("gym-drive-worker-", ".zip", applicationContext.cacheDir)
+            try {
+                BackupStore(applicationContext, db).create(file)
+                DriveFiles(requireNotNull(approval.accessToken), wifi).upload(file, folder)
+            } finally { file.delete() }
+            report("Drive 자동 백업 성공", successful = true)
             Result.success()
         } catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) {
-            dao.save(Setting("_device:driveResult", "Drive 자동 백업 실패. 네트워크 또는 권한을 확인하세요."))
-            if (runAttemptCount < 3) Result.retry() else Result.failure()
-        } finally { file.delete() }
+            val retry = runAttemptCount < 3
+            report("Drive 자동 백업 실패. 네트워크 또는 권한을 확인하세요.", successful = false, notify = !retry)
+            if (retry) Result.retry() else Result.failure()
+        }
     }
 }
+
+private fun NetworkCapabilities.usesWifi() =
+    hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)

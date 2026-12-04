@@ -41,7 +41,7 @@ import com.gymnote.app.metrics.GoalsScreen
 import com.gymnote.app.metrics.CalculatorScreen
 import com.gymnote.app.metrics.PlacesScreen
 import com.gymnote.app.metrics.GoalMonitor
-import com.gymnote.app.metrics.GoalNotices
+import com.gymnote.app.ui.DeviceNotice
 import com.gymnote.app.metrics.displayName
 import com.gymnote.app.preferences.*
 import com.gymnote.app.transfer.BackupSchedule
@@ -91,7 +91,7 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                 if (db.dao().setting("goalNotice") != "false") {
                     val message = if (goals.size == 1) "${goals.single().displayName()} 목표를 달성했습니다."
                     else "목표 ${goals.size}개를 달성했습니다."
-                    GoalNotices.post(context, message)
+                    DeviceNotice.GOAL.post(context, message)
                     notices.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Short)
                 }
             }

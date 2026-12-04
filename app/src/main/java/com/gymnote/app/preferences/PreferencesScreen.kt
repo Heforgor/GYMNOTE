@@ -24,6 +24,8 @@ import androidx.room.withTransaction
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.training.*
+import com.gymnote.app.transfer.BACKUP_FAILURE_NOTICE
+import com.gymnote.app.transfer.BACKUP_SUCCESS_NOTICE
 import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -72,6 +74,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle("최고기록 알림", enabled(options, "prNotice"), { save("prNotice", it.toString()) })
                     PrefToggle("목표 달성 알림", enabled(options, "goalNotice"), { save("goalNotice", it.toString()) })
                     PrefToggle("운동 진행 상태", enabled(options, "sessionNotice"), { save("sessionNotice", it.toString()) })
+                    PrefToggle("백업 성공 알림", options[BACKUP_SUCCESS_NOTICE] == "true", { save(BACKUP_SUCCESS_NOTICE, it.toString()) })
+                    PrefToggle("백업 실패 알림", enabled(options, BACKUP_FAILURE_NOTICE), { save(BACKUP_FAILURE_NOTICE, it.toString()) })
                     PrefToggle("휴식 종료 알림", enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
                     PrefToggle("종료 진동", enabled(options, "timerVibration"), { save("timerVibration", it.toString()) })
                 }

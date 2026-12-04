@@ -1,11 +1,16 @@
 package com.gymnote.app.transfer
 
 import android.content.Context
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.room.withTransaction
 import androidx.work.*
+import com.gymnote.app.data.GymDao
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
+import com.gymnote.app.ui.DeviceNotice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -84,12 +89,17 @@ internal class LocalBackup(private val context: Context, private val db: GymData
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
             val file = File.createTempFile("gym-retention-", ".zip", context.cacheDir)
             try {
-                val valid = runCatching {
+                val valid = try {
                     requireNotNull(resolver.openInputStream(uri)).use { input ->
                         file.outputStream().use { output -> ArchiveFiles.copy(input, output, ArchiveFiles.MAX_BYTES) }
                     }
                     BackupStore(context, db).verify(file)
-                }.isSuccess
+                    true
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    false
+                }
                 if (valid) good++
                 if (valid && good > 10) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
             } finally { file.delete() }
@@ -109,9 +119,7 @@ internal object BackupSchedule {
             val folder = options[FOLDER_URI].orEmpty()
             val configured = folder.isNotBlank()
             val drive = !options[DRIVE_FOLDER].isNullOrBlank() && options["_device:driveAuto"] == "true"
-            val driveConstraints = Constraints.Builder().setRequiresStorageNotLow(true)
-                .setRequiredNetworkType(if (options["_device:driveWifiOnly"] != "false") NetworkType.UNMETERED else NetworkType.CONNECTED)
-                .build()
+            val driveConstraints = driveBackupConstraints(options["_device:driveWifiOnly"] != "false")
             if (configured && options["backupDaily"] == "true") {
                 val request = PeriodicWorkRequestBuilder<LocalBackupWorker>(1, TimeUnit.DAYS)
                     .setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build())
@@ -133,14 +141,14 @@ internal object BackupSchedule {
                         .setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build())
                         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                         .build()
-                    jobs.enqueueUniqueWork(AFTER_WORKOUT, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+                    jobs.enqueueUniqueWork(AFTER_WORKOUT, ExistingWorkPolicy.APPEND_OR_REPLACE, request).await()
                 }
                 if (drive && options["backupAfterWorkout"] == "true") {
                     val request = OneTimeWorkRequestBuilder<DriveBackupWorker>()
                         .setConstraints(driveConstraints)
                         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                         .build()
-                    jobs.enqueueUniqueWork(DRIVE_AFTER_WORKOUT, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+                    jobs.enqueueUniqueWork(DRIVE_AFTER_WORKOUT, ExistingWorkPolicy.APPEND_OR_REPLACE, request).await()
                 }
                 dao.save(Setting("_device:lastScheduledFinish", recent.toString()))
             }
@@ -155,16 +163,46 @@ class LocalBackupWorker(context: Context, parameters: WorkerParameters) : Corout
         val folder = dao.setting(FOLDER_URI)?.takeIf(String::isNotBlank) ?: return Result.success()
         return try {
             LocalBackup(applicationContext, db).inTree(Uri.parse(folder))
-            dao.save(Setting("_device:backupResult", "백업 성공"))
-            dao.save(Setting("_device:lastBackup", System.currentTimeMillis().toString()))
+            val message = "백업 성공"
+            db.withTransaction {
+                dao.save(Setting("_device:backupResult", message))
+                dao.save(Setting("_device:lastBackup", System.currentTimeMillis().toString()))
+            }
+            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, message, successful = true)
             Result.success()
         } catch (cancel: CancellationException) { throw cancel }
         catch (_: SecurityException) {
-            dao.save(Setting("_device:backupResult", "폴더 권한이 만료되었습니다. 폴더를 다시 선택하세요."))
+            val message = "폴더 권한이 만료되었습니다. 폴더를 다시 선택하세요."
+            dao.save(Setting("_device:backupResult", message))
+            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, message, successful = false)
             Result.failure()
         } catch (_: Exception) {
-            dao.save(Setting("_device:backupResult", "백업 실패. 백업 폴더 또는 저장 공간을 확인하세요."))
-            if (runAttemptCount < 3) Result.retry() else Result.failure()
+            val message = "백업 실패. 백업 폴더 또는 저장 공간을 확인하세요."
+            dao.save(Setting("_device:backupResult", message))
+            if (runAttemptCount < 3) return Result.retry()
+            DeviceNotice.LOCAL_BACKUP.postBackup(applicationContext, dao, message, successful = false)
+            Result.failure()
         }
     }
+}
+
+internal fun driveBackupConstraints(wifiOnly: Boolean): Constraints {
+    val builder = Constraints.Builder().setRequiresStorageNotLow(true)
+    if (wifiOnly) {
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .build()
+        builder.setRequiredNetworkRequest(request, NetworkType.CONNECTED)
+    } else builder.setRequiredNetworkType(NetworkType.CONNECTED)
+    return builder.build()
+}
+
+internal const val BACKUP_SUCCESS_NOTICE = "backupSuccessNotice"
+internal const val BACKUP_FAILURE_NOTICE = "backupFailureNotice"
+
+internal suspend fun DeviceNotice.postBackup(context: Context, dao: GymDao, message: String, successful: Boolean) {
+    val allowed = if (successful) dao.setting(BACKUP_SUCCESS_NOTICE) == "true"
+    else dao.setting(BACKUP_FAILURE_NOTICE) != "false"
+    if (allowed) post(context, message)
 }
