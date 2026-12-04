@@ -7,9 +7,11 @@ import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gymnote.app.data.GymDatabase
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -42,59 +44,91 @@ internal class BackupStore(private val context: Context, private val db: GymData
 
     suspend fun create(out: File) = withContext(Dispatchers.IO) {
         lock.withLock {
-            db.withTransaction { writeSnapshot(db.openHelper.writableDatabase, out) }
+            val work = directory()
+            try {
+                val staged = db.withTransaction { stageSnapshot(db.openHelper.writableDatabase, work) }
+                val pending = File.createTempFile(".gym-backup-", ".tmp", out.absoluteFile.parentFile)
+                try {
+                    writeArchive(staged, work, pending)
+                    Files.move(pending.toPath(), out.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } finally { pending.delete() }
+            } finally { work.deleteRecursively() }
         }
     }
 
-    private fun writeSnapshot(sql: SupportSQLiteDatabase, out: File) {
-        val work = directory()
-        try {
-            val files = linkedMapOf<String, File>()
-            val counts = JSONObject()
-            val attachments = linkedSetOf<String>()
-            for (table in tables) {
-                val file = File(work, "$table.jsonl")
-                file.bufferedWriter().use { writer ->
-                    val filter = if (table == "Setting") " WHERE key NOT LIKE '_device:%' AND key NOT IN ('_lastRestNotice','notificationPermissionAsked')" else ""
-                    sql.query("SELECT * FROM `$table`$filter").use { cursor ->
-                        writer.appendLine(JSONArray(cursor.columnNames.toList()).toString())
-                        var count = 0
-                        while (cursor.moveToNext()) {
-                            val row = JSONArray()
-                            for (i in cursor.columnNames.indices) {
-                                row.put(when (cursor.getType(i)) {
-                                    Cursor.FIELD_TYPE_NULL -> JSONObject.NULL
-                                    Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i)
-                                    Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(i)
-                                    Cursor.FIELD_TYPE_STRING -> cursor.getString(i)
-                                    else -> error("지원하지 않는 DB 값입니다.")
-                                })
+    private data class StagedSnapshot(val schema: Int, val files: Map<String, File>, val manifest: JSONObject)
+
+    private fun stageSnapshot(sql: SupportSQLiteDatabase, work: File): StagedSnapshot {
+        val files = linkedMapOf<String, File>()
+        val counts = JSONObject()
+        val attachments = linkedSetOf<String>()
+        for (table in tables) {
+            val file = File(work, "$table.jsonl")
+            file.bufferedWriter().use { writer ->
+                val filter = if (table == "Setting") " WHERE key NOT LIKE '_device:%' AND key NOT IN ('_lastRestNotice','notificationPermissionAsked')" else ""
+                sql.query("SELECT * FROM `$table`$filter").use { cursor ->
+                    val columns = cursor.columnNames.toList()
+                    writer.appendLine(JSONArray(columns).toString())
+                    var count = 0
+                    while (cursor.moveToNext()) {
+                        val values = columns.indices.map { i ->
+                            when (cursor.getType(i)) {
+                                Cursor.FIELD_TYPE_NULL -> null
+                                Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i)
+                                Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(i)
+                                Cursor.FIELD_TYPE_STRING -> cursor.getString(i)
+                                else -> error("지원하지 않는 DB 값입니다.")
                             }
-                            val values = List(row.length()) { i -> if (row.isNull(i)) null else row.get(i) }
-                            reference(table, cursor.columnNames.toList(), values)?.let(attachments::add)
-                            writer.appendLine(row.toString())
-                            count++
                         }
-                        counts.put(table, count)
+                        reference(table, columns, values)?.let(attachments::add)
+                        writer.appendLine(JSONArray(values).toString())
+                        count++
                     }
+                    counts.put(table, count)
                 }
-                require(file.length() <= ArchiveFiles.MAX_ROWS_BYTES) { "테이블 크기 제한을 초과했습니다." }
-                files["data/$table.jsonl"] = file
             }
-            for (relative in attachments) {
-                require(ArchiveFiles.safeName(relative) && !relative.contains('/')) { "첨부 경로가 유효하지 않습니다." }
-                val source = File(assetRoot, relative)
-                require(Files.isRegularFile(source.toPath(), LinkOption.NOFOLLOW_LINKS)) { "기록이 가리키는 첨부가 누락되었습니다." }
-                files["attachments/$relative"] = source
-            }
-            val manifest = JSONObject().put("formatVersion", 1).put("schemaVersion", sql.version)
-                .put("createdAt", System.currentTimeMillis()).put("appVersion", version()).put("counts", counts)
-                .put("hashes", JSONObject().apply { files.forEach { (name, file) -> put(name, ArchiveFiles.hash(file)) } })
-            val metadata = File(work, "manifest.json").apply { writeText(manifest.toString()) }
-            files["manifest.json"] = metadata
-            ArchiveFiles.write(files, out)
-            read(out, sql.version).close()
-        } finally { work.deleteRecursively() }
+            require(file.length() <= ArchiveFiles.MAX_ROWS_BYTES) { "테이블 크기 제한을 초과했습니다." }
+            files["data/$table.jsonl"] = file
+        }
+        val stagedAttachments = File(work, "assets")
+        require(stagedAttachments.mkdir())
+        var remaining = ArchiveFiles.MAX_BYTES - files.values.sumOf { it.length() }
+        for (relative in attachments) {
+            require(ArchiveFiles.safeName(relative) && !relative.contains('/')) { "첨부 경로가 유효하지 않습니다." }
+            val source = File(assetRoot, relative)
+            require(Files.isRegularFile(source.toPath(), LinkOption.NOFOLLOW_LINKS)) { "기록이 가리키는 첨부가 누락되었습니다." }
+            require(source.length() <= remaining) { "백업 크기 제한을 초과했습니다." }
+            val staged = File(stagedAttachments, relative)
+            linkOrCopy(source, staged, remaining)
+            remaining -= staged.length()
+            files["attachments/$relative"] = staged
+        }
+        val manifest = JSONObject().put("formatVersion", 1).put("schemaVersion", sql.version)
+            .put("createdAt", System.currentTimeMillis()).put("appVersion", version()).put("counts", counts)
+        return StagedSnapshot(sql.version, files, manifest)
+    }
+
+    private fun linkOrCopy(source: File, staged: File, limit: Long) {
+        try {
+            // Editing an attachment writes a new file. The link retains the exact version selected by the transaction.
+            Files.createLink(staged.toPath(), source.toPath())
+            return
+        } catch (_: IOException) {
+            // Cache and files directories can be on different filesystems.
+        } catch (_: UnsupportedOperationException) {
+        }
+        source.inputStream().buffered().use { input ->
+            staged.outputStream().buffered().use { output -> ArchiveFiles.copy(input, output, limit) }
+        }
+    }
+
+    private fun writeArchive(staged: StagedSnapshot, work: File, out: File) {
+        staged.manifest.put("hashes", JSONObject().apply {
+            staged.files.forEach { (name, file) -> put(name, ArchiveFiles.hash(file)) }
+        })
+        val metadata = File(work, "manifest.json").apply { writeText(staged.manifest.toString()) }
+        ArchiveFiles.write(staged.files + ("manifest.json" to metadata), out)
+        read(out, staged.schema).close()
     }
 
     private fun read(archive: File, schema: Int): Snapshot {
@@ -244,7 +278,10 @@ internal class BackupStore(private val context: Context, private val db: GymData
                     sql.query("SELECT 1 FROM Workout WHERE activeSlot=1 LIMIT 1").use {
                         require(!it.moveToFirst()) { "진행 중인 운동을 완료하거나 보존한 뒤 복원하세요." }
                     }
-                    writeSnapshot(sql, pending)
+                    val work = directory()
+                    try {
+                        writeArchive(stageSnapshot(sql, work), work, pending)
+                    } finally { work.deleteRecursively() }
                     check(pending.renameTo(pre)) { "복원 전 보관본을 확정할 수 없습니다." }
                     // Immutable files are staged first. A crash can only leave an unreferenced file.
                     snapshot.entries.filterKeys { it.startsWith("attachments/") }.forEach { (name, incoming) ->

@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.gymnote.app.data.BodyRecord
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
+import com.gymnote.app.transfer.ArchiveFiles
 import com.gymnote.app.transfer.BackupStore
 import java.io.File
 import java.util.UUID
@@ -16,6 +17,28 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BackupRoundTripTest {
+    @Test
+    fun missingAttachmentLeavesPreviousVerifiedArchiveInPlace() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
+        val output = File.createTempFile("gym-existing-backup-", ".zip", context.cacheDir)
+        try {
+            val store = BackupStore(context, db)
+            db.dao().save(Setting("theme", "dark"))
+            store.create(output)
+            val validSize = output.length()
+            val validHash = ArchiveFiles.hash(output)
+            db.dao().save(BodyRecord(date = "2026-12-03", photo = "missing-${UUID.randomUUID()}.png"))
+            assertTrue(runCatching { store.create(output) }.isFailure)
+            assertEquals(validSize, output.length())
+            assertEquals(validHash, ArchiveFiles.hash(output))
+            store.inspect(output).close()
+        } finally {
+            output.delete()
+            db.close()
+        }
+    }
+
     @Test
     fun verifiedBackupRestoresSettingsAndAttachmentsWithoutDeviceConfiguration() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
