@@ -29,6 +29,10 @@ import com.gymnote.app.ui.gymString
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.metrics.SHOW_WORKOUT_ENERGY
+import com.gymnote.app.metrics.SHOW_MUSCLE_RECOVERY
+import com.gymnote.app.metrics.RECOVERY_REFERENCE_HOURS
+import com.gymnote.app.metrics.recoveryReferenceHours
+import com.gymnote.app.metrics.recoveryHourChoices
 import com.gymnote.app.metrics.BODY_REMINDER
 import com.gymnote.app.metrics.BODY_REMINDER_ENABLED_ON
 import com.gymnote.app.metrics.BODY_REMINDER_INTERVAL
@@ -178,6 +182,12 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle(gymString(R.string.compare_periods), enabled(options, "comparePeriod"), { save("comparePeriod", it.toString()) })
                     PrefToggle(gymString(R.string.show_workout_energy), enabled(options, SHOW_WORKOUT_ENERGY),
                         { save(SHOW_WORKOUT_ENERGY, it.toString()) })
+                    PrefToggle(gymString(R.string.show_muscle_recovery), enabled(options, SHOW_MUSCLE_RECOVERY),
+                        { save(SHOW_MUSCLE_RECOVERY, it.toString()) })
+                    PrefAction(gymString(R.string.recovery_reference_hours),
+                        gymString(R.string.recovery_duration_hours, recoveryReferenceHours(options[RECOVERY_REFERENCE_HOURS]))) {
+                        picker = RECOVERY_REFERENCE_HOURS
+                    }
                     PrefToggle(gymString(R.string.records_by_gym), enabled(options, "prByGym"), { save("prByGym", it.toString()) })
                 }
                 "앱 정보" -> {
@@ -194,6 +204,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             "language" -> listOf("ko" to "한국어", "en" to "English")
             "weekStart" -> listOf("Monday" to gymString(R.string.monday), "Sunday" to gymString(R.string.sunday))
             BODY_REMINDER_INTERVAL -> listOf(1, 3, 7, 14, 30).map { it.toString() to gymString(R.string.interval_days, it) }
+            RECOVERY_REFERENCE_HOURS -> recoveryHourChoices.map { it.toString() to gymString(R.string.recovery_duration_hours, it) }
             "theme" -> listOf("dark" to gymString(R.string.dark), "light" to gymString(R.string.light), "system" to gymString(R.string.system))
             "font" -> listOf("pretendard" to "Pretendard", "system" to gymString(R.string.system), "noto" to "Noto Sans KR", "file" to gymString(R.string.import_font))
             "accent" -> listOf("#A3FF12" to gymString(R.string.lime), "#72CCFF" to gymString(R.string.sky_blue), "#FF9E56" to gymString(R.string.orange), "#D7A7FA" to gymString(R.string.purple), "hex" to gymString(R.string.custom_hex))
@@ -205,10 +216,12 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             "font" -> gymString(R.string.font)
             "accent" -> gymString(R.string.accent)
             BODY_REMINDER_INTERVAL -> gymString(R.string.reminder_interval)
+            RECOVERY_REFERENCE_HOURS -> gymString(R.string.recovery_reference_hours)
             else -> gymString(R.string.choose)
         }
         val selected = when (picker) {
             BODY_REMINDER_INTERVAL -> reminderInterval(options[picker]).toString()
+            RECOVERY_REFERENCE_HOURS -> recoveryReferenceHours(options[picker]).toString()
             "language" -> options[picker] ?: "ko"
             else -> options[picker]
         }
@@ -314,7 +327,8 @@ private suspend fun copyFont(context: android.content.Context, uri: Uri): String
 
 internal val homeLabels = mapOf(
     "weekly" to R.string.weekly, "routines" to R.string.routines, "recent" to R.string.recent,
-    "goals" to R.string.goals, "pr" to R.string.personal_records, "body" to R.string.body_summary
+    "goals" to R.string.goals, "pr" to R.string.personal_records, "body" to R.string.body_summary,
+    "recovery" to R.string.muscle_recovery
 )
 internal fun homeOrder(options: Map<String, String>) =
     (options["homeOrder"].orEmpty().split(',').filter { it in homeLabels } + homeLabels.keys).distinct()

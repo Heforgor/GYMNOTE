@@ -438,6 +438,7 @@ private fun HomeScreen(
                 "goals" -> item(key = widget) { GoalSummary(db, compact = true) }
                 "pr" -> item(key = widget) { HomeRecords(history, exercises, sets, today, options) }
                 "body" -> item(key = widget) { HomeBody(db, today, options["unit"] ?: "kg") }
+                "recovery" -> item(key = widget) { HomeRecovery(history, exercises, sets, options) }
             }
         }
         if (active != null) {

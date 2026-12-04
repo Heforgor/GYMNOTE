@@ -544,4 +544,19 @@
     <string name="energy_method">How energy is estimated</string>
     <string name="energy_coverage">Includes estimates for %1$d of %2$d workouts.</string>
     <string name="energy_explanation">This estimate uses strength training code 02054 (3.5 MET) from the 2024 Adult Compendium. It uses your most recent weight before the workout date and the logged workout time. The total includes rest between sets and resting energy expenditure, and actual energy needs can vary. The estimate is blank without an earlier weight or a workout duration.\n\nMET × 3.5 × weight (kg) ÷ 200 × workout minutes</string>
+    <string name="muscle_recovery">Muscle recovery reference</string>
+    <string name="show_muscle_recovery">Show recovery reference in stats</string>
+    <string name="recovery_reference_hours">Recovery reference time</string>
+    <string name="recovery_duration_hours">%1$d hr</string>
+    <string name="recovery_reference_display">%1$d hr reference</string>
+    <string name="recovery_preview">Preview the reference time</string>
+    <string name="recovery_now">Now</string>
+    <string name="recovery_ahead">Preview in %1$d hr</string>
+    <string name="recovery_reference_elapsed">Reference time reached</string>
+    <string name="recovery_time_left">%1$s to reference</string>
+    <string name="recovery_time_since">%1$s since last workout</string>
+    <string name="recovery_missing_time">Workout on %1$s · No end time logged</string>
+    <string name="recovery_days_hours">%1$d d %2$d hr</string>
+    <string name="recovery_hours_minutes">%1$d hr %2$d min</string>
+    <string name="recovery_explanation">Compares the end of your latest workout with a completed set against your selected reference time. Use the elapsed and remaining times to review your training log.</string>
 </resources>

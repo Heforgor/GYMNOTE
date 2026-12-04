@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,9 +38,11 @@ class HomeWidgetsTest {
         val today = LocalDate.now()
         val dao = db.dao()
         runBlocking {
-            val workout = Workout(title = "홈 테스트", status = "FINISHED", date = today.toString())
+            val workout = Workout(title = "홈 테스트", status = "FINISHED", date = today.toString(),
+                endedAt = System.currentTimeMillis() - 3_600_000)
             val exercise = Exercise(nameKo = "홈 테스트 종목")
-            val movement = WorkoutExercise(workoutId = workout.id, exerciseId = exercise.id, nameKo = exercise.nameKo)
+            val movement = WorkoutExercise(workoutId = workout.id, exerciseId = exercise.id, nameKo = exercise.nameKo,
+                primaryMuscle = "가슴")
             dao.save(exercise)
             dao.save(workout)
             dao.save(movement)
@@ -53,24 +56,32 @@ class HomeWidgetsTest {
         compose.waitUntil(5_000) { exists("운동 목표  1/3회") }
         compose.onNodeWithText("최고기록").assertDoesNotExist()
         compose.onNodeWithText("신체 요약").assertDoesNotExist()
+        compose.onNodeWithText("근육별 회복 참고").assertDoesNotExist()
         runBlocking {
-            dao.save(Setting("homeOrder", "weekly,body,pr,routines,recent"))
+            dao.save(Setting("homeOrder", "recovery,weekly,body,pr,routines,recent"))
             dao.save(Setting("home:body", "true"))
             dao.save(Setting("home:pr", "true"))
+            dao.save(Setting("home:recovery", "true"))
         }
-        compose.waitUntil(5_000) { exists("71 kg") && exists("102 kg") }
+        compose.waitUntil(5_000) { exists("71 kg") && exists("102 kg") && exists("기준 48시간") }
         compose.onNodeWithText("71 kg").assertIsDisplayed()
         compose.onNodeWithText("102 kg").assertIsDisplayed()
+        compose.onNodeWithText("기준 48시간").assertIsDisplayed()
         compose.onNodeWithText("95 kg").assertDoesNotExist()
         compose.onNodeWithTag("tab-4").performClick()
         compose.onNodeWithText("설정").performClick()
         compose.onNodeWithText("홈 화면").performClick()
-        compose.onNodeWithText("기본 구성 복원").performClick()
-        compose.waitUntil(5_000) { runBlocking { dao.setting("home:body") == "false" && dao.setting("home:pr") == "false" } }
+        compose.onNodeWithText("기본 구성 복원").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            runBlocking {
+                listOf("body", "pr", "recovery").all { dao.setting("home:$it") == "false" }
+            }
+        }
         repeat(2) { compose.onNodeWithText("‹ 뒤로").performClick() }
         compose.onNodeWithTag("tab-0").performClick()
         compose.onNodeWithText("최고기록").assertDoesNotExist()
         compose.onNodeWithText("신체 요약").assertDoesNotExist()
+        compose.onNodeWithText("근육별 회복 참고").assertDoesNotExist()
     }
 
     private fun exists(text: String): Boolean = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

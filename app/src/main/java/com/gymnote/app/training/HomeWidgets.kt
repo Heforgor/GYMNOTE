@@ -23,6 +23,7 @@ import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.metrics.FitnessMath
 import com.gymnote.app.metrics.GoalInputs
 import com.gymnote.app.metrics.LineItem
+import com.gymnote.app.metrics.MuscleRecoveryPanel
 import com.gymnote.app.metrics.accomplishments
 import com.gymnote.app.metrics.fmt
 import com.gymnote.app.metrics.lifts
@@ -82,4 +83,17 @@ internal fun HomeRecords(
         if (records.isEmpty()) Text(gymString(R.string.pr_empty), style = MaterialTheme.typography.bodySmall)
         records.forEach { record -> LineItem(requireNotNull(record.movement).displayName(), "${FitnessMath.display(record.value, unit).fmt()} $unit") }
     }
+}
+
+
+@Composable
+internal fun HomeRecovery(
+    history: List<Workout>, exercises: List<WorkoutExercise>, sets: List<WorkoutSet>, options: Map<String, String>
+) {
+    val warmup = options["includeWarmup"] == "true"
+    val drop = options["includeDrop"] != "false"
+    val records = remember(history, exercises, sets, warmup, drop) {
+        lifts(history, exercises, sets, warmup, drop)
+    }
+    MuscleRecoveryPanel(records, options, compact = true, modifier = Modifier.padding(horizontal = 4.dp))
 }

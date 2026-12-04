@@ -100,7 +100,13 @@ fun StatsScreen(db: GymDatabase) {
                 Trend(gymString(R.string.trend_max_weight), days.map { it.key to it.value.mapNotNull { row -> row.kg }.maxOrNull()?.let(unitValue) }, unit)
                 Trend(gymString(R.string.trend_set_volume), days.map { it.key to unitValue(it.value.sumOf { row -> row.volume }) }, unit, true)
             }
-            "근육별" -> MuscleStats(rows, unit, prefs["includeSecondary"] != "false")
+            "근육별" -> {
+                MuscleStats(rows, unit, prefs["includeSecondary"] != "false")
+                if (prefs[SHOW_MUSCLE_RECOVERY] != "false") {
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    MuscleRecoveryPanel(located, prefs)
+                }
+            }
             "최고기록" -> {
                 val records = remember(located, formula, period) { accomplishments(located, formula).filter { it.date in period } }
                 var limit by remember(period, place) { mutableIntStateOf(40) }
