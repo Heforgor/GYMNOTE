@@ -62,10 +62,18 @@ JDK 21, Android 플랫폼 35와 빌드 도구 35.0.0을 사용했다. 설치된 
 
 `python3 .github/scripts/import_exercise_catalog.py`는 원본 JSON과 라이선스를 고정 커밋에서 내려받아 해시를 확인하고 APK용 자산을 생성한다. `--check`를 쓰면 저장된 자산과 재생성 결과를 비교한다. `catalog/`에서 공통 용어, 예외 명칭, 검색 별칭과 분류 표기를 관리한다. 운동 방법은 원본의 한국어·영어 텍스트를 사용한다. 원본 라이선스는 앱 정보에서 열 수 있다.
 
+### 기기에서 운동 미디어 가져오기
+
+**메뉴 → 설정 → 운동 미디어 → 미디어 ZIP 선택**에서 사용 권한이 있는 ZIP을 연다. 원본 `images/<운동 ID>-<미디어 ID>.jpg` 또는 `videos/<운동 ID>-<미디어 ID>.gif` 경로와 일치하는 180×180 파일을 인식한다. 저장소 ZIP처럼 바깥 폴더 하나가 있어도 된다. 다른 이름의 파일은 건너뛴다. 이미 저장한 종목은 ZIP에 포함된 이미지 또는 GIF만 갱신한다.
+
+인식된 파일은 앱 전용 저장소에서 오프라인으로 사용한다. 이 미디어는 운동 기록 ZIP 백업과 분리되어 있어 기기를 바꾸면 권한을 확보한 ZIP에서 다시 가져온다. 운동 목록, 운동 상세, 운동 기록에서 시범을 볼 수 있다. GIF의 첫 프레임을 목록 썸네일로 사용하고, 상세 화면에서 동작 재생을 눌러 GIF를 재생한다.
+
+APK는 운동 ID와 미디어 ID의 연결표를 포함한다. `python3 .github/scripts/map_exercise_media.py --check`는 원본 JSON의 ID·파일명·고지와 연결표를 대조한다. 원본 저장소의 MIT 고지는 미디어를 제외하며, 이미지·GIF의 이용 범위는 권리자의 조건을 따른다. [원본 미디어 고지](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/NOTICE.md)
+
 ## Google Drive 개발 검증
 
 파일 선택기가 지원하는 저장소에서는 기본 ZIP을 수동 저장·복원할 수 있다. Drive API의 직접 백업은 사용자가 권한 화면에서 승인한 계정에 `drive.file` 범위로 접근한다. Google Cloud OAuth에 확정 패키지 및 해당 APK 서명 인증서 SHA-1을 등록하고 실제 기기에서 검증해야 한다. 인증 토큰은 ZIP이나 저장소에 포함하지 않는다.
 
 ## 정식 배포 준비
 
-배포 패키지명은 사용자 승인에 따라 `com.gymnote.app`으로 고정한다. 정식 서명에는 사용자가 저장소 밖에서 관리하는 암호화 키스토어를 사용한다. 사용자 관리 환경에서 `GYMNOTE_SIGNING_STORE`, `GYMNOTE_SIGNING_STORE_PASSWORD`, `GYMNOTE_SIGNING_ALIAS`, `GYMNOTE_SIGNING_KEY_PASSWORD`를 제공하고 `./gradlew assembleRelease -PgymnoteSignRelease=true`를 실행한다. `apksigner verify --print-certs`로 서명과 인증서 지문을 확인한다. 후속 정식 배포는 같은 패키지명·배포 키와 증가한 versionCode를 사용한다. 개발 APK의 versionCode는 19이다.
+배포 패키지명은 사용자 승인에 따라 `com.gymnote.app`으로 고정한다. 정식 서명에는 사용자가 저장소 밖에서 관리하는 암호화 키스토어를 사용한다. 사용자 관리 환경에서 `GYMNOTE_SIGNING_STORE`, `GYMNOTE_SIGNING_STORE_PASSWORD`, `GYMNOTE_SIGNING_ALIAS`, `GYMNOTE_SIGNING_KEY_PASSWORD`를 제공하고 `./gradlew assembleRelease -PgymnoteSignRelease=true`를 실행한다. `apksigner verify --print-certs`로 서명과 인증서 지문을 확인한다. 후속 정식 배포는 같은 패키지명·배포 키와 증가한 versionCode를 사용한다. 개발 APK의 versionCode는 20이다.
