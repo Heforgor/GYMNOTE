@@ -60,7 +60,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         "일반" to R.string.general, "알림" to R.string.notifications, "운동·루틴" to R.string.workout_routines,
         "휴식 타이머" to R.string.rest_timer, "키보드" to R.string.keypad, "테마" to R.string.theme,
         "홈 화면" to R.string.home_screen, "운동 화면" to R.string.workout_screen,
-        "통계" to R.string.statistics, "앱 정보" to R.string.app_info
+        "운동 미디어" to R.string.exercise_media_settings, "통계" to R.string.statistics, "앱 정보" to R.string.app_info
     )
     fun back() { if (page.isNotEmpty() && page != start) page = if (page == "사용자 음성") "휴식 타이머" else "" else close() }
     fun save(key: String, value: String) = write { dao.save(Setting(key, value)) }
@@ -190,6 +190,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     }
                     PrefToggle(gymString(R.string.records_by_gym), enabled(options, "prByGym"), { save("prByGym", it.toString()) })
                 }
+                "운동 미디어" -> ExerciseMediaSettings()
                 "앱 정보" -> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                     PrefAction("GYMNOTE", version, null)

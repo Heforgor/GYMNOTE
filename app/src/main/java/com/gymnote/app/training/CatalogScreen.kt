@@ -59,6 +59,7 @@ import kotlinx.coroutines.launch
     var retry by remember { mutableIntStateOf(0) }
     val language = LocalOptions.current["language"]
     val duplicates = LocalOptions.current["duplicates"] != "false"
+    val visuals = rememberExerciseVisuals()
     LaunchedEffect(db, retry) {
         try {
             dataset = ExerciseDataset.install(context, db)
@@ -97,11 +98,11 @@ import kotlinx.coroutines.launch
             OutlinedTextField(query, { query = it }, Modifier.weight(1f).testTag("exercise-query"),
                 placeholder = { Text(gymString(R.string.exercise_search)) }, singleLine = true)
         }
-        ChoiceStrip(listOf("전체", "좋아하는", "자주하는", "최근", "커스텀", "기존 종목"), tab) { tab = it }
+        ChoiceStrip(listOf("전체", "좋아하는", "자주하는", "최근", "커스텀", "기존 종목", "시범 없음"), tab) { tab = it }
         ChoiceStrip(listOf("모든 근육") + muscleNames, muscle.ifEmpty { "모든 근육" }) { muscle = if (it == "모든 근육") "" else it }
         ChoiceStrip(listOf("모든 장비") + equipmentNames, equipment.ifEmpty { "모든 장비" }) { equipment = if (it == "모든 장비") "" else it }
         ChoiceStrip(listOf("모든 분류") + categories, category.ifEmpty { "모든 분류" }) { category = if (it == "모든 분류") "" else it }
-        val matches = remember(catalog, query, tab, equipment, muscle, category, usage, language) {
+        val matches = remember(catalog, query, tab, equipment, muscle, category, usage, language, visuals) {
             val matchesQuery = Catalog.matching(query)
             val rows = catalog.filter { row ->
                 (equipment.isEmpty() || equipment == row.equipment) &&
@@ -112,6 +113,7 @@ import kotlinx.coroutines.launch
                         "커스텀" -> row.custom
                         "자주하는", "최근" -> row.id in usage
                         "기존 종목" -> row.isLegacyCatalog
+                        "시범 없음" -> !row.isLegacyCatalog && !row.custom && row.id !in visuals
                         else -> !row.isLegacyCatalog
                     }
             }
@@ -131,7 +133,7 @@ import kotlinx.coroutines.launch
                     else if (single) onAdd(listOf(row.id))
                     else selected = if (n == 0) selected + row.id else selected.filterNot { it == row.id }
                 }.padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Badge(if (n > 0) "✓$n" else displayMuscles(row.primaryMuscle).take(2).ifEmpty { "G" }, n > 0)
+                    if (n > 0) Badge("✓$n", true) else ExerciseThumbnail(visuals[row.id], 40.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         val title = row.displayName()
                         Text(title, fontWeight = FontWeight.SemiBold)
@@ -140,6 +142,7 @@ import kotlinx.coroutines.launch
                             else displayMuscles(row.primaryMuscle)
                         val discriminator = definition?.sourceId?.takeIf { title in duplicateTitles }.orEmpty()
                         Text(listOf(muscleLabel, optionLabel(row.equipment), discriminator).filter(String::isNotBlank).joinToString(" · "), fontSize = 12.sp)
+                        if (n == 0) ExerciseVisualCredit(visuals[row.id])
                     }
                     TextButton(onClick = { menu = row }) { Text("•••") }
                 }
@@ -168,6 +171,7 @@ import kotlinx.coroutines.launch
                 PickLine(gymString(R.string.edit_custom_exercise), { editing = row; menu = null })
                 PickLine(gymString(R.string.delete_custom_exercise), { confirmDelete = row; menu = null })
             }
+            ExerciseVisualPreview(visuals[row.id], row.id, row.displayName())
             dataset?.get(row.id)?.let { CatalogDetails(it, language == "en") }
         }
     }

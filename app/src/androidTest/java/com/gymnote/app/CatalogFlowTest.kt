@@ -121,6 +121,7 @@ class CatalogFlowTest {
         compose.waitUntil(8_000) { running.isDisplayed() }
         running.performClick()
         compose.onNodeWithText("원본 ID 0685").assertIsDisplayed()
+        compose.onNodeWithText("등록된 시범 이미지가 없습니다.").assertIsDisplayed()
         compose.onNodeWithText("운동 방법").assertExists()
         compose.onNodeWithText("이 운동 1개 더 선택").assertDoesNotExist()
         assertNull(selection)

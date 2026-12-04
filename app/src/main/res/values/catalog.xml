@@ -66,4 +66,26 @@
     <string name="catalog_cardio_read_only">유산소 종목은 목록에서 확인할 수 있습니다. 시간·거리 기록은 후속 버전에서 지원합니다.</string>
     <string name="catalog_instructions">운동 방법</string>
     <string name="catalog_license">운동 데이터 라이선스</string>
+    <string name="exercise_visual">운동 시범</string>
+    <string name="exercise_no_visual">등록된 시범 이미지가 없습니다.</string>
+    <string name="exercise_media_unmatched">시범 없음</string>
+    <string name="exercise_play_animation">동작 재생</string>
+    <string name="exercise_stop_animation">동작 정지</string>
+    <string name="link_next_superset">다음 운동과 슈퍼세트</string>
+    <string name="unlink_superset">슈퍼세트 연결 해제</string>
+    <string name="workout_resume_action">재개</string>
+    <string name="workout_pause_action">일시정지</string>
+    <string name="workout_drafting">작성 중</string>
+    <string name="exercise_removed">운동을 제거했습니다.</string>
+    <string name="exercise_undo_remove">실행 취소</string>
+    <string name="exercise_play_failed">동작 파일을 재생할 수 없습니다.</string>
+    <string name="exercise_media_settings">운동 미디어</string>
+    <string name="exercise_media_instructions">사용 권한이 있는 ZIP을 선택하세요. 원본 images/와 videos/ 이름이 일치하는 파일을 기기에 저장합니다. 같은 운동의 이미지 또는 GIF는 새 파일로 바뀝니다.</string>
+    <string name="exercise_media_local_count">기기에 저장된 이미지 %1$d장 · GIF %2$d개</string>
+    <string name="exercise_media_open_zip">미디어 ZIP 선택</string>
+    <string name="exercise_media_result">%1$d종에 연결했습니다. 이미지 %2$d장, GIF %3$d개.</string>
+    <string name="exercise_media_empty">원본 운동 ID와 일치하는 이미지·GIF가 없습니다.</string>
+    <string name="exercise_media_invalid">ZIP이 손상됐거나 중복 항목 또는 지원하지 않는 미디어가 있습니다.</string>
+    <string name="exercise_media_too_large">ZIP 또는 운동 미디어가 가져오기 용량 한도를 초과했습니다.</string>
+    <string name="exercise_media_io">ZIP을 읽거나 기기에 저장하지 못했습니다. 저장 공간과 파일 접근 권한을 확인하세요.</string>
 </resources>

@@ -108,6 +108,7 @@ internal fun optionLabelResource(value: String): Int? = when (value) {
     "근력" -> R.string.category_strength
     "기타" -> R.string.equipment_other
     "기존 종목" -> R.string.catalog_legacy
+    "시범 없음" -> R.string.exercise_media_unmatched
     "모든 분류" -> R.string.catalog_all_categories
     "유산소" -> R.string.catalog_cardio
     "목" -> R.string.catalog_category_neck

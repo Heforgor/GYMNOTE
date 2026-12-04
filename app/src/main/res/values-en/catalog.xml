@@ -66,4 +66,26 @@
     <string name="catalog_cardio_read_only">Cardio exercises are available in the catalog. Time and distance tracking will be available in a later version.</string>
     <string name="catalog_instructions">Instructions</string>
     <string name="catalog_license">Exercise data license</string>
+    <string name="exercise_visual">Exercise demonstration</string>
+    <string name="exercise_no_visual">No demonstration available.</string>
+    <string name="exercise_media_unmatched">No demonstration</string>
+    <string name="exercise_play_animation">Play animation</string>
+    <string name="exercise_stop_animation">Stop animation</string>
+    <string name="link_next_superset">Pair with next exercise</string>
+    <string name="unlink_superset">Unlink superset</string>
+    <string name="workout_resume_action">Resume</string>
+    <string name="workout_pause_action">Pause</string>
+    <string name="workout_drafting">Draft</string>
+    <string name="exercise_removed">Exercise removed.</string>
+    <string name="exercise_undo_remove">Undo</string>
+    <string name="exercise_play_failed">The animation could not be played.</string>
+    <string name="exercise_media_settings">Exercise media</string>
+    <string name="exercise_media_instructions">Choose a ZIP you have permission to use. Files with the original images/ and videos/ names are saved on this device. A new image or GIF replaces the same media type for that exercise.</string>
+    <string name="exercise_media_local_count">On this device · %1$d images · %2$d GIFs</string>
+    <string name="exercise_media_open_zip">Choose media ZIP</string>
+    <string name="exercise_media_result">Matched %1$d exercises with %2$d images and %3$d GIFs.</string>
+    <string name="exercise_media_empty">The ZIP contains no images or GIFs with matching original exercise IDs.</string>
+    <string name="exercise_media_invalid">The ZIP is damaged or contains duplicate or unsupported media.</string>
+    <string name="exercise_media_too_large">The ZIP or exercise media exceeds the import size limit.</string>
+    <string name="exercise_media_io">The ZIP could not be read or saved. Check free space and file access.</string>
 </resources>

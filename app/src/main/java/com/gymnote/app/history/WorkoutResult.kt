@@ -3,6 +3,7 @@ package com.gymnote.app.history
 import com.gymnote.app.ui.displayName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,12 +25,18 @@ import com.gymnote.app.ui.gymString
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Workout
+import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.metrics.WorkoutEnergyMethod
 import com.gymnote.app.metrics.rememberWorkoutEnergyEstimator
 import com.gymnote.app.metrics.workoutEnergyLabel
 import com.gymnote.app.training.EditText
 import com.gymnote.app.training.MuscleMap
+import com.gymnote.app.training.ExerciseThumbnail
+import com.gymnote.app.training.ExerciseVisualCredit
+import com.gymnote.app.training.ExerciseVisualPreview
+import com.gymnote.app.training.Options
+import com.gymnote.app.training.rememberExerciseVisuals
 import com.gymnote.app.training.Solid
 import com.gymnote.app.training.elapsed
 import com.gymnote.app.training.muscles
@@ -118,6 +125,8 @@ internal fun HistoryDetail(
     val ids = items.map { it.id }.toSet()
     val completed = sets.filter { it.instanceId in ids && options.includes(it) }
     val totalVolumeMg = completed.sumOf { setVolume(it) }
+    val visuals = rememberExerciseVisuals()
+    var preview by remember(workoutId) { mutableStateOf<WorkoutExercise?>(null) }
     Column(Modifier.fillMaxSize()) {
         HistoryHeader(row?.title ?: gymString(R.string.workout_details), onBack) {
             if (onMore != null) HistoryAction(gymString(R.string.more), onMore)
@@ -159,7 +168,15 @@ internal fun HistoryDetail(
                 val itemSets = completed.filter { it.instanceId == exercise.id }
                 val top = itemSets.mapNotNull { it.weightMg }.maxOrNull()
                 val estimated = itemSets.mapNotNull { estimatedWeight(it, options.brzycki) }.maxOrNull()
-                Text(exercise.displayName(), style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth().clickable(onClickLabel = gymString(R.string.exercise_visual))
+                    { preview = exercise }.heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ExerciseThumbnail(visuals[exercise.exerciseId], 38.dp)
+                    Column {
+                        Text(exercise.displayName(), style = MaterialTheme.typography.titleMedium)
+                        ExerciseVisualCredit(visuals[exercise.exerciseId])
+                    }
+                }
                 Text(
                     gymString(R.string.set_weight_summary, weightText(top, options.unit).ifEmpty { "—" },
                         weightText(estimated, options.unit).ifEmpty { "—" }),
@@ -180,6 +197,11 @@ internal fun HistoryDetail(
                     }
                 }
             }
+        }
+    }
+    preview?.let { exercise ->
+        Options(exercise.displayName(), { preview = null }) {
+            ExerciseVisualPreview(visuals[exercise.exerciseId], exercise.exerciseId, exercise.displayName())
         }
     }
 }

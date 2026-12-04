@@ -67,6 +67,8 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     var changes by remember { mutableStateOf(emptyList<String>()) }
     var prBanner by remember { mutableStateOf<String?>(null) }
     val deletedExerciseNotice = remember { SnackbarHostState() }
+    val exerciseRemovedLabel = gymString(R.string.exercise_removed)
+    val undoRemoveLabel = gymString(R.string.exercise_undo_remove)
     var choosePlace by remember { mutableStateOf(false) }
     var handledSignal by rememberSaveable { mutableIntStateOf(0) }
     val selected = workouts.find { it.id == workoutId }
@@ -186,7 +188,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                             val deleted = edits.remove(exercise)
                             if (deleted != null) {
                                 val undo = withTimeoutOrNull(8_000) {
-                                    deletedExerciseNotice.showSnackbar("운동을 제거했습니다.", "실행 취소",
+                                    deletedExerciseNotice.showSnackbar(exerciseRemovedLabel, undoRemoveLabel,
                                         duration = SnackbarDuration.Indefinite)
                                 }
                                 if (undo == SnackbarResult.ActionPerformed) edits.restoreExercise(deleted)
@@ -239,7 +241,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     if (routine != null) when (editRoutine) {
         "name", "memo" -> {
             val isMemo = editRoutine == "memo"
-            EditText(if (isMemo) "루틴 메모" else "이름 수정",
+            EditText(gymString(if (isMemo) R.string.routine_note else R.string.rename),
                 if (isMemo) routine.memo else routine.title, { editRoutine = "" }, allowBlank = isMemo) { value ->
                 write {
                     edits.changeWorkout(routine.id) { if (isMemo) it.copy(memo = value) else it.copy(title = value) }
@@ -338,13 +340,13 @@ internal fun SessionMiniBar(db: GymDatabase, active: Workout, open: () -> Unit) 
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = open, modifier = Modifier.weight(1f)) {
-                Text("${active.title} · ${if (state == "DRAFT") "작성 중" else elapsed(
+                Text("${active.title} · ${if (state == "DRAFT") gymString(R.string.workout_drafting) else elapsed(
                     active.elapsed(now, SystemClock.elapsedRealtime(), deviceBootCount(context))
                 )}", maxLines = 1)
             }
             if (state != "DRAFT") TextButton(onClick = { write {
                 if (state == "PAUSED") repo.resume(active.id) else repo.pause(active.id)
-            } }) { Text(if (state == "PAUSED") "재개" else "일시정지") }
+            } }) { Text(gymString(if (state == "PAUSED") R.string.workout_resume_action else R.string.workout_pause_action)) }
             TextButton(onClick = { stop = true }) { Text(gymString(R.string.stop_button)) }
         }
     }
@@ -471,6 +473,8 @@ private fun OverviewScreen(
     var naming by remember { mutableStateOf(false) }
     var ordering by rememberSaveable { mutableStateOf(false) }
     var itemOptions by remember { mutableStateOf<WorkoutExercise?>(null) }
+    var visualItem by remember { mutableStateOf<WorkoutExercise?>(null) }
+    val visuals = rememberExerciseVisuals()
     var confirmItem by remember { mutableStateOf<Pair<WorkoutExercise, Boolean>?>(null) }
     var revealed by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     val editable = row.status != "PAUSED"
@@ -503,11 +507,14 @@ private fun OverviewScreen(
                         if (item.groupId != null) Box(
                             Modifier.padding(end = 5.dp).width(3.dp).height(40.dp).background(MaterialTheme.colorScheme.primary)
                         )
-                        Badge(if (row.status == "ACTIVE" || row.status == "PAUSED") "${itemSets.count { it.done }}/${itemSets.size}"
-                            else displayMuscles(item.primaryMuscle).take(2).ifBlank { "G" }, itemSets.isNotEmpty() && itemSets.all { it.done })
+                        ExerciseThumbnail(visuals[item.exerciseId], 40.dp)
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(item.displayName(), fontWeight = FontWeight.SemiBold)
                             Text(displayMuscles(item.primaryMuscle), style = MaterialTheme.typography.bodySmall)
+                            ExerciseVisualCredit(visuals[item.exerciseId])
+                        }
+                        if (row.status == "ACTIVE" || row.status == "PAUSED") {
+                            Badge("${itemSets.count { it.done }}/${itemSets.size}", itemSets.isNotEmpty() && itemSets.all { it.done })
                         }
                         if (revealed == item.id) {
                             TextButton(onClick = {
@@ -555,14 +562,15 @@ private fun OverviewScreen(
             more = false
         })
         if (row.status in listOf("ACTIVE", "PAUSED")) PickLine(
-            if (row.status == "PAUSED") "재개" else "일시정지", { more = false; pause() }
+            gymString(if (row.status == "PAUSED") R.string.workout_resume_action else R.string.workout_pause_action), { more = false; pause() }
         )
         if (!routine) PickLine(gymString(R.string.stop_workout), { more = false; stop() })
     }
     if (naming) EditText(gymString(R.string.rename), row.title, { naming = false }) { title -> rename(title); naming = false }
     itemOptions?.let { item ->
         Options(item.displayName(), { itemOptions = null }) {
-            PickLine(if (item.groupId == null) "다음 운동과 슈퍼세트" else "슈퍼세트 연결 해제", {
+            PickLine(gymString(R.string.exercise_visual), { itemOptions = null; visualItem = item })
+            PickLine(gymString(if (item.groupId == null) R.string.link_next_superset else R.string.unlink_superset), {
                 link(item)
                 itemOptions = null
             })
@@ -572,6 +580,11 @@ private fun OverviewScreen(
                 if (sets.any { it.instanceId == item.id && it.done }) confirmItem = item to true else replace(item)
             })
             PickLine(gymString(R.string.remove_exercise), { itemOptions = null; confirmItem = item to false })
+        }
+    }
+    visualItem?.let { item ->
+        Options(item.displayName(), { visualItem = null }) {
+            ExerciseVisualPreview(visuals[item.exerciseId], item.exerciseId, item.displayName())
         }
     }
     confirmItem?.let { (item, replacement) ->
