@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
+import com.gymnote.app.R
+import com.gymnote.app.ui.gymString
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.metrics.BODY_REMINDER
@@ -49,7 +51,12 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     var license by remember { mutableStateOf(false) }
     var textEdit by rememberSaveable { mutableStateOf("") }
     var picker by rememberSaveable { mutableStateOf("") }
-    val dashboard = listOf("일반", "알림", "운동·루틴", "휴식 타이머", "키보드", "테마", "홈 화면", "운동 화면", "통계", "앱 정보")
+    val dashboard = mapOf(
+        "일반" to R.string.general, "알림" to R.string.notifications, "운동·루틴" to R.string.workout_routines,
+        "휴식 타이머" to R.string.rest_timer, "키보드" to R.string.keypad, "테마" to R.string.theme,
+        "홈 화면" to R.string.home_screen, "운동 화면" to R.string.workout_screen,
+        "통계" to R.string.statistics, "앱 정보" to R.string.app_info
+    )
     fun back() { if (page.isNotEmpty() && page != start) page = if (page == "사용자 음성") "휴식 타이머" else "" else close() }
     fun save(key: String, value: String) = write { dao.save(Setting(key, value)) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -64,28 +71,34 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     }
     BackHandler(onBack = ::back)
     Column(Modifier.fillMaxSize()) {
-        TitleBar(page.ifBlank { "앱 설정" }, ::back)
+        TitleBar(gymString(dashboard[page] ?: if (page == "사용자 음성") R.string.voice else R.string.app_settings), ::back)
         if (page == "사용자 음성") {
             VoiceScreen(db)
         } else if (page == "키보드") {
             KeyboardPreferences(options, ::save) { textEdit = it }
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             when (page) {
-                "" -> dashboard.forEach { name -> PrefAction(name, "") { page = name } }
+                "" -> dashboard.forEach { (name, label) -> PrefAction(gymString(label), "") { page = name } }
                 "일반" -> {
-                    PrefAction("무게 단위", options["unit"] ?: "kg") { picker = "unit" }
-                    PrefAction("주 시작 요일", if (options["weekStart"] == "Sunday") "일요일" else "월요일") { picker = "weekStart" }
-                    PrefToggle("24시간 표시", enabled(options, "clock24"), { save("clock24", it.toString()) })
-                    PrefToggle("버튼 진동", enabled(options, "haptics"), { save("haptics", it.toString()) })
-                    PrefToggle("운동 중 화면 켜짐", enabled(options, "keepScreen"), { save("keepScreen", it.toString()) })
+                    PrefAction(gymString(R.string.language), if (options["language"] == "en") "English" else "한국어") {
+                        picker = "language"
+                    }
+                    if (options["language"] == "en") {
+                        Text(gymString(R.string.language_incomplete), style = MaterialTheme.typography.bodySmall)
+                    }
+                    PrefAction(gymString(R.string.weight_unit), options["unit"] ?: "kg") { picker = "unit" }
+                    PrefAction(gymString(R.string.week_start), gymString(if (options["weekStart"] == "Sunday") R.string.sunday else R.string.monday)) { picker = "weekStart" }
+                    PrefToggle(gymString(R.string.clock_format), enabled(options, "clock24"), { save("clock24", it.toString()) })
+                    PrefToggle(gymString(R.string.button_vibration), enabled(options, "haptics"), { save("haptics", it.toString()) })
+                    PrefToggle(gymString(R.string.keep_screen_on), enabled(options, "keepScreen"), { save("keepScreen", it.toString()) })
                 }
                 "알림" -> {
-                    PrefToggle("최고기록 알림", enabled(options, "prNotice"), { save("prNotice", it.toString()) })
-                    PrefToggle("목표 달성 알림", enabled(options, "goalNotice"), { save("goalNotice", it.toString()) })
-                    PrefToggle("운동 진행 상태", enabled(options, "sessionNotice"), { save("sessionNotice", it.toString()) })
-                    PrefToggle("백업 성공 알림", options[BACKUP_SUCCESS_NOTICE] == "true", { save(BACKUP_SUCCESS_NOTICE, it.toString()) })
-                    PrefToggle("백업 실패 알림", enabled(options, BACKUP_FAILURE_NOTICE), { save(BACKUP_FAILURE_NOTICE, it.toString()) })
-                    PrefToggle("신체 측정 알림", options[BODY_REMINDER] == "true") { on ->
+                    PrefToggle(gymString(R.string.pr_notifications), enabled(options, "prNotice"), { save("prNotice", it.toString()) })
+                    PrefToggle(gymString(R.string.goal_notifications), enabled(options, "goalNotice"), { save("goalNotice", it.toString()) })
+                    PrefToggle(gymString(R.string.session_status), enabled(options, "sessionNotice"), { save("sessionNotice", it.toString()) })
+                    PrefToggle(gymString(R.string.backup_success_notification), options[BACKUP_SUCCESS_NOTICE] == "true", { save(BACKUP_SUCCESS_NOTICE, it.toString()) })
+                    PrefToggle(gymString(R.string.backup_failure_notification), enabled(options, BACKUP_FAILURE_NOTICE), { save(BACKUP_FAILURE_NOTICE, it.toString()) })
+                    PrefToggle(gymString(R.string.body_reminder), options[BODY_REMINDER] == "true") { on ->
                         write {
                             db.withTransaction {
                                 dao.save(Setting(BODY_REMINDER, on.toString()))
@@ -97,40 +110,45 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                         }
                     }
                     if (options[BODY_REMINDER] == "true") {
-                        PrefAction("신체 측정 주기", "${reminderInterval(options[BODY_REMINDER_INTERVAL])}일") {
+                        PrefAction(gymString(R.string.reminder_interval), gymString(R.string.interval_days, reminderInterval(options[BODY_REMINDER_INTERVAL]))) {
                             picker = BODY_REMINDER_INTERVAL
                         }
                     }
-                    PrefToggle("휴식 종료 알림", enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
-                    PrefToggle("종료 진동", enabled(options, "timerVibration"), { save("timerVibration", it.toString()) })
+                    PrefToggle(gymString(R.string.rest_notifications), enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
+                    PrefToggle(gymString(R.string.end_vibration), enabled(options, "timerVibration"), { save("timerVibration", it.toString()) })
                 }
                 "운동·루틴" -> {
-                    PrefToggle("중복 운동 추가", enabled(options, "duplicates"), { save("duplicates", it.toString()) })
-                    PrefToggle("스와이프로 세트 삭제", options["swipeDelete"] == "true", { save("swipeDelete", it.toString()) })
-                    PrefToggle("RIR로 표시", options["useRir"] == "true", { save("useRir", it.toString()) })
-                    PrefToggle("마지막 세트 후 다음 운동", enabled(options, "autoNext"), { save("autoNext", it.toString()) })
-                    PrefToggle("완료 후 루틴 변경 확인", enabled(options, "confirmRoutineUpdate"), { save("confirmRoutineUpdate", it.toString()) })
-                    PrefToggle("이전 기록 구성 불러오기", enabled(options, "autoLoad"), { save("autoLoad", it.toString()) })
-                    PrefToggle("과부하 제안", enabled(options, "enableOverload"), { save("enableOverload", it.toString()) })
-                    PrefAction("자동 저장", "항상 사용", null)
+                    PrefToggle(gymString(R.string.allow_duplicates), enabled(options, "duplicates"), { save("duplicates", it.toString()) })
+                    PrefToggle(gymString(R.string.swipe_set_delete), options["swipeDelete"] == "true", { save("swipeDelete", it.toString()) })
+                    PrefToggle(gymString(R.string.show_rir), options["useRir"] == "true", { save("useRir", it.toString()) })
+                    PrefToggle(gymString(R.string.auto_next), enabled(options, "autoNext"), { save("autoNext", it.toString()) })
+                    PrefToggle(gymString(R.string.confirm_routine_update), enabled(options, "confirmRoutineUpdate"), { save("confirmRoutineUpdate", it.toString()) })
+                    PrefToggle(gymString(R.string.load_previous_sets), enabled(options, "autoLoad"), { save("autoLoad", it.toString()) })
+                    PrefToggle(gymString(R.string.overload_suggestions), enabled(options, "enableOverload"), { save("enableOverload", it.toString()) })
+                    PrefAction(gymString(R.string.autosave), gymString(R.string.always_on), null)
                 }
                 "휴식 타이머" -> {
-                    PrefAction("기본 휴식 시간", "${options["restSeconds"] ?: "60"}초") { textEdit = "restSeconds" }
-                    PrefToggle("종료 3초 전 카운트다운", enabled(options, "count3"), { save("count3", it.toString()) })
-                    PrefToggle("종료 10초 전 알림", options["count10"] == "true", { save("count10", it.toString()) })
-                    PrefToggle("종료음", enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
-                    PrefToggle("초과 시간 표시", enabled(options, "timerOvertime"), { save("timerOvertime", it.toString()) })
-                    PrefToggle("전체화면 자동 표시", options["timerFull"] == "true", { save("timerFull", it.toString()) })
-                    PrefToggle("종료 후 자동 최소화", enabled(options, "timerMinimize"), { save("timerMinimize", it.toString()) })
-                    PrefAction("사용자 음성과 알림음", "") { page = "사용자 음성" }
+                    PrefAction(gymString(R.string.default_rest), gymString(R.string.duration_seconds, options["restSeconds"] ?: "60")) { textEdit = "restSeconds" }
+                    PrefToggle(gymString(R.string.count_3), enabled(options, "count3"), { save("count3", it.toString()) })
+                    PrefToggle(gymString(R.string.count_10), options["count10"] == "true", { save("count10", it.toString()) })
+                    PrefToggle(gymString(R.string.end_sound), enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
+                    PrefToggle(gymString(R.string.show_overtime), enabled(options, "timerOvertime"), { save("timerOvertime", it.toString()) })
+                    PrefToggle(gymString(R.string.auto_full_screen), options["timerFull"] == "true", { save("timerFull", it.toString()) })
+                    PrefToggle(gymString(R.string.minimize_timer), enabled(options, "timerMinimize"), { save("timerMinimize", it.toString()) })
+                    PrefAction(gymString(R.string.audio_settings), "") { page = "사용자 음성" }
                 }
                 "테마" -> {
-                    PrefAction("화면 테마", mapOf("dark" to "다크", "light" to "라이트", "system" to "시스템")[options["theme"]] ?: "다크") { picker = "theme" }
-                    PrefAction("강조 색", options["accent"] ?: "#A3FF12") { picker = "accent" }
-                    PrefAction("글꼴", mapOf("custom" to "사용자 글꼴", "system" to "시스템", "noto" to "Noto Sans KR")[options["font"]] ?: "Pretendard") { picker = "font" }
-                    PrefAction("글자 크기", "${((options["fontScale"]?.toDoubleOrNull() ?: 1.0) * 100).toInt()}%") { textEdit = "fontScale" }
-                    PrefToggle("강조된 글자 굵기", options["bold"] == "true", { save("bold", it.toString()) })
-                    PrefAction("테마 기본값 복원", "") {
+                    PrefAction(gymString(R.string.theme_mode), gymString(when (options["theme"]) { "light" -> R.string.light; "system" -> R.string.system; else -> R.string.dark })) { picker = "theme" }
+                    PrefAction(gymString(R.string.accent), options["accent"] ?: "#A3FF12") { picker = "accent" }
+                    PrefAction(gymString(R.string.font), when (options["font"]) {
+                        "custom" -> gymString(R.string.custom_font)
+                        "system" -> gymString(R.string.system)
+                        "noto" -> "Noto Sans KR"
+                        else -> "Pretendard"
+                    }) { picker = "font" }
+                    PrefAction(gymString(R.string.font_size), "${((options["fontScale"]?.toDoubleOrNull() ?: 1.0) * 100).toInt()}%") { textEdit = "fontScale" }
+                    PrefToggle(gymString(R.string.bold_text), options["bold"] == "true", { save("bold", it.toString()) })
+                    PrefAction(gymString(R.string.reset_theme), "") {
                         write { db.withTransaction {
                             mapOf("theme" to "dark", "accent" to "#A3FF12", "font" to "pretendard", "fontScale" to "1.0", "bold" to "false")
                                 .forEach { (key, value) -> dao.save(Setting(key, value)) }
@@ -147,21 +165,22 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                         }
                     }
                 }
-                "운동 화면" -> listOf("근육 그림" to "showMedia", "총볼륨" to "showVolume", "고정 메모" to "showNotes",
-                    "이전 비교" to "showComparison", "현재 통계" to "showStats", "원판 도구" to "showPlates")
-                    .forEach { (label, key) -> PrefToggle(label, enabled(options, key), { save(key, it.toString()) }) }
+                "운동 화면" -> listOf(R.string.show_muscles to "showMedia", R.string.show_volume to "showVolume",
+                    R.string.pinned_notes to "showNotes", R.string.previous_comparison to "showComparison",
+                    R.string.current_stats to "showStats", R.string.plate_tool to "showPlates")
+                    .forEach { (label, key) -> PrefToggle(gymString(label), enabled(options, key), { save(key, it.toString()) }) }
                 "통계" -> {
-                    PrefAction("1RM 공식", options["formula"] ?: "Epley") { picker = "formula" }
-                    PrefToggle("웜업 포함", options["includeWarmup"] == "true", { save("includeWarmup", it.toString()) })
-                    PrefToggle("드랍 포함", enabled(options, "includeDrop"), { save("includeDrop", it.toString()) })
-                    PrefToggle("보조근 표시", enabled(options, "includeSecondary"), { save("includeSecondary", it.toString()) })
-                    PrefToggle("이전 기간 비교", enabled(options, "comparePeriod"), { save("comparePeriod", it.toString()) })
-                    PrefToggle("최고기록을 장소별로 비교", enabled(options, "prByGym"), { save("prByGym", it.toString()) })
+                    PrefAction(gymString(R.string.one_rm_formula), options["formula"] ?: "Epley") { picker = "formula" }
+                    PrefToggle(gymString(R.string.include_warmup), options["includeWarmup"] == "true", { save("includeWarmup", it.toString()) })
+                    PrefToggle(gymString(R.string.include_drop), enabled(options, "includeDrop"), { save("includeDrop", it.toString()) })
+                    PrefToggle(gymString(R.string.include_secondary), enabled(options, "includeSecondary"), { save("includeSecondary", it.toString()) })
+                    PrefToggle(gymString(R.string.compare_periods), enabled(options, "comparePeriod"), { save("comparePeriod", it.toString()) })
+                    PrefToggle(gymString(R.string.records_by_gym), enabled(options, "prByGym"), { save("prByGym", it.toString()) })
                 }
                 "앱 정보" -> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                     PrefAction("GYMNOTE", version, null)
-                    PrefAction("Pretendard 라이선스", "OFL 1.1") { license = true }
+                    PrefAction(gymString(R.string.font_license), "OFL 1.1") { license = true }
                 }
             }
         }
@@ -169,24 +188,30 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     if (picker.isNotEmpty()) {
         val choices = when (picker) {
             "unit" -> listOf("kg" to "kg", "lb" to "lb")
-            "weekStart" -> listOf("Monday" to "월요일", "Sunday" to "일요일")
-            BODY_REMINDER_INTERVAL -> listOf(1, 3, 7, 14, 30).map { it.toString() to "${it}일" }
-            "theme" -> listOf("dark" to "다크", "light" to "라이트", "system" to "시스템")
-            "font" -> listOf("pretendard" to "Pretendard", "system" to "시스템", "noto" to "Noto Sans KR", "file" to "TTF·OTF 가져오기")
-            "accent" -> listOf("#A3FF12" to "라임", "#72CCFF" to "하늘색", "#FF9E56" to "주황", "#D7A7FA" to "보라", "hex" to "HEX 직접 입력")
+            "language" -> listOf("ko" to "한국어", "en" to "English")
+            "weekStart" -> listOf("Monday" to gymString(R.string.monday), "Sunday" to gymString(R.string.sunday))
+            BODY_REMINDER_INTERVAL -> listOf(1, 3, 7, 14, 30).map { it.toString() to gymString(R.string.interval_days, it) }
+            "theme" -> listOf("dark" to gymString(R.string.dark), "light" to gymString(R.string.light), "system" to gymString(R.string.system))
+            "font" -> listOf("pretendard" to "Pretendard", "system" to gymString(R.string.system), "noto" to "Noto Sans KR", "file" to gymString(R.string.import_font))
+            "accent" -> listOf("#A3FF12" to gymString(R.string.lime), "#72CCFF" to gymString(R.string.sky_blue), "#FF9E56" to gymString(R.string.orange), "#D7A7FA" to gymString(R.string.purple), "hex" to gymString(R.string.custom_hex))
             else -> listOf("Epley" to "Epley", "Brzycki" to "Brzycki")
         }
         val title = when (picker) {
-            "theme" -> "테마"
-            "font" -> "글꼴"
-            "accent" -> "강조 색"
-            BODY_REMINDER_INTERVAL -> "신체 측정 주기"
-            else -> "선택"
+            "language" -> gymString(R.string.language)
+            "theme" -> gymString(R.string.theme)
+            "font" -> gymString(R.string.font)
+            "accent" -> gymString(R.string.accent)
+            BODY_REMINDER_INTERVAL -> gymString(R.string.reminder_interval)
+            else -> gymString(R.string.choose)
         }
-        val selected = if (picker == BODY_REMINDER_INTERVAL) reminderInterval(options[picker]).toString() else options[picker]
+        val selected = when (picker) {
+            BODY_REMINDER_INTERVAL -> reminderInterval(options[picker]).toString()
+            "language" -> options[picker] ?: "ko"
+            else -> options[picker]
+        }
         Options(title, { picker = "" }) {
             choices.forEach { (value, label) ->
-                PrefAction(label, if (selected == value) "선택됨" else "") {
+                PrefAction(label, if (selected == value) gymString(R.string.selected) else "") {
                     when (value) {
                         "file" -> font.launch(arrayOf("font/*", "application/octet-stream"))
                         "hex" -> textEdit = "accent"
@@ -285,8 +310,8 @@ private suspend fun copyFont(context: android.content.Context, uri: Uri): String
 }
 
 internal val homeLabels = mapOf(
-    "weekly" to "이번 주", "routines" to "내 루틴", "recent" to "최근 운동",
-    "goals" to "목표", "pr" to "최고기록", "body" to "신체 요약"
+    "weekly" to R.string.weekly, "routines" to R.string.routines, "recent" to R.string.recent,
+    "goals" to R.string.goals, "pr" to R.string.personal_records, "body" to R.string.body_summary
 )
 internal fun homeOrder(options: Map<String, String>) =
     (options["homeOrder"].orEmpty().split(',').filter { it in homeLabels } + homeLabels.keys).distinct()
@@ -305,14 +330,16 @@ private fun HomePreferences(options: Map<String, String>, save: (String, String)
             copy.add(destination, copy.removeAt(position))
             save("homeOrder", copy.joinToString(","))
         }
+        val label = gymString(homeLabels.getValue(key))
+        val moveLabel = gymString(R.string.move_widget, label)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(homeLabels.getValue(key), Modifier.weight(1f))
+            Text(label, Modifier.weight(1f))
             if (key != "routines") Switch(homeVisible(key, options), { save("home:$key", it.toString()) })
-            else Text("항상 표시", style = MaterialTheme.typography.labelSmall)
+            else Text(gymString(R.string.always_show), style = MaterialTheme.typography.labelSmall)
             for ((step, icon) in listOf(-1 to "↑", 1 to "↓")) {
                 TextButton(enabled = position + step in order.indices, onClick = { reorder(step) }) { Text(icon) }
             }
-            Box(Modifier.size(44.dp).semantics { contentDescription = "${homeLabels.getValue(key)} 위치 변경" }
+            Box(Modifier.size(44.dp).semantics { contentDescription = moveLabel }
                 .pointerInput(order, key) {
                     var offset = 0f
                     detectDragGesturesAfterLongPress(
@@ -323,7 +350,7 @@ private fun HomePreferences(options: Map<String, String>, save: (String, String)
                 }, contentAlignment = Alignment.Center) { Text("≡") }
         }
     }
-    TextButton(onClick = reset) { Text("기본 구성 복원") }
+    TextButton(onClick = reset) { Text(gymString(R.string.reset_home)) }
 }
 
 @Composable

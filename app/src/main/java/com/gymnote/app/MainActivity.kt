@@ -150,19 +150,19 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                         "catalog" -> CatalogScreen(db) { route = "" }
                         "trash" -> TrashScreen(db) { route = "" }
                         "transfer" -> {
-                            PageTitle("백업·복원") { route = "" }
+                            PageTitle(gymString(R.string.backup_restore)) { route = "" }
                             TransferScreen(db)
                         }
                         "update" -> {
-                            PageTitle("업데이트") { route = "" }
+                            PageTitle(gymString(R.string.updates)) { route = "" }
                             UpdateScreen(db)
                         }
                         "goals" -> {
-                            PageTitle("목표") { route = "" }
+                            PageTitle(gymString(R.string.goals)) { route = "" }
                             GoalsScreen(db)
                         }
                         "places" -> {
-                            PageTitle("헬스장·기구") { route = "" }
+                            PageTitle(gymString(R.string.gyms)) { route = "" }
                             PlacesScreen(db)
                         }
                         else -> {
@@ -204,7 +204,7 @@ internal fun PageTitle(title: String, onBack: (() -> Unit)? = null) {
         Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (onBack != null) TextButton(onClick = onBack) { Text("‹ 뒤로") }
+        if (onBack != null) TextButton(onClick = onBack) { Text(gymString(R.string.back)) }
         Text(title, style = MaterialTheme.typography.titleLarge)
     }
 }

@@ -15,18 +15,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.gymnote.app.R
 
-val tabNames = listOf("홈", "기록", "통계", "신체", "메뉴")
-val englishTabs = listOf("Home", "History", "Stats", "Body", "Menu")
+private val tabNames = listOf(R.string.home, R.string.history, R.string.statistics, R.string.body, R.string.menu)
 
 @Composable
 fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth().selectableGroup()) {
-        tabNames.forEachIndexed { index, ko ->
+        tabNames.forEachIndexed { index, resource ->
             val on = index == selected
             val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            val label = if (LocalOptions.current["language"] == "en") englishTabs[index] else ko
+            val label = gymString(resource)
             Column(Modifier.weight(1f).heightIn(min=56.dp).testTag("tab-$index").selectable(on, role=Role.Tab) { onSelect(index) },
                 horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
                 Canvas(Modifier.size(20.dp)) {

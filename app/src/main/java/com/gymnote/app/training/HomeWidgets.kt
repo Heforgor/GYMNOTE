@@ -12,6 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymnote.app.R
+import com.gymnote.app.ui.gymString
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
@@ -32,8 +34,9 @@ internal fun WeeklyGoal(db: GymDatabase, history: List<Workout>, today: LocalDat
     val goal = goals.firstOrNull { it.metric == "주간 운동 횟수" && date in it.startDate..it.endDate } ?: return
     val (amount, achieved) = remember(goal, history, today) { progressFor(goal, GoalInputs(workouts = history), today) }
     if (amount == null) return
-    val status = if (achieved) " · 달성" else ""
-    Text("운동 목표  ${amount.fmt()}/${goal.target.fmt()}회$status", style = MaterialTheme.typography.bodySmall)
+    val status = if (achieved) " · ${gymString(R.string.goal_met)}" else ""
+    val label = gymString(R.string.weekly_goal, amount.fmt(), goal.target.fmt())
+    Text(label + status, style = MaterialTheme.typography.bodySmall)
     LinearProgressIndicator(
         progress = { (amount / goal.target).toFloat().coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 3.dp)
@@ -44,15 +47,15 @@ internal fun WeeklyGoal(db: GymDatabase, history: List<Workout>, today: LocalDat
 internal fun HomeBody(db: GymDatabase, today: LocalDate, unit: String) {
     val body by remember(db, today) { db.dao().latestBody(today.toString()) }.collectAsStateWithLifecycle(null)
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        Text("신체 요약", style = MaterialTheme.typography.titleMedium)
+        Text(gymString(R.string.body_summary), style = MaterialTheme.typography.titleMedium)
         val row = body
         if (row == null) {
-            Text("저장된 신체 기록이 없습니다", style = MaterialTheme.typography.bodySmall)
+            Text(gymString(R.string.body_empty), style = MaterialTheme.typography.bodySmall)
         } else {
             fun mass(kg: Double?) = kg?.let { "${FitnessMath.display(it, unit).fmt()} $unit" } ?: "—"
-            LineItem("체중", mass(row.weightKg))
-            LineItem("체지방률", row.fatPercent?.let { "${it.fmt()}%" } ?: "—")
-            LineItem("골격근량", mass(row.muscleKg))
+            LineItem(gymString(R.string.weight), mass(row.weightKg))
+            LineItem(gymString(R.string.body_fat), row.fatPercent?.let { "${it.fmt()}%" } ?: "—")
+            LineItem(gymString(R.string.muscle_mass), mass(row.muscleKg))
             Text(row.date, style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -73,8 +76,8 @@ internal fun HomeRecords(
             .asSequence().filter { it.metric == "최대 중량" }.take(3).toList()
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        Text("최고기록", style = MaterialTheme.typography.titleMedium)
-        if (records.isEmpty()) Text("갱신한 최고기록이 없습니다", style = MaterialTheme.typography.bodySmall)
+        Text(gymString(R.string.personal_records), style = MaterialTheme.typography.titleMedium)
+        if (records.isEmpty()) Text(gymString(R.string.pr_empty), style = MaterialTheme.typography.bodySmall)
         records.forEach { record -> LineItem(record.name, "${FitnessMath.display(record.value, unit).fmt()} $unit") }
     }
 }

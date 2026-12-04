@@ -13,12 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gymnote.app.R
+import com.gymnote.app.ui.gymString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable internal fun TitleBar(title: String, back: (() -> Unit)? = null, end: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (back != null) TextButton(onClick = back) { Text("‹ 뒤로") }
+        if (back != null) TextButton(onClick = back) { Text(gymString(R.string.back)) }
         Text(title, Modifier.weight(1f).padding(horizontal = 8.dp), fontWeight = FontWeight.Bold, fontSize = 19.sp)
         end()
     }
@@ -46,10 +48,10 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable internal fun Confirm(title: String, message: String, close: () -> Unit, submit: () -> Unit, action: String = "확인") {
+@Composable internal fun Confirm(title: String, message: String, close: () -> Unit, submit: () -> Unit, action: String? = null) {
     AlertDialog(onDismissRequest = close, title = { Text(title) }, text = { Text(message) },
-        confirmButton = { TextButton(onClick = submit) { Text(action) } },
-        dismissButton = { TextButton(onClick = close) { Text("취소") } })
+        confirmButton = { TextButton(onClick = submit) { Text(action ?: gymString(R.string.confirm)) } },
+        dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } })
 }
 
 @Composable internal fun EditText(title: String, initial: String, close: () -> Unit, allowBlank: Boolean = false, save: (String) -> Unit) {
@@ -57,7 +59,7 @@ import kotlinx.coroutines.launch
     AlertDialog(onDismissRequest = close, title = { Text(title) },
         text = { OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth()) },
         confirmButton = { TextButton(onClick = { save(value.trim()) }, enabled = allowBlank || value.isNotBlank()) { Text("저장") } },
-        dismissButton = { TextButton(onClick = close) { Text("취소") } })
+        dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } })
 }
 
 @Composable internal fun rememberWrite(): (suspend () -> Unit) -> Unit {

@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
+import com.gymnote.app.R
+import com.gymnote.app.ui.gymString
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.training.*
@@ -26,20 +28,23 @@ internal fun MenuScreen(open: (String) -> Unit) {
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     Column(Modifier.fillMaxSize()) {
-        TitleBar("메뉴") { TextButton(onClick = { open("settings") }) { Text("설정") } }
+        TitleBar(gymString(R.string.menu)) { TextButton(onClick = { open("settings") }) { Text(gymString(R.string.settings)) } }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             OutlinedButton(onClick = { open("profile") }, modifier = Modifier.fillMaxWidth()) {
-                Text(options["nickname"]?.ifBlank { "프로필" } ?: "프로필")
+                Text(options["nickname"]?.takeIf(String::isNotBlank) ?: gymString(R.string.profile))
             }
-            listOf("운동 목록" to "catalog", "모든 메모" to "notes", "목표" to "goals", "헬스장·기구" to "places")
-                .forEach { (label, route) -> PrefAction(label, "") { open(route) } }
-            Text("계산기", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
-            listOf("1RM", "원판", "칼로리", "매크로").forEach { kind -> PrefAction(kind, "") { open("calc/$kind") } }
-            Text("데이터", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
-            PrefAction("백업·복원, 가져오기·내보내기", "") { open("transfer") }
-            PrefAction("휴지통", "") { open("trash") }
-            PrefAction("앱 버전", version) { open("info") }
-            PrefAction("업데이트", "") { open("update") }
+            listOf(R.string.exercise_catalog to "catalog", R.string.all_notes to "notes", R.string.goals to "goals", R.string.gyms to "places")
+                .forEach { (label, route) -> PrefAction(gymString(label), "") { open(route) } }
+            Text(gymString(R.string.calculators), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
+            PrefAction("1RM", "") { open("calc/1RM") }
+            PrefAction(gymString(R.string.plates), "") { open("calc/원판") }
+            PrefAction(gymString(R.string.calories), "") { open("calc/칼로리") }
+            PrefAction(gymString(R.string.macros), "") { open("calc/매크로") }
+            Text(gymString(R.string.data), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
+            PrefAction(gymString(R.string.data_transfer), "") { open("transfer") }
+            PrefAction(gymString(R.string.trash), "") { open("trash") }
+            PrefAction(gymString(R.string.app_version), version) { open("info") }
+            PrefAction(gymString(R.string.updates), "") { open("update") }
         }
     }
 }
@@ -57,18 +62,20 @@ internal fun ProfileScreen(db: GymDatabase, close: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it?.toString() }
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize()) {
-        TitleBar("프로필", close)
+        TitleBar(gymString(R.string.profile), close)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             options["profilePhoto"]?.takeIf { pending == null }?.let { NoteAttachment(it) }
-            TextButton(onClick = { picker.launch(arrayOf("image/*")) }) { Text(if (pending == null) "프로필 사진 선택" else "새 사진 선택됨") }
-            OutlinedTextField(name, { name = it }, label = { Text("닉네임") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(age, { age = it }, label = { Text("나이 (선택)") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(height, { height = it }, label = { Text("키 (cm, 선택)") }, modifier = Modifier.fillMaxWidth())
-            Row { listOf("", "남성", "여성").forEach {
-                FilterChip(selected = sex == it, onClick = { sex = it }, label = { Text(it.ifBlank { "미설정" }) })
-            } }
-            Solid("저장", { write {
+            TextButton(onClick = { picker.launch(arrayOf("image/*")) }) { Text(gymString(if (pending == null) R.string.profile_photo else R.string.new_photo)) }
+            OutlinedTextField(name, { name = it }, label = { Text(gymString(R.string.nickname)) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(age, { age = it }, label = { Text(gymString(R.string.age_optional)) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(height, { height = it }, label = { Text(gymString(R.string.height_optional)) }, modifier = Modifier.fillMaxWidth())
+            Row {
+                listOf("" to R.string.unspecified, "남성" to R.string.male, "여성" to R.string.female).forEach { (value, label) ->
+                    FilterChip(selected = sex == value, onClick = { sex = value }, label = { Text(gymString(label)) })
+                }
+            }
+            Solid(gymString(R.string.save), { write {
                 require(age.isBlank() || age.toIntOrNull()?.let { it in 1..120 } == true) { "나이를 확인해 주세요." }
                 require(height.isBlank() || height.toDoubleOrNull()?.let { it in 1.0..300.0 } == true) { "키를 확인해 주세요." }
                 val file = pending?.let { copyAttachment(context, Uri.parse(it), "profile", allowVideo = false) }
@@ -94,9 +101,9 @@ internal fun AllNotesScreen(db: GymDatabase, close: () -> Unit) {
     val grouped = active.groupBy { it.exerciseId }
     BackHandler { if (exerciseId != null) exerciseId = null else close() }
     Column(Modifier.fillMaxSize()) {
-        TitleBar("모든 메모", close)
+        TitleBar(gymString(R.string.all_notes), close)
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-            label = { Text("메모 또는 종목 검색") }, singleLine = true)
+            label = { Text(gymString(R.string.notes_search)) }, singleLine = true)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             val matches = grouped.filter { (id, rows) ->
                 val exercise = catalog.find { it.id == id }
@@ -104,11 +111,11 @@ internal fun AllNotesScreen(db: GymDatabase, close: () -> Unit) {
                     exercise?.nameEn?.contains(query.trim(), true) == true ||
                     rows.any { it.text.contains(query.trim(), true) }
             }
-            if (matches.isEmpty()) Text("표시할 메모가 없습니다.", Modifier.padding(vertical = 14.dp))
+            if (matches.isEmpty()) Text(gymString(R.string.notes_empty), Modifier.padding(vertical = 14.dp))
             matches.forEach { (id, rows) ->
                 val exercise = catalog.find { it.id == id }
-                PrefAction(exercise?.nameKo ?: "운동", "${rows.size}개") { exerciseId = id }
-                rows.take(2).forEach { note -> Text(note.text.ifBlank { "첨부 메모" },
+                PrefAction(exercise?.nameKo ?: gymString(R.string.exercise), gymString(R.string.item_count, rows.size)) { exerciseId = id }
+                rows.take(2).forEach { note -> Text(note.text.ifBlank { gymString(R.string.attachment_note) },
                     style = MaterialTheme.typography.bodySmall, maxLines = 1) }
             }
         }

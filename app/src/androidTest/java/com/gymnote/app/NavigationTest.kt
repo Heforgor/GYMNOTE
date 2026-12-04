@@ -36,6 +36,23 @@ class NavigationTest {
     }
 
     @Test
+    fun languageSelectionUpdatesNavigationAndPersists() {
+        compose.setContent { GymRoot(db) }
+        compose.onNodeWithTag("tab-4").performClick()
+        compose.onNodeWithText("설정").performClick()
+        compose.onNodeWithText("일반").performClick()
+        compose.onNodeWithText("언어").performClick()
+        compose.onNodeWithText("English").performClick()
+        compose.waitUntil(5_000) { runBlocking { db.dao().setting("language") } == "en" }
+        compose.onNodeWithText("Language").assertIsDisplayed()
+        repeat(2) { compose.onNodeWithText("‹ Back").performClick() }
+        compose.onNodeWithText("Exercises").assertIsDisplayed()
+        compose.onNodeWithTag("tab-0").performClick()
+        compose.onNodeWithText("My routines").assertIsDisplayed()
+        compose.onNodeWithText("ϟ Free workout").assertIsDisplayed()
+    }
+
+    @Test
     fun allTabsAndPersistentTheme() {
         compose.setContent { GymRoot(db) }
         compose.onNodeWithText("GYMNOTE").assertIsDisplayed()

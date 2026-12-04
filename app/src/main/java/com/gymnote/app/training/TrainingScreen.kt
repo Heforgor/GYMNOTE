@@ -22,6 +22,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.gymLocale
 import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.history.WorkoutResultScreen
@@ -147,9 +149,9 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                     }
                 })
                 "from-history" -> Column(Modifier.fillMaxSize()) {
-                    TitleBar("기록에서 불러오기", ::back)
+                    TitleBar(gymString(R.string.load_from_history), ::back)
                     LazyColumn {
-                        if (history.isEmpty()) item { Text("완료한 운동이 없습니다", Modifier.padding(16.dp)) }
+                        if (history.isEmpty()) item { Text(gymString(R.string.no_workouts), Modifier.padding(16.dp)) }
                         items(history, key = { it.id }) { row ->
                             PickLine(row.title, {
                                 write {
@@ -174,7 +176,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                         stop = { confirm = "discard" },
                         rename = { title -> write { edits.changeWorkout(row.id) { it.copy(title = title) } } },
                         routine = isRoutine,
-                        place = gyms.find { it.id == row.gymId }?.name ?: "장소 미지정",
+                        place = gyms.find { it.id == row.gymId }?.name ?: gymString(R.string.no_location),
                         choosePlace = { choosePlace = true }.takeIf { row.status == "DRAFT" && gyms.isNotEmpty() },
                         move = { exercise, offset -> write { edits.move(exercise, offset) } },
                         link = { exercise -> write { edits.link(exercise) } },
@@ -220,17 +222,17 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         SnackbarHost(deletedExerciseNotice)
     }
 
-    if (homeMenu) Options("루틴 추가", { homeMenu = false }) {
-        PickLine("나만의 루틴 추가", { homeMenu = false; page = "pick-routine" })
-        PickLine("기록에서 불러오기", { homeMenu = false; page = "from-history" })
+    if (homeMenu) Options(gymString(R.string.add_routine), { homeMenu = false }) {
+        PickLine(gymString(R.string.create_routine), { homeMenu = false; page = "pick-routine" })
+        PickLine(gymString(R.string.load_from_history), { homeMenu = false; page = "from-history" })
     }
     if (routine != null && editRoutine.isBlank()) Options(routine.title, { routineMenuId = null }) {
-        PickLine("이름 수정", { editRoutine = "name" })
-        PickLine("루틴 메모", { editRoutine = "memo" })
-        PickLine("복제", {
+        PickLine(gymString(R.string.rename), { editRoutine = "name" })
+        PickLine(gymString(R.string.routine_note), { editRoutine = "memo" })
+        PickLine(gymString(R.string.duplicate), {
             write { repo.copyRoutine(routine.id, "${routine.title} 복사"); routineMenuId = null }
         })
-        PickLine("삭제", { editRoutine = "delete" })
+        PickLine(gymString(R.string.delete), { editRoutine = "delete" })
     }
     if (routine != null) when (editRoutine) {
         "name", "memo" -> {
@@ -244,32 +246,32 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                 }
             }
         }
-        "delete" -> Confirm("루틴 삭제", "휴지통으로 이동합니다. 과거 운동 기록은 보존됩니다.", { editRoutine = "" }, {
+        "delete" -> Confirm(gymString(R.string.delete_routine), gymString(R.string.delete_routine_prompt), { editRoutine = "" }, {
             write { repo.setDeleted(routine.id, true); editRoutine = ""; routineMenuId = null }
-        }, "삭제")
+        }, gymString(R.string.delete))
     }
     when (confirm) {
-        "start" -> Confirm("운동 시작", "운동을 시작하시겠습니까?", { confirm = "" }, {
+        "start" -> Confirm(gymString(R.string.start_workout), gymString(R.string.start_prompt), { confirm = "" }, {
             val id = workoutId
             if (id != null) write {
                 repo.start(id)
                 confirm = ""
                 repo.dao.items(id).firstOrNull()?.let(::selectItem)
             }
-        }, "시작")
-        "discard" -> Confirm("운동 중단", "운동을 중단하면 현재 기록이 저장되지 않습니다.", { confirm = "" }, {
+        }, gymString(R.string.start_button))
+        "discard" -> Confirm(gymString(R.string.stop_workout), gymString(R.string.stop_prompt), { confirm = "" }, {
             workoutId?.let { id -> write { repo.discard(id); confirm = ""; page = "home" } }
-        }, "중단")
+        }, gymString(R.string.stop_button))
         "replace-session" -> AlertDialog(
-            onDismissRequest = { confirm = "" }, title = { Text("진행 중인 운동") },
-            text = { Text("${active?.title.orEmpty()}을 이어서 할 수 있습니다. 새로 시작하면 현재 운동을 중단합니다.") },
+            onDismissRequest = { confirm = "" }, title = { Text(gymString(R.string.in_progress)) },
+            text = { Text(gymString(R.string.switch_prompt, active?.title.orEmpty())) },
             confirmButton = { TextButton(onClick = {
                 confirm = ""
                 active?.let(::openWorkout)
-            }) { Text("이어하기") } },
-            dismissButton = { TextButton(onClick = { confirm = "replace-confirm" }) { Text("중단 후 새 운동") } }
+            }) { Text(gymString(R.string.resume_workout)) } },
+            dismissButton = { TextButton(onClick = { confirm = "replace-confirm" }) { Text(gymString(R.string.switch_workout)) } }
         )
-        "replace-confirm" -> Confirm("운동 중단", "현재 운동을 중단하고 새 운동을 준비하시겠습니까?", { confirm = "" }, {
+        "replace-confirm" -> Confirm(gymString(R.string.stop_workout), gymString(R.string.switch_confirm), { confirm = "" }, {
             write {
                 active?.let { repo.discard(it.id) }
                 val source = workouts.find { it.id == selectedSource }
@@ -277,16 +279,16 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                 confirm = ""
                 page = "overview"
             }
-        }, "새 운동")
+        }, gymString(R.string.new_workout))
         "finish" -> selected?.let { row ->
             val count = sessionSets.count { it.done }
-            AlertDialog(onDismissRequest = { confirm = "" }, title = { Text("운동 완료") }, text = {
+            AlertDialog(onDismissRequest = { confirm = "" }, title = { Text(gymString(R.string.finish_workout)) }, text = {
                 Column {
-                    Text(if (count == 0) "완료한 세트가 없습니다. 이 운동을 저장하시겠습니까?"
-                        else "${count}개 완료 세트를 포함해 운동을 저장하시겠습니까?")
+                    Text(if (count == 0) gymString(R.string.finish_empty)
+                        else gymString(R.string.finish_with_sets, count))
                     if (row.routineId == null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(makeRoutine, { makeRoutine = it })
-                        Text("루틴 만들기")
+                        Text(gymString(R.string.make_routine))
                     }
                 }
             }, confirmButton = { TextButton(onClick = { write {
@@ -297,11 +299,11 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                 page = "result"
                 if (saved && makeRoutine) repo.copyRoutine(row.id, row.title)
                 if (saved) changes = differences
-            } }) { Text("저장") } }, dismissButton = { TextButton(onClick = { confirm = "" }) { Text("취소") } })
+            } }) { Text(gymString(R.string.save)) } }, dismissButton = { TextButton(onClick = { confirm = "" }) { Text(gymString(R.string.cancel)) } })
         }
     }
-    if (choosePlace) Options("운동 장소", { choosePlace = false }) {
-        (listOf(null to "장소 미지정") + gyms.map { it.id to it.name }).forEach { (id, name) ->
+    if (choosePlace) Options(gymString(R.string.workout_location), { choosePlace = false }) {
+        (listOf(null to gymString(R.string.no_location)) + gyms.map { it.id to it.name }).forEach { (id, name) ->
             PickLine(name, {
                 workoutId?.let { workout -> write {
                     edits.changeWorkout(workout) { it.copy(gymId = id) }
@@ -310,13 +312,13 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
             })
         }
     }
-    if (changes.isNotEmpty() && selected != null) Options("루틴 변경 확인", { changes = emptyList() }) {
+    if (changes.isNotEmpty() && selected != null) Options(gymString(R.string.update_routine), { changes = emptyList() }) {
         changes.forEach { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 3.dp)) }
-        Text("완료 세트의 실제 값과 미완료 세트에 입력된 계획값이 루틴에 저장됩니다.",
+        Text(gymString(R.string.update_routine_prompt),
             Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
-        PickLine("기존 루틴 업데이트", { write { repo.updateRoutineFromWorkout(selected.id); changes = emptyList() } })
-        PickLine("새 루틴으로 저장", { write { repo.copyRoutine(selected.id, selected.title); changes = emptyList() } })
-        PickLine("그대로 유지", { changes = emptyList() })
+        PickLine(gymString(R.string.update_existing), { write { repo.updateRoutineFromWorkout(selected.id); changes = emptyList() } })
+        PickLine(gymString(R.string.save_new_routine), { write { repo.copyRoutine(selected.id, selected.title); changes = emptyList() } })
+        PickLine(gymString(R.string.keep_routine), { changes = emptyList() })
     }
 }
 
@@ -341,11 +343,11 @@ internal fun SessionMiniBar(db: GymDatabase, active: Workout, open: () -> Unit) 
             if (state != "DRAFT") TextButton(onClick = { write {
                 if (state == "PAUSED") repo.resume(active.id) else repo.pause(active.id)
             } }) { Text(if (state == "PAUSED") "재개" else "일시정지") }
-            TextButton(onClick = { stop = true }) { Text("중단") }
+            TextButton(onClick = { stop = true }) { Text(gymString(R.string.stop_button)) }
         }
     }
-    if (stop) Confirm("운동 중단", "현재 진행 중인 기록을 폐기하시겠습니까?", { stop = false },
-        { write { repo.discard(active.id); stop = false } }, "중단")
+    if (stop) Confirm(gymString(R.string.stop_workout), gymString(R.string.discard_prompt), { stop = false },
+        { write { repo.discard(active.id); stop = false } }, gymString(R.string.stop_button))
 }
 
 @Composable
@@ -365,7 +367,7 @@ private fun HomeScreen(
         .sumOf { (it.weightMg ?: 0) / 1_000_000.0 * (it.reps ?: 0) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("홈", style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(48.dp))
+            Text(gymString(R.string.home), style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(48.dp))
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(R.drawable.ic_gymnote), null, Modifier.size(31.dp))
                 Text("GYMNOTE", style = MaterialTheme.typography.titleMedium)
@@ -378,13 +380,13 @@ private fun HomeScreen(
                 "weekly" -> {
                     item {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                            Text("이번 주", style = MaterialTheme.typography.titleMedium)
+                            Text(gymString(R.string.weekly), style = MaterialTheme.typography.titleMedium)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 for (day in 0..6) {
                                     val date = first.plusDays(day.toLong())
                                     val checked = week.any { it.date == date.toString() }
                                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(listOf("월", "화", "수", "목", "금", "토", "일")[date.dayOfWeek.value - 1],
+                                        Text(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, gymLocale(options["language"])),
                                             style = MaterialTheme.typography.labelSmall)
                                         Text(if (checked) "●" else "○",
                                             color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -392,15 +394,16 @@ private fun HomeScreen(
                                 }
                             }
                             val unit = options["unit"] ?: "kg"
-                            Text("${week.size}회  ·  ${week.sumOf { it.elapsedMs } / 60_000}분  ·  ${displayWeight((volume * 1_000_000).toLong(), unit)} $unit",
+                            Text(gymString(R.string.weekly_stats, week.size, week.sumOf { it.elapsedMs } / 60_000,
+                                displayWeight((volume * 1_000_000).toLong(), unit), unit),
                                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 5.dp))
                             WeeklyGoal(db, history, today)
                         }
                     }
                 }
                 "routines" -> {
-                    item { Text("내 루틴", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
-                    if (routines.isEmpty()) item { Text("저장된 루틴이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
+                    item { Text(gymString(R.string.routines), Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
+                    if (routines.isEmpty()) item { Text(gymString(R.string.no_routines), Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
                     items(routines, key = { it.id }) { row ->
                         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(6.dp))
                             .clickable { open(row) }.padding(start = 12.dp, end = 3.dp).heightIn(min = 61.dp),
@@ -409,7 +412,8 @@ private fun HomeScreen(
                             Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
                                 Text(row.title, fontWeight = FontWeight.SemiBold)
                                 val recent = history.firstOrNull { it.routineId == row.id }
-                                Text("${exercises.count { it.workoutId == row.id }}종목 · ${recent?.date ?: "기록 없음"}",
+                                Text(gymString(R.string.exercise_count_summary,
+                                    exercises.count { it.workoutId == row.id }, recent?.date ?: gymString(R.string.no_records)),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TextButton(onClick = { more(row) }) { Text("•••") }
@@ -417,15 +421,15 @@ private fun HomeScreen(
                     }
                 }
                 "recent" -> {
-                    item { Text("최근 운동", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
-                    if (history.isEmpty()) item { Text("완료한 운동이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
+                    item { Text(gymString(R.string.recent), Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
+                    if (history.isEmpty()) item { Text(gymString(R.string.no_workouts), Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
                     items(history.take(4), key = { it.id }) { row ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(row.title, fontWeight = FontWeight.Medium)
                                 Text(row.date, style = MaterialTheme.typography.bodySmall)
                             }
-                            TextButton(onClick = { start(row) }) { Text("다시 시작") }
+                            TextButton(onClick = { start(row) }) { Text(gymString(R.string.restart_workout)) }
                         }
                     }
                 }
@@ -438,12 +442,14 @@ private fun HomeScreen(
             var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
             LaunchedEffect(active.id) { while (true) { clock = System.currentTimeMillis(); delay(1000) } }
             TextButton(onClick = { open(active) }, modifier = Modifier.fillMaxWidth()) {
-                Text("${active.title}   ${if (active.status == "DRAFT") "작성 중" else elapsed(active.elapsed(clock, SystemClock.elapsedRealtime()))}   이어하기")
+                val status = if (active.status == "DRAFT") gymString(R.string.workout_draft)
+                else elapsed(active.elapsed(clock, SystemClock.elapsedRealtime()))
+                Text("${active.title}   $status   ${gymString(R.string.resume_workout)}")
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Solid("ϟ 자유운동", { start(null) }, Modifier.weight(1f))
-            OutlinedButton(onClick = add, modifier = Modifier.weight(1f), shape = RoundedCornerShape(7.dp)) { Text("＋ 추가") }
+            Solid(gymString(R.string.free_workout), { start(null) }, Modifier.weight(1f))
+            OutlinedButton(onClick = add, modifier = Modifier.weight(1f), shape = RoundedCornerShape(7.dp)) { Text(gymString(R.string.add)) }
         }
     }
 }
@@ -504,11 +510,11 @@ private fun OverviewScreen(
                             TextButton(onClick = {
                                 revealed = null
                                 if (itemSets.any { it.done }) confirmItem = item to true else replace(item)
-                            }) { Text("대체") }
+                            }) { Text(gymString(R.string.replace)) }
                             TextButton(onClick = {
                                 revealed = null
                                 confirmItem = item to false
-                            }) { Text("제거", color = MaterialTheme.colorScheme.error) }
+                            }) { Text(gymString(R.string.remove), color = MaterialTheme.colorScheme.error) }
                         } else if (ordering) {
                             TextButton(onClick = { move(item, -1) }) { Text("↑") }
                             TextButton(onClick = { move(item, 1) }) { Text("↓") }
@@ -530,17 +536,17 @@ private fun OverviewScreen(
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (items.isNotEmpty()) Solid(
-                if (row.status in listOf("ACTIVE", "PAUSED")) "운동 완료" else "▶ 시작", primary, Modifier.weight(1f)
+                if (row.status in listOf("ACTIVE", "PAUSED")) gymString(R.string.finish_workout) else gymString(R.string.start_icon), primary, Modifier.weight(1f)
             )
-            if (items.isEmpty()) Solid("＋ 운동 추가", add, Modifier.fillMaxWidth())
+            if (items.isEmpty()) Solid(gymString(R.string.add_exercises), add, Modifier.fillMaxWidth())
             else OutlinedButton(onClick = add, modifier = Modifier.weight(1f), shape = RoundedCornerShape(7.dp)) {
-                Text("＋ 운동 추가")
+                Text(gymString(R.string.add_exercises))
             }
         }
     }
     if (more) Options(row.title, { more = false }) {
-        PickLine("이름 수정", { more = false; naming = true })
-        if (editable) PickLine(if (ordering) "순서 변경 완료" else "운동 순서 변경", {
+        PickLine(gymString(R.string.rename), { more = false; naming = true })
+        if (editable) PickLine(if (ordering) gymString(R.string.reorder_done) else gymString(R.string.reorder), {
             revealed = null
             ordering = !ordering
             more = false
@@ -548,26 +554,27 @@ private fun OverviewScreen(
         if (row.status in listOf("ACTIVE", "PAUSED")) PickLine(
             if (row.status == "PAUSED") "재개" else "일시정지", { more = false; pause() }
         )
-        if (!routine) PickLine("운동 중단", { more = false; stop() })
+        if (!routine) PickLine(gymString(R.string.stop_workout), { more = false; stop() })
     }
-    if (naming) EditText("이름 수정", row.title, { naming = false }) { title -> rename(title); naming = false }
+    if (naming) EditText(gymString(R.string.rename), row.title, { naming = false }) { title -> rename(title); naming = false }
     itemOptions?.let { item ->
         Options(item.nameKo, { itemOptions = null }) {
             PickLine(if (item.groupId == null) "다음 운동과 슈퍼세트" else "슈퍼세트 연결 해제", {
                 link(item)
                 itemOptions = null
             })
-            PickLine("운동 순서 변경", { itemOptions = null; ordering = true })
-            PickLine("운동 대체", {
+            PickLine(gymString(R.string.reorder), { itemOptions = null; ordering = true })
+            PickLine(gymString(R.string.replace_exercise), {
                 itemOptions = null
                 if (sets.any { it.instanceId == item.id && it.done }) confirmItem = item to true else replace(item)
             })
-            PickLine("운동 제거", { itemOptions = null; confirmItem = item to false })
+            PickLine(gymString(R.string.remove_exercise), { itemOptions = null; confirmItem = item to false })
         }
     }
     confirmItem?.let { (item, replacement) ->
-        val action = if (replacement) "대체" else "제거"
-        Confirm("운동 $action", "${item.nameKo}의 세트 입력값이 현재 운동에서 삭제됩니다.", { confirmItem = null }, {
+        val action = gymString(if (replacement) R.string.replace else R.string.remove)
+        Confirm(gymString(if (replacement) R.string.replace_exercise else R.string.remove_exercise),
+            gymString(R.string.remove_exercise_prompt, item.nameKo), { confirmItem = null }, {
             confirmItem = null
             if (replacement) replace(item) else remove(item)
         }, action)

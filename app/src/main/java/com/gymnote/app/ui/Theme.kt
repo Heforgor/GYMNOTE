@@ -67,6 +67,8 @@ fun GymTheme(options: Map<String, String>, content: @Composable () -> Unit) {
     val scale = options["fontScale"]?.toFloatOrNull()?.coerceIn(.85f, 1.4f) ?: 1f
     CompositionLocalProvider(LocalOptions provides options,
         LocalDensity provides Density(current.density, current.fontScale * scale)) {
-        MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+        GymLanguage(options["language"]) {
+            MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+        }
     }
 }
