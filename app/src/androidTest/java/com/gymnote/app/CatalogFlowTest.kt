@@ -66,7 +66,7 @@ class CatalogFlowTest {
 
         query.performTextClearance()
         query.performTextInput(custom.nameKo)
-        val fallback = compose.onNodeWithText(custom.nameKo)
+        val fallback = compose.onNode(hasText(custom.nameKo) and hasClickAction() and !hasTestTag("exercise-query"))
         compose.waitUntil(conditionDescription = "Custom exercise name", timeoutMillis = 8_000) { fallback.isDisplayed() }
         fallback.performClick()
         compose.onNodeWithText("＋ Add 2 exercises").performClick()
