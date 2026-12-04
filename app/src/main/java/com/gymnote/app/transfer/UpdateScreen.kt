@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.preferences.PrefAction
 import com.gymnote.app.training.Confirm
@@ -43,21 +45,21 @@ internal fun UpdateScreen(db: GymDatabase) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         val installed = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
-        PrefAction("설치된 버전", installed.versionName ?: "", null)
-        PrefAction("비공개 배포 페이지", "GitHub") {
+        PrefAction(gymString(R.string.installed_version), installed.versionName ?: "", null)
+        PrefAction(gymString(R.string.private_download_page), "GitHub") {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Heforgor/GYMNOTE/actions/workflows/android.yml")))
         }
-        PrefAction("업데이트 APK 선택", "", if (busy) null else { {
+        PrefAction(gymString(R.string.choose_update), "", if (busy) null else { {
             pick.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream"))
         } })
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         candidate?.let { ready ->
-            PrefAction("검증한 버전", ready.version, null)
-            Text("같은 패키지와 서명으로 만들어진 상위 버전입니다.", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { confirm = true }, enabled = !busy) { Text("업데이트 전 백업 후 설치 열기") }
+            PrefAction(gymString(R.string.verified_version), ready.version, null)
+            Text(gymString(R.string.apk_match_message), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { confirm = true }, enabled = !busy) { Text(gymString(R.string.backup_before_update)) }
         }
     }
-    if (confirm) Confirm("업데이트 준비", "현재 데이터를 앱 내부에 백업한 뒤 Android 설치 화면을 열까요?", { confirm = false }, {
+    if (confirm) Confirm(gymString(R.string.preparing_update), "현재 데이터를 앱 내부에 백업한 뒤 Android 설치 화면을 열까요?", { confirm = false }, {
         confirm = false
         val ready = candidate
         if (ready != null) write {

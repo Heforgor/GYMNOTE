@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.BodyRecord
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
@@ -48,23 +50,23 @@ fun BodyScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit = {}) {
     }
     val items = remember(all) { all.filter { it.deletedAt == null } }
     Column(Modifier.fillMaxSize()) {
-        TitleBar("신체") { TextButton(onClick = { active = "new" }) { Text("＋ 추가") } }
+        TitleBar(gymString(R.string.body)) { TextButton(onClick = { active = "new" }) { Text(gymString(R.string.add)) } }
         Page {
             Choices(listOf("차트", "표", "카드"), mode) { write { dao.save(Setting("bodyMode", it)) } }
             val dates = PeriodControl(db, prefs, "body", "전체")
             val records = items.filter { it.date in dates }
             val latest = records.firstOrNull()
             if (latest == null) {
-                Hint("선택한 기간에 신체 기록이 없습니다.")
+                Hint(gymString(R.string.body_range_empty))
             } else {
                 BodySummary(latest, unit)
                 when (mode) {
                     "차트" -> {
                         val ordered = records.asReversed()
-                        Trend("체중", ordered.map { it.date to it.weightKg?.let { kg -> FitnessMath.display(kg, unit) } }, unit)
-                        Trend("체지방률", ordered.map { it.date to it.fatPercent }, "%")
-                        Trend("골격근량", ordered.map { it.date to it.muscleKg?.let { kg -> FitnessMath.display(kg, unit) } }, unit)
-                        Label("최근 기록")
+                        Trend(gymString(R.string.weight), ordered.map { it.date to it.weightKg?.let { kg -> FitnessMath.display(kg, unit) } }, unit)
+                        Trend(gymString(R.string.body_fat), ordered.map { it.date to it.fatPercent }, "%")
+                        Trend(gymString(R.string.muscle_mass), ordered.map { it.date to it.muscleKg?.let { kg -> FitnessMath.display(kg, unit) } }, unit)
+                        Label(gymString(R.string.latest_body))
                     }
                     "표" -> MetricColumns(listOf("날짜", "체중 ($unit)", "체지방 (%)", "골격근 ($unit)"))
                 }
@@ -80,22 +82,22 @@ fun BodyScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit = {}) {
                             style = MaterialTheme.typography.bodyMedium)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        row.photo?.let { file -> TextButton(onClick = { photo = file }) { Text("사진") } }
-                        TextButton(onClick = { active = row.id }) { Text("편집") }
-                        TextButton(onClick = { delete = row }) { Text("삭제") }
+                        row.photo?.let { file -> TextButton(onClick = { photo = file }) { Text(gymString(R.string.photo)) } }
+                        TextButton(onClick = { active = row.id }) { Text(gymString(R.string.edit)) }
+                        TextButton(onClick = { delete = row }) { Text(gymString(R.string.delete)) }
                     }
                 }
             }
         }
     }
     delete?.let { row ->
-        Confirm("신체 기록 삭제", "휴지통에서 30일 동안 복원할 수 있습니다.", { delete = null }, {
+        Confirm(gymString(R.string.delete_body), gymString(R.string.trash_retention), { delete = null }, {
             write { dao.save(row.copy(deletedAt = System.currentTimeMillis())); delete = null }
-        }, "삭제")
+        }, gymString(R.string.delete))
     }
     photo?.let { file ->
-        AlertDialog(onDismissRequest = { photo = null }, title = { Text("신체 사진") },
-            text = { NoteAttachment(file) }, confirmButton = { TextButton(onClick = { photo = null }) { Text("닫기") } })
+        AlertDialog(onDismissRequest = { photo = null }, title = { Text(gymString(R.string.body_photo)) },
+            text = { NoteAttachment(file) }, confirmButton = { TextButton(onClick = { photo = null }) { Text(gymString(R.string.close)) } })
     }
 }
 
@@ -117,10 +119,10 @@ private fun BodySummary(row: BodyRecord, unit: String) {
     val meters = row.heightCm?.div(100)
     if (kg != null && fat != null) {
         val lean = FitnessMath.leanMass(kg, fat) ?: return
-        LineItem("제지방량 · 체지방량", "${shown(lean, unit)} / ${shown(kg - lean, unit)} $unit")
+        LineItem(gymString(R.string.lean_fat_mass), "${shown(lean, unit)} / ${shown(kg - lean, unit)} $unit")
         if (meters != null && meters > 0) LineItem("BMI · FFMI", "${(kg / (meters * meters)).fmt()} / ${(lean / (meters * meters)).fmt()}")
     } else if (kg != null && meters != null && meters > 0) LineItem("BMI", (kg / (meters * meters)).fmt())
-    if (kg != null && kg > 0 && row.muscleKg != null) LineItem("골격근 비율", "${(row.muscleKg / kg * 100).fmt()}%")
+    if (kg != null && kg > 0 && row.muscleKg != null) LineItem(gymString(R.string.muscle_percent), "${(row.muscleKg / kg * 100).fmt()}%")
 }
 
 @Composable
@@ -153,25 +155,25 @@ private fun BodyEditor(db: GymDatabase, existing: BodyRecord?, unit: String, clo
     val hasData = hasPhoto || listOf(weight, muscle, fat, height, bmr).any { it.isNotBlank() }
     BackHandler { if (!saving) close() }
     Column(Modifier.fillMaxSize()) {
-        TitleBar("신체 기록", { if (!saving) close() })
+        TitleBar(gymString(R.string.body_entry), { if (!saving) close() })
         Page {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 TextButton(onClick = { pickPhoto.launch(arrayOf("image/*")) }, enabled = !saving) {
                     Text(if (hasPhoto) "사진 변경" else "＋ 사진 추가")
                 }
-                if (hasPhoto) TextButton(onClick = { photoUri = null; removingPhoto = true }, enabled = !saving) { Text("사진 제거") }
+                if (hasPhoto) TextButton(onClick = { photoUri = null; removingPhoto = true }, enabled = !saving) { Text(gymString(R.string.remove_photo)) }
             }
-            LineItem("기록 날짜", date) {
+            LineItem(gymString(R.string.measurement_date), date) {
                 val current = LocalDate.parse(date)
                 DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d).toString() },
                     current.year, current.monthValue - 1, current.dayOfMonth).show()
             }
             Field("체중 ($unit)", weight, { weight = it }, true)
-            Field("체지방률 (%)", fat, { fat = it }, true)
+            Field(gymString(R.string.fat_percent), fat, { fat = it }, true)
             Field("골격근량 ($unit)", muscle, { muscle = it }, true)
-            Field("키 (cm, 선택)", height, { height = it }, true)
-            Field("측정 BMR (kcal, 선택)", bmr, { bmr = it }, true)
-            if (!valuesValid) Hint("숫자와 범위를 확인하세요. 골격근량은 체중을 초과할 수 없습니다.")
+            Field(gymString(R.string.height_optional), height, { height = it }, true)
+            Field(gymString(R.string.measured_bmr), bmr, { bmr = it }, true)
+            if (!valuesValid) Hint(gymString(R.string.body_validation))
             Button(onClick = {
                 val source = photoUri
                 write {
@@ -192,7 +194,7 @@ private fun BodyEditor(db: GymDatabase, existing: BodyRecord?, unit: String, clo
                         close()
                     } finally { saving = false }
                 }
-            }, Modifier.fillMaxWidth(), enabled = !saving && valuesValid && hasData) { Text("저장") }
+            }, Modifier.fillMaxWidth(), enabled = !saving && valuesValid && hasData) { Text(gymString(R.string.save)) }
         }
     }
 }

@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Note
 import com.gymnote.app.data.Setting
@@ -78,15 +80,15 @@ internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note
     }
     ModalBottomSheet(onDismissRequest = { if (!saving) close() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().heightIn(max = 580.dp).padding(horizontal = 12.dp)) {
-            Text("운동 메모", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
+            Text(gymString(R.string.workout_note), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
             if (showHelp) Row(Modifier.fillMaxWidth()) {
-                Text("메모를 오른쪽으로 밀어 고정하고, 왼쪽으로 밀어 삭제할 수 있습니다.",
+                Text(gymString(R.string.note_gestures),
                     Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { write { db.dao().save(Setting("noteHelpClosed", "true")) } }) { Text("닫기") }
+                TextButton(onClick = { write { db.dao().save(Setting("noteHelpClosed", "true")) } }) { Text(gymString(R.string.close)) }
             }
             LazyColumn(Modifier.weight(1f, fill = false).heightIn(min = 56.dp)) {
                 if (notes.isEmpty()) item {
-                    Text("메모가 없습니다", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+                    Text(gymString(R.string.notes_empty_for_exercise), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
                 }
                 items(notes, key = { it.id }) { note ->
                     val state = rememberSwipeToDismissBoxState(confirmValueChange = {
@@ -104,24 +106,24 @@ internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note
                             if (note.text.isNotBlank()) Text(note.text)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 note.attachment?.let { path ->
-                                    TextButton(onClick = { media = path }) { Text("첨부") }
+                                    TextButton(onClick = { media = path }) { Text(gymString(R.string.attachment)) }
                                 }
                                 TextButton(onClick = { write { db.dao().save(note.copy(pinned = !note.pinned)) } }) {
                                     Text(if (note.pinned) "고정 해제" else "고정")
                                 }
-                                TextButton(onClick = { text = note.text; editingId = note.id; pendingUri = null }) { Text("편집") }
-                                TextButton(onClick = { deleting = note }) { Text("삭제") }
+                                TextButton(onClick = { text = note.text; editingId = note.id; pendingUri = null }) { Text(gymString(R.string.edit)) }
+                                TextButton(onClick = { deleting = note }) { Text(gymString(R.string.delete)) }
                             }
                             HorizontalDivider()
                         }
                     }
                 }
             }
-            if (pendingUri != null) Text("첨부 선택됨", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("메모") }, maxLines = 3, enabled = !saving)
+            if (pendingUri != null) Text(gymString(R.string.attachment_selected), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(gymString(R.string.note)) }, maxLines = 3, enabled = !saving)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { picker.launch(arrayOf("image/*", "video/*")) }, enabled = !saving) { Text("사진·영상") }
-                if (editingId != null) TextButton(onClick = { editingId = null; pendingUri = null; text = "" }) { Text("취소") }
+                TextButton(onClick = { picker.launch(arrayOf("image/*", "video/*")) }, enabled = !saving) { Text(gymString(R.string.photo_video)) }
+                if (editingId != null) TextButton(onClick = { editingId = null; pendingUri = null; text = "" }) { Text(gymString(R.string.cancel)) }
                 TextButton(onClick = ::submit, enabled = !saving && (text.isNotBlank() || pendingUri != null || editingId != null)) {
                     Text(if (editingId == null) "추가" else "저장")
                 }
@@ -129,14 +131,14 @@ internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note
         }
     }
     deleting?.let { note ->
-        Confirm("메모 삭제", "메모를 휴지통으로 이동하시겠습니까?", { deleting = null }, {
+        Confirm(gymString(R.string.delete_note), "메모를 휴지통으로 이동하시겠습니까?", { deleting = null }, {
             write { db.dao().save(note.copy(deletedAt = System.currentTimeMillis())); deleting = null }
         }, "삭제")
     }
     media?.let { path ->
-        AlertDialog(onDismissRequest = { media = null }, title = { Text("첨부") },
+        AlertDialog(onDismissRequest = { media = null }, title = { Text(gymString(R.string.attachment)) },
             text = { NoteAttachment(path) },
-            confirmButton = { TextButton(onClick = { media = null }) { Text("닫기") } })
+            confirmButton = { TextButton(onClick = { media = null }) { Text(gymString(R.string.close)) } })
     }
 }
 
@@ -144,7 +146,7 @@ internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note
 internal fun NoteAttachment(path: String) {
     val file = attachmentFile(LocalContext.current, path)
     if (file == null || !file.isFile) {
-        Text("첨부 파일을 찾을 수 없습니다.")
+        Text(gymString(R.string.attachment_missing))
         return
     }
     val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension)

@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutSet
@@ -67,7 +69,7 @@ fun WorkoutResultScreen(db: GymDatabase, workoutId: String, onHome: () -> Unit) 
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp)) {
                 item {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("운동 완료", style = MaterialTheme.typography.titleMedium)
+                        Text(gymString(R.string.workout_complete), style = MaterialTheme.typography.titleMedium)
                         TextButton(onClick = { editTitle = true }) { Text("${row.title}  ✎", style = MaterialTheme.typography.titleLarge) }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(row.date, style = MaterialTheme.typography.bodySmall)
@@ -82,18 +84,18 @@ fun WorkoutResultScreen(db: GymDatabase, workoutId: String, onHome: () -> Unit) 
                 }
             }
             Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Solid("상세", { detail = true }, Modifier.weight(1f))
+                Solid(gymString(R.string.details), { detail = true }, Modifier.weight(1f))
                 OutlinedButton(onClick = onHome, modifier = Modifier.weight(1f), shape = RoundedCornerShape(7.dp)) {
-                    Text("홈으로")
+                    Text(gymString(R.string.back_home))
                 }
             }
         }
     }
-    if (row != null && editTitle) EditText("운동 이름", row.title, { editTitle = false }) { title ->
+    if (row != null && editTitle) EditText(gymString(R.string.workout_name), row.title, { editTitle = false }) { title ->
         update { it.copy(title = title) }
         editTitle = false
     }
-    if (row != null && editMemo) EditText("운동 메모", row.memo, { editMemo = false }, allowBlank = true) { memo ->
+    if (row != null && editMemo) EditText(gymString(R.string.workout_note), row.memo, { editMemo = false }, allowBlank = true) { memo ->
         update { it.copy(memo = memo) }
         editMemo = false
     }

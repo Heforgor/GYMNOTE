@@ -18,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.training.Confirm
@@ -110,16 +112,16 @@ internal fun VoiceScreen(db: GymDatabase) {
     val alarm = options["endVoice"] ?: "beep"
     val countdown = options["countVoice"] ?: "spoken"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-        PrefAction("종료음", soundOptions[alarm] ?: "전자음") { chooser = "endVoice" }
-        PrefAction("카운트다운", soundOptions[countdown] ?: "기본 음성") { chooser = "countVoice" }
+        PrefAction(gymString(R.string.end_sound), soundOptions[alarm] ?: "전자음") { chooser = "endVoice" }
+        PrefAction(gymString(R.string.countdown), soundOptions[countdown] ?: "기본 음성") { chooser = "countVoice" }
         val volume = options["voiceVolume"]?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
         var drag by remember(volume) { mutableFloatStateOf(volume) }
         Text("음량 ${(drag * 100).toInt()}%")
         Slider(drag, { drag = it }, onValueChangeFinished = { write { dao.save(Setting("voiceVolume", drag.toString())) } })
-        PrefToggle("음악 볼륨 일시 낮춤", options["duckAudio"] != "false", { write { dao.save(Setting("duckAudio", it.toString())) } })
-        TextButton(onClick = { write { RestAudio.play(context, alarm, volume, false, null, true) } }) { Text("종료음 미리 듣기") }
-        PrefAction("음성 파일 가져오기", "MP3 · WAV · M4A") { open.launch(arrayOf("audio/*")) }
-        PrefAction("문장으로 음성 만들기", "오프라인 TTS") { text = true }
+        PrefToggle(gymString(R.string.duck_music), options["duckAudio"] != "false", { write { dao.save(Setting("duckAudio", it.toString())) } })
+        TextButton(onClick = { write { RestAudio.play(context, alarm, volume, false, null, true) } }) { Text(gymString(R.string.preview_sound)) }
+        PrefAction(gymString(R.string.import_audio), "MP3 · WAV · M4A") { open.launch(arrayOf("audio/*")) }
+        PrefAction(gymString(R.string.generate_voice), "오프라인 TTS") { text = true }
         PrefAction(if (recorder == null) "녹음 시작" else "녹음 마치기", "") {
             val active = recorder
             if (active == null) {
@@ -136,13 +138,13 @@ internal fun VoiceScreen(db: GymDatabase) {
                 finally { active.release() }
             }
         }
-        if (voices.isNotEmpty()) Text("사용자 음성", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+        if (voices.isNotEmpty()) Text(gymString(R.string.voice), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
         voices.forEach { (file, name) ->
             Text(name, Modifier.padding(top = 4.dp))
             Row {
-                TextButton(onClick = { write { RestAudio.play(context, file, volume, false, null, true) } }) { Text("미리 듣기") }
-                TextButton(onClick = { rename = file }) { Text("이름 변경") }
-                TextButton(onClick = { delete = file }) { Text("삭제") }
+                TextButton(onClick = { write { RestAudio.play(context, file, volume, false, null, true) } }) { Text(gymString(R.string.preview_audio)) }
+                TextButton(onClick = { rename = file }) { Text(gymString(R.string.rename_audio)) }
+                TextButton(onClick = { delete = file }) { Text(gymString(R.string.delete)) }
             }
         }
     }
@@ -151,7 +153,7 @@ internal fun VoiceScreen(db: GymDatabase) {
             PrefAction(label, "") { val key = chooser; chooser = ""; write { dao.save(Setting(key, value)) } }
         }
     }
-    if (text) EditText("TTS 문장", "", { text = false }) { sentence ->
+    if (text) EditText(gymString(R.string.tts_phrase), "", { text = false }) { sentence ->
         write {
             require(sentence.length <= 150) { "문장은 150자 이내로 입력하세요." }
             val destination = voiceFile(context, "wav")
@@ -162,10 +164,10 @@ internal fun VoiceScreen(db: GymDatabase) {
             } catch (e: Exception) { destination.delete(); throw e }
         }
     }
-    rename?.let { file -> EditText("음성 이름", voices[file].orEmpty(), { rename = null }) { name ->
+    rename?.let { file -> EditText(gymString(R.string.audio_name), voices[file].orEmpty(), { rename = null }) { name ->
         write { dao.save(Setting("voice:$file", name)); rename = null }
     } }
-    delete?.let { file -> Confirm("사용자 음성 삭제", "선택한 음성을 삭제하시겠습니까?", { delete = null }, {
+    delete?.let { file -> Confirm(gymString(R.string.delete_audio), "선택한 음성을 삭제하시겠습니까?", { delete = null }, {
         write {
             dao.save(Setting("voice:$file", ""))
             if (alarm == file) dao.save(Setting("endVoice", "beep"))

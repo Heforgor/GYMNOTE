@@ -21,6 +21,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.optionLabel
+import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import java.time.DayOfWeek
@@ -47,8 +50,8 @@ internal fun settings(db: GymDatabase): Map<String, String> {
 internal fun WriteAction(): (suspend () -> Unit) -> Unit {
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
-    if (error != null) AlertDialog(onDismissRequest = { error = null }, title = { Text("저장 오류") },
-        text = { Text(error!!) }, confirmButton = { TextButton(onClick = { error = null }) { Text("확인") } })
+    if (error != null) AlertDialog(onDismissRequest = { error = null }, title = { Text(gymString(R.string.save_error)) },
+        text = { Text(error!!) }, confirmButton = { TextButton(onClick = { error = null }) { Text(gymString(R.string.confirm)) } })
     return { save -> scope.launch {
         try { save() } catch (e: CancellationException) { throw e } catch (_: Exception) {
             error = "저장하지 못했습니다. 입력값과 기기의 저장 공간을 확인하고 다시 시도해 주세요."
@@ -87,7 +90,7 @@ internal fun LineItem(label: String, value: String, action: (() -> Unit)? = null
 internal fun Choices(items: List<String>, selected: String, onSelect: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         items.forEach { title ->
-            FilterChip(selected = title == selected, onClick = { onSelect(title) }, label = { Text(title) })
+            FilterChip(selected = title == selected, onClick = { onSelect(title) }, label = { Text(optionLabel(title)) })
         }
     }
 }
@@ -96,7 +99,7 @@ internal fun Choices(items: List<String>, selected: String, onSelect: (String) -
 internal fun Selector(label: String, value: String, options: List<Pair<String, String>>, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        LineItem(label, (options.firstOrNull { it.first == value }?.second ?: "선택") + " ▾") { open = true }
+        LineItem(label, (options.firstOrNull { it.first == value }?.second ?: gymString(R.string.choose)) + " ▾") { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 400.dp)) {
             options.forEach { (key, name) ->
                 DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onSelect(key) })
@@ -129,17 +132,17 @@ internal fun PeriodControl(db: GymDatabase, prefs: Map<String, String>, prefix: 
     val save = WriteAction()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            Selector("기간", name, periods.map { it to it }) {
+            Selector(gymString(R.string.period), name, periods.map { it to optionLabel(it) }) {
                 if (it == "직접 지정") choosing = true else save { db.dao().save(Setting("${prefix}Period", it)) }
             }
         }
-        if (name == "직접 지정") TextButton(onClick = { choosing = true }) { Text("변경") }
+        if (name == "직접 지정") TextButton(onClick = { choosing = true }) { Text(gymString(R.string.change)) }
     }
     if (choosing) {
         val a = dateOrNull(first)
         val b = dateOrNull(last)
-        AlertDialog(onDismissRequest = { choosing = false }, title = { Text("조회 기간") },
-            text = { Column { Field("시작일 YYYY-MM-DD", first, { first = it }); Field("종료일 YYYY-MM-DD", last, { last = it }) } },
+        AlertDialog(onDismissRequest = { choosing = false }, title = { Text(gymString(R.string.reporting_period)) },
+            text = { Column { Field(gymString(R.string.from_date), first, { first = it }); Field(gymString(R.string.through_date), last, { last = it }) } },
             confirmButton = { TextButton(enabled = a != null && b != null && a <= b, onClick = {
                 save {
                     db.withTransaction {
@@ -149,7 +152,7 @@ internal fun PeriodControl(db: GymDatabase, prefs: Map<String, String>, prefix: 
                     }
                     choosing = false
                 }
-            }) { Text("조회") } }, dismissButton = { TextButton(onClick = { choosing = false }) { Text("취소") } })
+            }) { Text(gymString(R.string.view_results)) } }, dismissButton = { TextButton(onClick = { choosing = false }) { Text(gymString(R.string.cancel)) } })
     }
     return runCatching { dates(name, today, weekStart, from, to) }.getOrElse { Dates(today, today) }
 }
@@ -158,7 +161,7 @@ internal fun PeriodControl(db: GymDatabase, prefs: Map<String, String>, prefix: 
 internal fun Trend(title: String, points: List<Pair<String, Double?>>, unit: String, bars: Boolean = false) {
     Label(title)
     val values = points.mapNotNull { it.second?.takeIf(Double::isFinite) }
-    if (values.isEmpty()) { Hint("표시할 측정값이 없습니다."); return }
+    if (values.isEmpty()) { Hint(gymString(R.string.no_measurements)); return }
     val color = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val high = values.max().coerceAtLeast(0.0)

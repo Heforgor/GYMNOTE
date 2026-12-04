@@ -10,6 +10,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.training.Confirm
 import org.json.JSONObject
@@ -43,7 +45,7 @@ fun CalculatorScreen(db: GymDatabase, kind: String) {
         TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) "이력 접기" else "계산 이력") }
         if (showHistory) {
             val rows = history.filter { it.type == kind }
-            if (rows.isEmpty()) Hint("저장한 계산이 없습니다.")
+            if (rows.isEmpty()) Hint(gymString(R.string.calculator_empty))
             rows.take(25).forEach { result ->
                 Label(java.time.Instant.ofEpochMilli(result.createdAt).atZone(java.time.ZoneId.systemDefault())
                     .toLocalDateTime().withSecond(0).withNano(0).toString().replace('T', ' '))
@@ -69,7 +71,7 @@ private fun OneRm(db: GymDatabase, prefs: Map<String, String>, record: (Map<Stri
     val formula = prefs["formula"] ?: "Epley"
     val count = times.trim().toIntOrNull()
     val value = if (count != null) weight.positive()?.let { FitnessMath.oneRm(it, count, formula) } else null
-    Selector("공식", formula, listOf("Epley" to "Epley", "Brzycki" to "Brzycki")) {
+    Selector(gymString(R.string.formula), formula, listOf("Epley" to "Epley", "Brzycki" to "Brzycki")) {
         write { dao.save(Setting("formula", it)) }
     }
     Choices(listOf("kg", "lb"), unit) { next ->
@@ -89,17 +91,17 @@ private fun OneRm(db: GymDatabase, prefs: Map<String, String>, record: (Map<Stri
         times = recent.set.reps?.toString().orEmpty()
     }) { Text("최근 기록 불러오기 · ${recent.movement.nameKo}") }
     Field("중량 ($unit)", weight, { weight = it }, true)
-    Field("반복 횟수", times, { times = it }, true)
+    Field(gymString(R.string.reps), times, { times = it }, true)
     Field("목표 1RM ($unit, 선택)", goal, { goal = it }, true)
-    LineItem("예상 1RM", value?.let { "${it.fmt(2)} $unit" } ?: "—")
-    if ((count ?: 0) > 10) Hint("10회를 초과할수록 1RM 추정 오차가 커질 수 있습니다.")
-    if (formula == "Brzycki" && (count ?: 0) >= 37) Hint("Brzycki는 37회 이상을 계산할 수 없습니다.")
+    LineItem(gymString(R.string.estimated_1rm), value?.let { "${it.fmt(2)} $unit" } ?: "—")
+    if ((count ?: 0) > 10) Hint(gymString(R.string.estimate_accuracy))
+    if (formula == "Brzycki" && (count ?: 0) >= 37) Hint(gymString(R.string.brzycki_limit))
     if (recent != null) {
         val pr = rows.filter { it.key == recent.key }.maxOfOrNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, formula) ?: 0.0 }
         if (pr != null && pr > 0) LineItem("${recent.movement.nameKo} 예상 1RM 최고기록", "${FitnessMath.display(pr, unit).fmt(2)} $unit")
     }
     if (value != null) {
-        Label("1RM 비율표")
+        Label(gymString(R.string.one_rm_percent))
         (50..100 step 5).forEach { LineItem("$it%", "${(value * it / 100).fmt(2)} $unit") }
     }
     val target = goal.positive() ?: value
@@ -114,7 +116,7 @@ private fun OneRm(db: GymDatabase, prefs: Map<String, String>, record: (Map<Stri
         val n = requireNotNull(value)
         record(mapOf("중량" to weight, "반복" to times, "단위" to unit, "공식" to formula),
             mapOf("예상 1RM" to "${n.fmt(2)} $unit"))
-    }, enabled = value != null) { Text("계산 저장") }
+    }, enabled = value != null) { Text(gymString(R.string.save_calculation)) }
 }
 
 @Composable
@@ -132,7 +134,7 @@ private fun Plates(db: GymDatabase, prefs: Map<String, String>, record: (Map<Str
             inventory = it.plates
         }
     }
-    if (gyms.isNotEmpty()) Selector("장소", gym, listOf("" to "직접 입력") + gyms.map { it.id to it.name }) { id ->
+    if (gyms.isNotEmpty()) Selector(gymString(R.string.gym), gym, listOf("" to "직접 입력") + gyms.map { it.id to it.name }) { id ->
         gym = id
         gyms.find { it.id == id }?.let {
             bar = (it.barMg / 1_000_000.0).fmt(3)
@@ -140,26 +142,26 @@ private fun Plates(db: GymDatabase, prefs: Map<String, String>, record: (Map<Str
         }
     }
     Field("목표 총 중량 ($unit)", target, { target = it }, true)
-    Field("바벨 중량 (kg)", bar, { bar = it }, true)
-    Field("원판 kg:개수 (양쪽 합계)", inventory, { inventory = it })
+    Field(gymString(R.string.barbell_mass), bar, { bar = it }, true)
+    Field(gymString(R.string.plate_input), inventory, { inventory = it })
     val weights = FitnessMath.inventory(inventory)
     val n = target.positive()?.let { (FitnessMath.kg(it, unit) * 1000).toInt() }
     val base = FitnessMath.grams(bar)
     val result = remember(n, base, weights) {
         if (n != null && base != null && weights != null) FitnessMath.plates(n, base, weights) else null
     }
-    if (weights == null) Hint("원판을 ‘20:2, 5:4’ 형식으로 입력하세요.")
-    if (n != null && base != null && n < base) Hint("목표 중량이 바벨 자체보다 가볍습니다.")
+    if (weights == null) Hint(gymString(R.string.plate_input_error))
+    if (n != null && base != null && n < base) Hint(gymString(R.string.under_barbell))
     if (result != null) {
         Label(if (result.total == n) "정확한 구성" else "목표 이하에서 가장 가까운 구성")
         val display = FitnessMath.display(result.total / 1000.0, unit)
-        LineItem("실제 총 중량", "${display.fmt(3)} $unit")
-        if (result.eachSide.isEmpty()) Hint("장착할 원판이 없습니다.")
-        result.eachSide.forEach { (grams, count) -> LineItem("좌 · 우 각각", "${(grams / 1000.0).fmt(3)} kg × $count") }
+        LineItem(gymString(R.string.actual_total), "${display.fmt(3)} $unit")
+        if (result.eachSide.isEmpty()) Hint(gymString(R.string.no_plates))
+        result.eachSide.forEach { (grams, count) -> LineItem(gymString(R.string.plates_per_side), "${(grams / 1000.0).fmt(3)} kg × $count") }
         Button(onClick = {
             record(mapOf("목표 중량" to target, "단위" to unit, "바벨 kg" to bar, "원판" to inventory),
                 mapOf("실제 중량" to "${display.fmt(3)} $unit", "한쪽 원판" to result.eachSide.toString()))
-        }) { Text("계산 저장") }
+        }) { Text(gymString(R.string.save_calculation)) }
     }
 }
 
@@ -177,18 +179,18 @@ private fun Calories(body: BodyRecord?, prefs: Map<String, String>, record: (Map
         weight = body.weightKg?.fmt(5).orEmpty()
         height = body.heightCm?.fmt(5) ?: height
         fat = body.fatPercent?.fmt(5).orEmpty()
-    }) { Text("최근 신체 기록 불러오기") }
+    }) { Text(gymString(R.string.use_latest_measurement)) }
     Choices(listOf("Mifflin-St Jeor", "Katch-McArdle", "측정 BMR"), method) { method = it }
-    Field("체중 (kg)", weight, { weight = it }, true)
-    if (method == "Katch-McArdle") Field("체지방률 (%)", fat, { fat = it }, true)
+    Field(gymString(R.string.body_weight_kg), weight, { weight = it }, true)
+    if (method == "Katch-McArdle") Field(gymString(R.string.fat_percent), fat, { fat = it }, true)
     if (method == "Mifflin-St Jeor") {
         Choices(listOf("남성", "여성"), sex) { sex = it }
-        Field("나이 (세)", age, { age = it }, true)
-        Field("키 (cm)", height, { height = it }, true)
+        Field(gymString(R.string.age_years), age, { age = it }, true)
+        Field(gymString(R.string.height_cm), height, { height = it }, true)
     }
-    Selector("활동계수", activity, listOf("1.2" to "1.2 · 활동 적음", "1.375" to "1.375 · 가벼운 활동",
+    Selector(gymString(R.string.activity_factor), activity, listOf("1.2" to "1.2 · 활동 적음", "1.375" to "1.375 · 가벼운 활동",
         "1.55" to "1.55 · 보통 활동", "1.725" to "1.725 · 활동 많음", "1.9" to "1.9 · 매우 활동적")) { activity = it }
-    Field("유지 대비 조정 (kcal, ±)", shift, { shift = it }, true)
+    Field(gymString(R.string.calorie_adjustment), shift, { shift = it }, true)
     val kg = weight.positive()
     val bmr = when (method) {
         "측정 BMR" -> body?.bmr?.takeIf { it > 0 }
@@ -199,18 +201,18 @@ private fun Calories(body: BodyRecord?, prefs: Map<String, String>, record: (Map
     val tdee = bmr?.times(activity.toDouble())
     val target = tdee?.let { daily -> shift.number()?.let { daily + it } }?.takeIf { it > 0 && it.isFinite() }
     LineItem("BMR", bmr?.let { "${it.fmt()} kcal" } ?: "—")
-    body?.bmr?.let { LineItem("최근 측정 BMR", "${it.fmt()} kcal") }
-    LineItem("유지 추정 (TDEE)", tdee?.let { "${it.fmt()} kcal" } ?: "—")
+    body?.bmr?.let { LineItem(gymString(R.string.recent_bmr), "${it.fmt()} kcal") }
+    LineItem(gymString(R.string.maintenance_tdee), tdee?.let { "${it.fmt()} kcal" } ?: "—")
     if (tdee != null) {
-        LineItem("감량 예시", "${(tdee - 200).coerceAtLeast(0.0).fmt()} kcal")
-        LineItem("증량 예시", "${(tdee + 300).fmt()} kcal")
+        LineItem(gymString(R.string.loss_sample), "${(tdee - 200).coerceAtLeast(0.0).fmt()} kcal")
+        LineItem(gymString(R.string.gain_sample), "${(tdee + 300).fmt()} kcal")
     }
-    LineItem("목표", target?.let { "${it.fmt()} kcal" } ?: "—")
-    Hint("계산값은 추정치이며 별도 운동 소비 칼로리를 더하지 않습니다.")
+    LineItem(gymString(R.string.goals), target?.let { "${it.fmt()} kcal" } ?: "—")
+    Hint(gymString(R.string.calorie_estimates))
     Button(onClick = {
         record(mapOf("공식" to method, "체중" to weight, "활동" to activity, "조정" to shift),
             mapOf("BMR" to requireNotNull(bmr), "TDEE" to requireNotNull(tdee), "목표 kcal" to requireNotNull(target)))
-    }, enabled = target != null) { Text("목표와 계산 저장") }
+    }, enabled = target != null) { Text(gymString(R.string.save_calorie_goal)) }
 }
 
 @Composable
@@ -229,17 +231,17 @@ private fun Macros(body: BodyRecord?, prefs: Map<String, String>, record: (Map<S
         }
         method = current
     }
-    Field("목표 열량 (kcal)", kcal, { kcal = it }, true)
+    Field(gymString(R.string.target_calories), kcal, { kcal = it }, true)
     if (method != "직접 비율") {
         if (body != null) TextButton(onClick = { weight = body.weightKg?.fmt(5).orEmpty(); fatPercent = body.fatPercent?.fmt(5).orEmpty() }) {
-            Text("최근 신체 기록 불러오기")
+            Text(gymString(R.string.use_latest_measurement))
         }
-        Field("체중 (kg)", weight, { weight = it }, true)
-        if (method == "제지방량 기준") Field("체지방률 (%)", fatPercent, { fatPercent = it }, true)
+        Field(gymString(R.string.body_weight_kg), weight, { weight = it }, true)
+        if (method == "제지방량 기준") Field(gymString(R.string.fat_percent), fatPercent, { fatPercent = it }, true)
     }
     Field(if (method == "직접 비율") "단백질 (%)" else "단백질 (g/kg)", protein, { protein = it }, true)
     Field(if (method == "직접 비율") "지방 (%)" else "지방 (g/kg)", fat, { fat = it }, true)
-    Field("하루 식사 횟수", meals, { meals = it }, true)
+    Field(gymString(R.string.meals_per_day), meals, { meals = it }, true)
     val energy = kcal.positive()
     val mass = weight.positive()?.let { kg ->
         if (method == "제지방량 기준") fatPercent.number()?.let { FitnessMath.leanMass(kg, it) } else kg
@@ -269,7 +271,7 @@ private fun Macros(body: BodyRecord?, prefs: Map<String, String>, record: (Map<S
         Button(onClick = {
             record(mapOf("열량" to energy, "기준" to method, "식사 횟수" to mealCount),
                 mapOf("단백질 g" to result.protein, "지방 g" to result.fat, "탄수화물 g" to result.carbs))
-        }) { Text("계산 저장") }
-    } else Hint("양의 식사 횟수와 입력값을 확인하세요. 단백질과 지방이 목표 열량을 넘을 수 없습니다.")
-    Hint("하루 목표와 한 끼 평균을 추정합니다.")
+        }) { Text(gymString(R.string.save_calculation)) }
+    } else Hint(gymString(R.string.macro_validation))
+    Hint(gymString(R.string.daily_meal_estimate))
 }

@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -53,14 +55,14 @@ internal fun HistoryHeader(title: String, back: (() -> Unit)? = null, actions: @
 internal fun HistoryConfirm(title: String, body: String, confirm: String,
     onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(body) },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(gymString(R.string.cancel)) } },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } })
 }
 
 @Composable
 internal fun HistoryError(message: String?, dismiss: () -> Unit) {
-    if (message != null) AlertDialog(onDismissRequest = dismiss, title = { Text("기록 확인") },
-        text = { Text(message) }, confirmButton = { TextButton(onClick = dismiss) { Text("확인") } })
+    if (message != null) AlertDialog(onDismissRequest = dismiss, title = { Text(gymString(R.string.check_history)) },
+        text = { Text(message) }, confirmButton = { TextButton(onClick = dismiss) { Text(gymString(R.string.confirm)) } })
 }
 
 internal fun clockLabel(row: Workout, options: HistoryOptions): String {
@@ -124,12 +126,12 @@ fun HistoryScreen(db: GymDatabase, onResumeWorkout: () -> Unit = {}, onFocusChan
         else -> {
             BackHandler(enabled = query != null) { query = null }
             Column(Modifier.fillMaxSize()) {
-                HistoryHeader("기록") {
-                    HistoryAction(if (query == null) "검색" else "검색 닫기") { query = if (query == null) "" else null }
-                    HistoryAction("＋ 추가") { editor = "new" }
+                HistoryHeader(gymString(R.string.history)) {
+                    HistoryAction(gymString(if (query == null) R.string.search else R.string.close_search)) { query = if (query == null) "" else null }
+                    HistoryAction(gymString(R.string.add)) { editor = "new" }
                 }
                 if (query != null) OutlinedTextField(query.orEmpty(), { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    label = { Text("전체 기간 · 제목 또는 종목명") }, singleLine = true)
+                    label = { Text(gymString(R.string.search_history)) }, singleLine = true)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
                     if (query == null) item {
                         val ym = YearMonth.parse(month)
@@ -147,7 +149,7 @@ fun HistoryScreen(db: GymDatabase, onResumeWorkout: () -> Unit = {}, onFocusChan
                             { muscles = !muscles })
                     }
                     if (shown.isEmpty()) item {
-                        Text(if (query != null) "검색 결과가 없습니다." else "운동 기록이 없습니다.",
+                        Text(gymString(if (query != null) R.string.no_search_results else R.string.history_empty),
                             Modifier.fillMaxWidth().padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     items(shown, key = { it.id }) { w ->
@@ -158,7 +160,7 @@ fun HistoryScreen(db: GymDatabase, onResumeWorkout: () -> Unit = {}, onFocusChan
                                 Text("${w.date}  ${clockLabel(w, options)} · ${w.elapsedMs / 60_000}분", fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            HistoryAction("더보기") { action = w.id }
+                            HistoryAction(gymString(R.string.more)) { action = w.id }
                         }
                         HorizontalDivider()
                     }
@@ -174,7 +176,7 @@ fun HistoryScreen(db: GymDatabase, onResumeWorkout: () -> Unit = {}, onFocusChan
             HistoryAction("운동기록 삭제") { remove = selected.id; action = null }
         } }, confirmButton = { HistoryAction("닫기") { action = null } })
     remove?.let { id ->
-        HistoryConfirm("운동기록 삭제", "휴지통에서 30일 동안 복원할 수 있습니다.", "휴지통으로", { remove = null }) {
+        HistoryConfirm(gymString(R.string.history_delete), gymString(R.string.trash_retention), gymString(R.string.move_to_trash), { remove = null }) {
             remove = null
             scope.launch {
                 try {

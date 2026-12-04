@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.training.rememberWrite
 
@@ -44,7 +46,7 @@ fun TrashScreen(db: GymDatabase, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         HistoryHeader("휴지통", onBack)
         LazyColumn {
-            if (entries.isEmpty()) item { Text("복원할 항목이 없습니다.", Modifier.padding(16.dp)) }
+            if (entries.isEmpty()) item { Text(gymString(R.string.trash_empty), Modifier.padding(16.dp)) }
             items(entries, key = { "${it.kind}-${it.id}" }) { item ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

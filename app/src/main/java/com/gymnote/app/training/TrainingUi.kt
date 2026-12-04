@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
     var value by remember(title, initial) { mutableStateOf(initial) }
     AlertDialog(onDismissRequest = close, title = { Text(title) },
         text = { OutlinedTextField(value, { value = it }, modifier = Modifier.fillMaxWidth()) },
-        confirmButton = { TextButton(onClick = { save(value.trim()) }, enabled = allowBlank || value.isNotBlank()) { Text("저장") } },
+        confirmButton = { TextButton(onClick = { save(value.trim()) }, enabled = allowBlank || value.isNotBlank()) { Text(gymString(R.string.save)) } },
         dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } })
 }
 
@@ -66,8 +66,8 @@ import kotlinx.coroutines.launch
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     error?.let {
-        AlertDialog(onDismissRequest = { error = null }, title = { Text("변경을 저장할 수 없습니다") },
-            text = { Text(it) }, confirmButton = { TextButton(onClick = { error = null }) { Text("확인") } })
+        AlertDialog(onDismissRequest = { error = null }, title = { Text(gymString(R.string.unable_to_save)) },
+            text = { Text(it) }, confirmButton = { TextButton(onClick = { error = null }) { Text(gymString(R.string.confirm)) } })
     }
     return remember(scope) { { block -> scope.launch {
         try { block() } catch (cancel: CancellationException) { throw cancel }

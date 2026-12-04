@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.metrics.FitnessMath
 import com.gymnote.app.ui.LocalOptions
@@ -215,11 +217,11 @@ internal fun WorkoutEntry(
                 if (options["showNotes"] != "false") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = { pinnedVisible = !pinnedVisible }) { Text(if (pinnedVisible) "⌄ 메모" else "› 메모") }
-                        TextButton(onClick = { noteOpen = true }) { Text("메모 보기") }
+                        TextButton(onClick = { noteOpen = true }) { Text(gymString(R.string.show_notes)) }
                     }
                     if (pinnedVisible) {
                         val pinned = exerciseNotes.filter { it.pinned }
-                        if (pinned.isEmpty()) Text("고정한 메모가 없습니다", style = MaterialTheme.typography.bodySmall)
+                        if (pinned.isEmpty()) Text(gymString(R.string.no_pinned_notes), style = MaterialTheme.typography.bodySmall)
                         pinned.forEach { Text(it.text.ifBlank { "첨부 메모" }, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
@@ -250,9 +252,9 @@ internal fun WorkoutEntry(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("세트", Modifier.weight(.7f), style = MaterialTheme.typography.labelMedium)
+                    Text(gymString(R.string.set), Modifier.weight(.7f), style = MaterialTheme.typography.labelMedium)
                     Text(unit.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                    Text("회", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text(gymString(R.string.reps_short), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                     Text(if (isLive) "완료" else "", Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.width(48.dp))
                 }
@@ -300,20 +302,20 @@ internal fun WorkoutEntry(
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { write { edits.addSet(item.id) } }, enabled = editable) { Text("＋ 세트 추가") }
+                    TextButton(onClick = { write { edits.addSet(item.id) } }, enabled = editable) { Text(gymString(R.string.more_sets)) }
                     if (workout.status == "ACTIVE") TextButton(onClick = {
                         write { repo.completeExercise(current, restSeconds); navigateAfterCompletion() }
-                    }, enabled = sets.any { !it.done }) { Text("✓ 모두 완료") }
+                    }, enabled = sets.any { !it.done }) { Text(gymString(R.string.complete_all)) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = previous, enabled = allItems.firstOrNull()?.id != current) { Text("‹ 이전 운동") }
+                    TextButton(onClick = previous, enabled = allItems.firstOrNull()?.id != current) { Text(gymString(R.string.previous_exercise)) }
                     TextButton(onClick = { advance(false) }) {
                         Text(if (allItems.lastOrNull()?.id == current) "목록으로 ›" else "다음 운동 ›")
                     }
                 }
                 if (options["showStats"] != "false" && isLive && fieldId == null) {
                     HorizontalDivider()
-                    Text("현재 기록", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+                    Text(gymString(R.string.current_record), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         listOf("1RM 최대" to displayWeight(maxRep, unit), "최대 중량" to displayWeight(maxWeight, unit),
                             "총 볼륨" to displayWeight(volume.toLong(), unit), "총 횟수" to done.sumOf { it.reps ?: 0 }.toString()
@@ -331,7 +333,7 @@ internal fun WorkoutEntry(
         val step = options["stepMg:${item.exerciseId}"]?.toLongOrNull()
         if (field != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { directInput = true }) { Text("직접 입력") }
+                TextButton(onClick = { directInput = true }) { Text(gymString(R.string.direct_entry)) }
             }
             WorkoutKeypad(
                 fieldWeight, options, keyAmounts(options, fieldWeight, displayWeight(step, unit).toDoubleOrNull()),
@@ -347,7 +349,7 @@ internal fun WorkoutEntry(
             )
         } else {
             if (workout.status == "ACTIVE" && sets.firstOrNull { !it.done }?.let { it.startedAt == null } == true) {
-                TextButton(onClick = { write { repo.markNextSetStarted(workout.id, item.id) } }) { Text("다음 세트 시작") }
+                TextButton(onClick = { write { repo.markNextSetStarted(workout.id, item.id) } }) { Text(gymString(R.string.next_set_start)) }
             }
             if (restMs != null && (!overtime || options["timerOvertime"] != "false")) {
                 RestControls(workout, restMs, { expandedTimer = true }) { operation, amount ->
@@ -367,13 +369,13 @@ internal fun WorkoutEntry(
 
     if (showMenu) Options(item.nameKo, { showMenu = false }) {
         PickLine("단위 변경 ($unit)", { unit = if (unit == "kg") "lb" else "kg"; fieldId = null; showMenu = false })
-        PickLine("운동 메모", { showMenu = false; noteOpen = true })
-        PickLine("운동별 휴식 시간", { showMenu = false; detailSet = item.id to "exerciseRest" })
-        PickLine("목표 반복과 증감 단위", { showMenu = false; configureTarget = true })
+        PickLine(gymString(R.string.workout_note), { showMenu = false; noteOpen = true })
+        PickLine(gymString(R.string.rest_by_exercise), { showMenu = false; detailSet = item.id to "exerciseRest" })
+        PickLine(gymString(R.string.rep_and_step_targets), { showMenu = false; configureTarget = true })
         if (options["showPlates"] != "false" && workout.gymId != null && item.equipment == "바벨") {
-            PickLine("원판 구성", { showMenu = false; showPlates = true })
+            PickLine(gymString(R.string.plate_setup), { showMenu = false; showPlates = true })
         }
-        PickLine("운동 추가", { showMenu = false; add() })
+        PickLine(gymString(R.string.add_exercise), { showMenu = false; add() })
         if (isLive) PickLine(if (workout.status == "PAUSED") "재개" else "일시정지", {
             fieldId = null
             showMenu = false
@@ -385,18 +387,18 @@ internal fun WorkoutEntry(
             listOf("세트 타입" to "type", "그립 타입" to "grip",
                 (if (options["useRir"] == "true") "RIR" else "RPE") to "rpe", "세트별 휴식 타이머" to "rest")
                 .forEach { (label, mode) -> PickLine(label, { setMenu = null; detailSet = row.id to mode }) }
-            PickLine("세트 삭제", { setMenu = null; deleteSet = row })
-            PickLine("이전 세트 추가", { setMenu = null; write { edits.addSet(item.id, row.id) } })
+            PickLine(gymString(R.string.delete_set), { setMenu = null; deleteSet = row })
+            PickLine(gymString(R.string.copy_previous_set), { setMenu = null; write { edits.addSet(item.id, row.id) } })
         }
     }
     deleteSet?.let { row ->
-        Confirm("세트 삭제", "이 세트의 입력값을 삭제하시겠습니까?", { deleteSet = null }, {
+        Confirm(gymString(R.string.delete_set), "이 세트의 입력값을 삭제하시겠습니까?", { deleteSet = null }, {
             deleteSet = null
             remove(row)
         }, "삭제")
     }
     if (expandedTimer && restMs != null) AlertDialog(
-        onDismissRequest = { expandedTimer = false }, title = { Text("휴식 시간") },
+        onDismissRequest = { expandedTimer = false }, title = { Text(gymString(R.string.rest_time)) },
         text = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
@@ -417,10 +419,10 @@ internal fun WorkoutEntry(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { expandedTimer = false }) { Text("최소화") } }
+        confirmButton = { TextButton(onClick = { expandedTimer = false }) { Text(gymString(R.string.minimize)) } }
     )
     if (error.isNotBlank()) AlertDialog(onDismissRequest = { error = "" }, text = { Text(error) },
-        confirmButton = { TextButton(onClick = { error = "" }) { Text("확인") } })
+        confirmButton = { TextButton(onClick = { error = "" }) { Text(gymString(R.string.confirm)) } })
     if (noteOpen) ExerciseNotes(repo.db, item.exerciseId, exerciseNotes, options["noteHelpClosed"] != "true") { noteOpen = false }
     bulkDialog?.let { (row, weight) ->
         Options(if (weight) "중량 변경 범위" else "횟수 변경 범위", { bulkDialog = null }) {
@@ -442,9 +444,9 @@ internal fun WorkoutEntry(
         val gym = gyms.find { it.id == workout.gymId }
         val target = field?.weightMg ?: sets.firstNotNullOfOrNull { it.weightMg }
         val plates = if (gym != null && target != null) plateLoad(target, gym) else null
-        AlertDialog(onDismissRequest = { showPlates = false }, title = { Text("원판 구성") }, text = {
+        AlertDialog(onDismissRequest = { showPlates = false }, title = { Text(gymString(R.string.plate_setup)) }, text = {
             Column {
-                if (plates == null) Text("장소의 바벨·원판과 세트 중량을 확인하세요.")
+                if (plates == null) Text(gymString(R.string.check_plate_settings))
                 else {
                     Text("실제 중량 ${displayWeight(plates.total * 1000L, unit)} $unit")
                     plates.eachSide.forEach { (grams, count) ->
@@ -452,11 +454,11 @@ internal fun WorkoutEntry(
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = { showPlates = false }) { Text("닫기") } })
+        }, confirmButton = { TextButton(onClick = { showPlates = false }) { Text(gymString(R.string.close)) } })
     }
-    if (tips) AlertDialog(onDismissRequest = { tips = false }, title = { Text("기록 팁") },
-        text = { Text("중량과 횟수를 입력하고 완료를 체크하세요. 세트 번호를 누르면 세트 타입을 변경할 수 있습니다.") },
-        confirmButton = { TextButton(onClick = { tips = false }) { Text("닫기") } })
+    if (tips) AlertDialog(onDismissRequest = { tips = false }, title = { Text(gymString(R.string.logging_tips)) },
+        text = { Text(gymString(R.string.logging_tip_instructions)) },
+        confirmButton = { TextButton(onClick = { tips = false }) { Text(gymString(R.string.close)) } })
     detailSet?.let { (id, mode) ->
         val row = sets.find { it.id == id }
         if (mode == "exerciseRest") RestSetting("운동별 휴식 시간", item.restSeconds, { detailSet = null }) { value ->
@@ -501,8 +503,8 @@ private fun DirectSetInput(initial: String, weight: Boolean, close: () -> Unit, 
                 keyboardOptions = KeyboardOptions(keyboardType = if (weight) KeyboardType.Decimal else KeyboardType.Number))
             LaunchedEffect(Unit) { requester.requestFocus() }
         },
-        confirmButton = { TextButton(onClick = { save(value) }, enabled = validSetNumber(value, weight, final = true)) { Text("저장") } },
-        dismissButton = { TextButton(onClick = close) { Text("취소") } })
+        confirmButton = { TextButton(onClick = { save(value) }, enabled = validSetNumber(value, weight, final = true)) { Text(gymString(R.string.save)) } },
+        dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } })
 }
 
 private fun restLabel(ms: Long): String {

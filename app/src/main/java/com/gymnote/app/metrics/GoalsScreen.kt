@@ -7,6 +7,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.optionLabel
+import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.training.Confirm
 import java.time.LocalDate
@@ -36,28 +39,28 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
         goals.associate { goal -> goal.id to progressFor(goal, inputs) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Label("목표")
-        if (!compact) TextButton(onClick = { editing = "new" }) { Text("＋ 추가") }
+        Label(gymString(R.string.goals))
+        if (!compact) TextButton(onClick = { editing = "new" }) { Text(gymString(R.string.add)) }
     }
-    if (goals.isEmpty()) Hint("저장된 목표가 없습니다.")
+    if (goals.isEmpty()) Hint(gymString(R.string.goal_empty))
     val visible = if (compact) goals.filter { it.achievedAt == null }.take(3) else goals
     visible.forEach { goal ->
         val (number, met) = counts[goal.id] ?: GoalProgress()
         val inverted = goal.isUpperLimit()
         val ratio = if (number == null) 0f else (if (inverted) goal.target / number.coerceAtLeast(.01) else number / goal.target)
             .toFloat().coerceIn(0f, 1f)
-        val label = goal.displayName()
-        LineItem(label, if (met) "달성" else "${number?.fmt() ?: "—"} / ${goal.target.fmt()}")
+        val label = if (goal.metric == "사용자 지정") goal.displayName() else optionLabel(goal.metric)
+        LineItem(label, if (met) gymString(R.string.goal_met) else "${number?.fmt() ?: "—"} / ${goal.target.fmt()}")
         LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth())
         Hint("${goal.startDate} ~ ${goal.endDate}")
         if (!compact) {
             if (goal.achievedAt != null) {
                 val day = java.time.Instant.ofEpochMilli(goal.achievedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                Hint("최초 달성 $day")
+                Hint(gymString(R.string.first_achieved, day.toString()))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { editing = goal.id }) { Text("편집") }
-                TextButton(onClick = { remove = goal }) { Text("삭제") }
+                TextButton(onClick = { editing = goal.id }) { Text(gymString(R.string.edit)) }
+                TextButton(onClick = { remove = goal }) { Text(gymString(R.string.delete)) }
             }
         }
     }
@@ -68,9 +71,9 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
         }
     }
     remove?.let { goal ->
-        Confirm("목표 삭제", "목표를 삭제하시겠습니까?", { remove = null }, {
+        Confirm(gymString(R.string.delete_goal), gymString(R.string.confirm_goal_delete), { remove = null }, {
             write { dao.deleteGoal(goal.id); remove = null }
-        }, "삭제")
+        }, gymString(R.string.delete))
     }
 }
 
@@ -89,17 +92,17 @@ private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> 
     val n = target.positive()
     val valid = n != null && startDate != null && endDate != null && startDate <= endDate &&
         (metric != "종목 중량" || source.isNotBlank()) && (metric != "사용자 지정" || customTitle.trim().isNotBlank())
-    AlertDialog(onDismissRequest = close, title = { Text("목표") }, text = {
+    AlertDialog(onDismissRequest = close, title = { Text(gymString(R.string.goals)) }, text = {
         Column {
-            Selector("종류", metric, goalTypes.map { it to it }) { metric = it }
-            if (metric == "종목 중량") Selector("종목", source, exercises.map { it.id to it.nameKo }) { source = it }
+            Selector(gymString(R.string.type), metric, goalTypes.map { it to optionLabel(it) }) { metric = it }
+            if (metric == "종목 중량") Selector(gymString(R.string.movement), source, exercises.map { it.id to it.nameKo }) { source = it }
             if (metric == "사용자 지정") {
-                Field("목표 이름", customTitle, { customTitle = it })
-                Field("현재 값 (선택)", customValue, { customValue = it }, true)
+                Field(gymString(R.string.goal_name), customTitle, { customTitle = it })
+                Field(gymString(R.string.current_value), customValue, { customValue = it }, true)
             }
-            Field("목표 값", target, { target = it }, true)
-            Field("시작일 (YYYY-MM-DD)", first, { first = it })
-            Field("종료일 (YYYY-MM-DD)", last, { last = it })
+            Field(gymString(R.string.target_value), target, { target = it }, true)
+            Field(gymString(R.string.start_date), first, { first = it })
+            Field(gymString(R.string.end_date), last, { last = it })
         }
     }, confirmButton = { TextButton(enabled = valid, onClick = {
         val scope = when (metric) {
@@ -114,5 +117,5 @@ private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> 
                     (metric != "종목 중량" || existing.scope == scope)
             })
         save(value)
-    }) { Text("저장") } }, dismissButton = { TextButton(onClick = close) { Text("취소") } })
+    }) { Text(gymString(R.string.save)) } }, dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } })
 }

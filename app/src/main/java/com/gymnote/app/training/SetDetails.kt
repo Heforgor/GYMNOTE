@@ -10,6 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.WorkoutSet
 
 internal val setTypes = listOf("일반", "웜업", "컴파운드", "슈퍼", "트라이", "드랍", "암랩", "실패", "보조")
@@ -44,8 +46,8 @@ internal fun SetDetails(row: WorkoutSet, mode: String, rir: Boolean, close: () -
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = close) { Text("취소") }
-                    TextButton(onClick = { apply { it.copy(rpe = level) } }) { Text("확인") }
+                    TextButton(onClick = close) { Text(gymString(R.string.cancel)) }
+                    TextButton(onClick = { apply { it.copy(rpe = level) } }) { Text(gymString(R.string.confirm)) }
                 }
             }
         }
@@ -63,15 +65,15 @@ internal fun RestSetting(title: String, initial: Int?, close: () -> Unit, save: 
         onDismissRequest = close, title = { Text(title) },
         text = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                TextButton(onClick = { raw = ((count ?: 60) + 10).coerceAtMost(600).toString() }) { Text("＋ 10초") }
+                TextButton(onClick = { raw = ((count ?: 60) + 10).coerceAtMost(600).toString() }) { Text(gymString(R.string.rest_plus_10)) }
                 OutlinedTextField(raw, { if (it.length <= 3 && it.all(Char::isDigit)) raw = it },
-                    Modifier.width(110.dp), suffix = { Text("초") }, singleLine = true,
+                    Modifier.width(110.dp), suffix = { Text(gymString(R.string.seconds)) }, singleLine = true,
                     isError = count == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                TextButton(onClick = { raw = ((count ?: 60) - 10).coerceAtLeast(0).toString() }) { Text("− 10초") }
-                TextButton(onClick = { save(null) }) { Text("기본 시간 사용") }
+                TextButton(onClick = { raw = ((count ?: 60) - 10).coerceAtLeast(0).toString() }) { Text(gymString(R.string.rest_minus_10)) }
+                TextButton(onClick = { save(null) }) { Text(gymString(R.string.use_default_rest)) }
             }
         },
-        confirmButton = { TextButton(onClick = { save(count) }, enabled = count != null) { Text("확인") } },
-        dismissButton = { TextButton(onClick = close) { Text("취소") } }
+        confirmButton = { TextButton(onClick = { save(count) }, enabled = count != null) { Text(gymString(R.string.confirm)) } },
+        dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } }
     )
 }

@@ -24,6 +24,8 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.preferences.PrefAction
@@ -78,7 +80,7 @@ internal fun DriveBackup(
             status("Google Drive 연결을 취소했습니다.")
         }
     }
-    if (client == null) PrefAction("Google Drive 백업 권한 연결", "", if (disabled || busy) null else { {
+    if (client == null) PrefAction(gymString(R.string.drive_connect), "", if (disabled || busy) null else { {
         write {
             busy = true
             try {
@@ -89,26 +91,26 @@ internal fun DriveBackup(
             } finally { busy = false }
         }
     } }) else {
-        PrefAction("Drive 앱 폴더에 백업", "", if (disabled || busy) null else { { upload = true } })
-        PrefAction("Drive 백업 이력 및 복원", "", if (disabled || busy) null else { {
+        PrefAction(gymString(R.string.backup_to_drive_folder), "", if (disabled || busy) null else { { upload = true } })
+        PrefAction(gymString(R.string.drive_archive_history), "", if (disabled || busy) null else { {
             write {
                 busy = true
                 try { files = requireNotNull(client).listBackups(); chooseFile = true }
                 finally { busy = false }
             }
         } })
-        PrefAction("이 세션에서 연결 해제", "", if (busy) null else { { client = null; files = emptyList() } })
+        PrefAction(gymString(R.string.drive_disconnect), "", if (busy) null else { { client = null; files = emptyList() } })
     }
     if (!options[DRIVE_FOLDER].isNullOrBlank()) {
-        PrefToggle("Drive에도 자동 백업", options["_device:driveAuto"] == "true") { enabled ->
+        PrefToggle(gymString(R.string.drive_auto), options["_device:driveAuto"] == "true") { enabled ->
             write { db.dao().save(Setting("_device:driveAuto", enabled.toString())) }
         }
-        if (options["_device:driveAuto"] == "true") PrefToggle("Wi-Fi 전용", options["_device:driveWifiOnly"] != "false") { enabled ->
+        if (options["_device:driveAuto"] == "true") PrefToggle(gymString(R.string.wifi_only), options["_device:driveWifiOnly"] != "false") { enabled ->
             write { db.dao().save(Setting("_device:driveWifiOnly", enabled.toString())) }
         }
     }
     options["_device:driveResult"]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    if (upload) Confirm("Google Drive에 백업", "운동·신체 기록과 사진, 사용자 음성이 포함된 ZIP을 Drive의 GYMNOTE 폴더에 저장하시겠습니까?",
+    if (upload) Confirm(gymString(R.string.backup_to_drive), "운동·신체 기록과 사진, 사용자 음성이 포함된 ZIP을 Drive의 GYMNOTE 폴더에 저장하시겠습니까?",
         { upload = false }, {
             upload = false
             write {
@@ -126,8 +128,8 @@ internal fun DriveBackup(
                 } finally { temp.delete(); busy = false }
             }
         }, "Drive에 저장")
-    if (chooseFile) Options("Google Drive 백업", { if (!busy) chooseFile = false }) {
-        if (files.isEmpty()) Text("GYMNOTE 폴더에 백업이 없습니다.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+    if (chooseFile) Options(gymString(R.string.drive_backup), { if (!busy) chooseFile = false }) {
+        if (files.isEmpty()) Text(gymString(R.string.no_drive_backups), Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
         files.forEach { item -> PrefAction(item.name, "${item.size / 1024} KB", if (busy) null else { {
             write {
                 val source = requireNotNull(client)

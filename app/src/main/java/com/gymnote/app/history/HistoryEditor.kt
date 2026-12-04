@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.training.ExercisePicker
 import com.gymnote.app.training.Options
@@ -84,19 +86,19 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     OutlinedTextField(value.row.title, { title -> draft = value.copy(row = value.row.copy(title = title)) },
-                        Modifier.fillMaxWidth(), label = { Text("운동 이름") }, singleLine = true, enabled = !saving)
+                        Modifier.fillMaxWidth(), label = { Text(gymString(R.string.workout_name)) }, singleLine = true, enabled = !saving)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         OutlinedTextField(value.date, { draft = value.copy(date = it) }, Modifier.weight(1.3f),
-                            label = { Text("날짜") }, singleLine = true, enabled = !saving)
+                            label = { Text(gymString(R.string.date)) }, singleLine = true, enabled = !saving)
                         OutlinedTextField(value.time, { draft = value.copy(time = it) }, Modifier.weight(1f),
                             label = { Text("HH:mm") }, singleLine = true, enabled = !saving)
                         OutlinedTextField(value.minutes, { draft = value.copy(minutes = it) }, Modifier.weight(1f),
-                            label = { Text("분") }, singleLine = true, enabled = !saving,
+                            label = { Text(gymString(R.string.minutes)) }, singleLine = true, enabled = !saving,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
                     RatingRow(value.row.rating, !saving) { draft = value.copy(row = value.row.copy(rating = it)) }
                     OutlinedTextField(value.row.memo, { memo -> draft = value.copy(row = value.row.copy(memo = memo)) },
-                        Modifier.fillMaxWidth(), label = { Text("운동 메모") }, maxLines = 4, enabled = !saving)
+                        Modifier.fillMaxWidth(), label = { Text(gymString(R.string.workout_note)) }, maxLines = 4, enabled = !saving)
                 }
                 items(value.exercises, key = { it.row.id }) { item ->
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -107,8 +109,8 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                             TextButton(onClick = { menu = true }, enabled = !saving) { Text("•••") }
                         }
                         if (menu) Options(item.row.nameKo, { menu = false }) {
-                            PickLine("대체", { menu = false; replace = item.row.id; picker = true })
-                            PickLine("제거", {
+                            PickLine(gymString(R.string.replace), { menu = false; replace = item.row.id; picker = true })
+                            PickLine(gymString(R.string.remove), {
                                 menu = false
                                 draft = value.copy(exercises = value.exercises.filterNot { it.row.id == item.row.id })
                             })
@@ -127,7 +129,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                                     Modifier.weight(1f), label = { Text(unit) }, singleLine = true, enabled = !saving,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                                 OutlinedTextField(set.reps, { next -> updateSet(set.row.id) { it.copy(reps = next) } },
-                                    Modifier.weight(1f), label = { Text("회") }, singleLine = true, enabled = !saving,
+                                    Modifier.weight(1f), label = { Text(gymString(R.string.reps_short)) }, singleLine = true, enabled = !saving,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                                 Checkbox(set.row.done, { done -> updateSet(set.row.id) { it.copy(row = it.row.copy(done = done)) } },
                                     enabled = !saving)
@@ -136,10 +138,10 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                             }
                         }
                         TextButton(onClick = { replaceItem(item.copy(sets = item.sets + newSet(item.row.id, unit))) },
-                            enabled = !saving) { Text("＋ 세트 추가") }
+                            enabled = !saving) { Text(gymString(R.string.more_sets)) }
                     }
                 }
-                item { TextButton(onClick = { replace = null; picker = true }, enabled = !saving) { Text("＋ 운동 추가") } }
+                item { TextButton(onClick = { replace = null; picker = true }, enabled = !saving) { Text(gymString(R.string.add_exercises)) } }
             }
         }
     }
@@ -153,12 +155,12 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                 })
                 editingSet = null
             }
-            if (mode == "menu") Options("세트 수정", { editingSet = null }) {
+            if (mode == "menu") Options(gymString(R.string.edit_set), { editingSet = null }) {
                 listOf("세트 타입" to "type", "그립 타입" to "grip", "RPE" to "rpe", "목표 휴식" to "rest")
                     .forEach { (label, option) ->
                         PickLine(label, { editingSet = Triple(itemId, rowId, option) })
                     }
-                PickLine("삭제", { update(item.sets.filterNot { it.row.id == rowId }) })
+                PickLine(gymString(R.string.delete), { update(item.sets.filterNot { it.row.id == rowId }) })
             } else SetDetails(row.row, mode, false, { editingSet = null }) { edit ->
                 update(item.sets.map { if (it.row.id == rowId) it.copy(row = edit(it.row)) else it })
             }

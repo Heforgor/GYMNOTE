@@ -260,7 +260,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         text = {
             val legal = remember { context.assets.open("licenses/Pretendard-OFL.txt").bufferedReader().use { it.readText() } }
             Text(legal, Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
-        }, confirmButton = { TextButton(onClick = { license = false }) { Text("닫기") } })
+        }, confirmButton = { TextButton(onClick = { license = false }) { Text(gymString(R.string.close)) } })
 }
 
 @Composable
@@ -366,11 +366,11 @@ private fun KeyboardPreferences(options: Map<String, String>, save: (String, Str
             Slider(height, { height = it }, valueRange = 44f..64f, steps = 19,
                 onValueChangeFinished = { save("keyHeight", height.toInt().toString()) })
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(weight, { weight = true }, label = { Text("중량") })
-                FilterChip(!weight, { weight = false }, label = { Text("횟수") })
+                FilterChip(weight, { weight = true }, label = { Text(gymString(R.string.load_weight)) })
+                FilterChip(!weight, { weight = false }, label = { Text(gymString(R.string.repetition_count)) })
             }
-            PrefAction("작은 증감 값", labelAmount(amounts.small)) { change("keySmall$suffix") }
-            PrefAction("큰 증감 값", labelAmount(amounts.large)) { change("keyLarge$suffix") }
+            PrefAction(gymString(R.string.small_step), labelAmount(amounts.small)) { change("keySmall$suffix") }
+            PrefAction(gymString(R.string.large_step), labelAmount(amounts.large)) { change("keyLarge$suffix") }
         }
         WorkoutKeypad(weight, options + ("keyHeight" to height.toInt().toString()), amounts)
     }

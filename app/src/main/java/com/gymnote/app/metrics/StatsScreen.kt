@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.training.MuscleMap
 import com.gymnote.app.training.muscles
@@ -33,10 +35,10 @@ fun StatsScreen(db: GymDatabase) {
         lifts(workouts, moves, sets, prefs["includeWarmup"] == "true", prefs["includeDrop"] != "false")
     }
     Page {
-        Heading("통계")
+        Heading(gymString(R.string.statistics))
         Choices(listOf("종합", "종목별", "근육별", "최고기록"), sub) { save { dao.save(Setting("statsTab", it)) } }
         val period = PeriodControl(db, prefs, "stats", "이번 주")
-        if (gyms.isNotEmpty()) Selector("장소", place, listOf("" to "전체 통합") + gyms.map { it.id to it.name }) {
+        if (gyms.isNotEmpty()) Selector(gymString(R.string.gym), place, listOf("" to gymString(R.string.all_gyms)) + gyms.map { it.id to it.name }) {
             save { dao.save(Setting("statsPlace", it)) }
         }
         val located = remember(all, place) { all.filter { place.isEmpty() || it.workout.gymId == place } }
@@ -47,20 +49,20 @@ fun StatsScreen(db: GymDatabase) {
         val unitValue = { kg: Double -> FitnessMath.display(kg, unit) }
         when (sub) {
             "종합" -> {
-                Label("운동 요약")
-                LineItem("운동 횟수", "${sessions.size}회")
-                LineItem("출석", "${sessions.map { it.date }.distinct().size}일")
-                LineItem("운동 시간", "${sessions.sumOf { it.elapsedMs } / 60000}분")
-                LineItem("완료 세트 · 반복", "${rows.size}세트 · ${rows.sumOf { (it.set.reps ?: 0).toLong() }}회")
+                Label(gymString(R.string.workout_summary))
+                LineItem(gymString(R.string.workout_count), "${sessions.size}회")
+                LineItem(gymString(R.string.attendance), "${sessions.map { it.date }.distinct().size}일")
+                LineItem(gymString(R.string.workout_duration), "${sessions.sumOf { it.elapsedMs } / 60000}분")
+                LineItem(gymString(R.string.completed_sets_reps), "${rows.size}세트 · ${rows.sumOf { (it.set.reps ?: 0).toLong() }}회")
                 val volume = rows.sumOf { it.volume }
-                LineItem("총 볼륨", "${unitValue(volume).fmt()} $unit")
+                LineItem(gymString(R.string.training_volume), "${unitValue(volume).fmt()} $unit")
                 if (prefs["comparePeriod"] != "false") period.preceding()?.let { previous ->
                     val prior = located.filter { it.workout.date in previous }.sumOf { it.volume }
-                    LineItem("직전 같은 기간 대비 볼륨", if (prior > 0) "${((volume / prior - 1) * 100).fmt()}%" else "비교 기록 없음")
+                    LineItem(gymString(R.string.previous_volume), if (prior > 0) "${((volume / prior - 1) * 100).fmt()}%" else "비교 기록 없음")
                 }
                 val days = rows.groupBy { it.workout.date }.toSortedMap()
                 Trend("날짜별 볼륨", days.map { it.key to unitValue(it.value.sumOf { lift -> lift.volume }) }, unit, true)
-                if (sessions.isEmpty()) Hint("선택한 기간에 완료한 운동이 없습니다.")
+                if (sessions.isEmpty()) Hint(gymString(R.string.period_workouts_empty))
                 HorizontalDivider()
                 GoalSummary(db, compact = true)
             }
@@ -68,17 +70,17 @@ fun StatsScreen(db: GymDatabase) {
                 val groups = rows.groupBy { it.key }
                 var selected by remember { mutableStateOf("") }
                 val key = selected.takeIf { it in groups } ?: groups.keys.firstOrNull()
-                if (key == null) { Hint("선택한 기간에 완료한 세트가 없습니다."); return@Page }
-                Selector("종목 · 중량 방식", key, groups.map { it.key to "${it.value.first().movement.nameKo} · ${it.value.first().movement.weightMode}" }) { selected = it }
+                if (key == null) { Hint(gymString(R.string.period_sets_empty)); return@Page }
+                Selector(gymString(R.string.movement_weight_mode), key, groups.map { it.key to "${it.value.first().movement.nameKo} · ${it.value.first().movement.weightMode}" }) { selected = it }
                 val selectedRows = groups.getValue(key)
                 val days = selectedRows.groupBy { it.workout.date }.toSortedMap()
                 val max = selectedRows.mapNotNull { it.kg }.maxOrNull()
                 val rm = selectedRows.mapNotNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, formula) }.maxOrNull()
-                LineItem("실제 최대 중량", max?.let { "${unitValue(it).fmt()} $unit" } ?: "—")
+                LineItem(gymString(R.string.actual_max), max?.let { "${unitValue(it).fmt()} $unit" } ?: "—")
                 LineItem("예상 1RM · $formula", rm?.let { "${unitValue(it).fmt()} $unit" } ?: "—")
-                LineItem("누적 볼륨", "${unitValue(selectedRows.sumOf { it.volume }).fmt()} $unit")
-                LineItem("세트 · 반복", "${selectedRows.size}세트 · ${selectedRows.sumOf { it.set.reps ?: 0 }}회")
-                LineItem("평균 RPE", selectedRows.mapNotNull { it.set.rpe }.takeIf { it.isNotEmpty() }?.average()?.fmt() ?: "—")
+                LineItem(gymString(R.string.cumulative_volume), "${unitValue(selectedRows.sumOf { it.volume }).fmt()} $unit")
+                LineItem(gymString(R.string.sets_reps), "${selectedRows.size}세트 · ${selectedRows.sumOf { it.set.reps ?: 0 }}회")
+                LineItem(gymString(R.string.avg_rpe), selectedRows.mapNotNull { it.set.rpe }.takeIf { it.isNotEmpty() }?.average()?.fmt() ?: "—")
                 Trend("최대 중량 추이", days.map { it.key to it.value.mapNotNull { row -> row.kg }.maxOrNull()?.let(unitValue) }, unit)
                 Trend("세트 볼륨 합계", days.map { it.key to unitValue(it.value.sumOf { row -> row.volume }) }, unit, true)
             }
@@ -86,14 +88,14 @@ fun StatsScreen(db: GymDatabase) {
             "최고기록" -> {
                 val records = remember(located, formula, period) { accomplishments(located, formula).filter { it.date in period } }
                 var limit by remember(period, place) { mutableIntStateOf(40) }
-                Label("최고기록 이력")
-                if (records.isEmpty()) Hint("선택한 기간에 갱신한 최고기록이 없습니다.")
+                Label(gymString(R.string.pr_history))
+                if (records.isEmpty()) Hint(gymString(R.string.no_pr_in_period))
                 records.take(limit).forEach {
                     LineItem(it.name, if (it.unit == "kg") "${unitValue(it.value).fmt()} $unit" else "${it.value.fmt()} ${it.unit}")
                     Hint("${it.date} · ${it.metric}")
                     HorizontalDivider()
                 }
-                if (records.size > limit) TextButton(onClick = { limit += 40 }) { Text("이전 기록 더보기") }
+                if (records.size > limit) TextButton(onClick = { limit += 40 }) { Text(gymString(R.string.earlier_records)) }
             }
         }
     }
@@ -111,7 +113,7 @@ private fun MuscleStats(rows: List<Lift>, unit: String, secondary: Boolean) {
         val daily = rows.filter { it.workout.date == day }
         val prime = daily.flatMap { muscles(it.movement.primaryMuscle) }.toSet()
         val assist = if (secondary) daily.flatMap { muscles(it.movement.secondaryMuscle) }.toSet() else emptySet()
-        Label("날짜별 사용 근육")
+        Label(gymString(R.string.muscles_by_date))
         MuscleMap(prime, assist)
         Hint(day)
         if (days.size > 1) Slider(position, { position = it }, valueRange = 0f..days.lastIndex.toFloat(),
@@ -124,7 +126,7 @@ private fun MuscleStats(rows: List<Lift>, unit: String, secondary: Boolean) {
                 .split(',', '/', '·').map { it.trim() }.filter { it.isNotEmpty() }.distinct().map { it to lift }
         }.groupBy({ it.first }, { it.second }).toSortedMap()
     }
-    if (groups.isEmpty()) { Hint("표시할 근육 기록이 없습니다."); return }
+    if (groups.isEmpty()) { Hint(gymString(R.string.no_muscle_data)); return }
     val points = groups.map { it.key to it.value.size }
     if (points.size >= 3) {
         val accent = MaterialTheme.colorScheme.primary
