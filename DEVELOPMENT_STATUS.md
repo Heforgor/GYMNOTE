@@ -131,3 +131,6 @@
 - 사용자 승인 범위에 맞춰 운동 메타데이터·설명과 원본 MIT 고지를 APK에 동봉한다. 원본은 `7455efae41b330c265e7cd4b78dfa848e7ce5ebd`의 `data/exercises.json`을 직접 내려받아 SHA-256으로 검증한다. 외부 운동 사진·영상·GIF의 권리는 아직 미확인이다.
 - 기본 카탈로그 1,324종, 원본 분류 기준 유산소 29종, 기존 종목 80종을 구분한다. 새 ID는 `exercises-dataset:<원본 ID>`로 저장하며 이전 종목 ID는 그대로 쓴다. Room 스키마 변경 없이 필요한 카탈로그 행을 등록한다.
 - 한국어는 공통 사전과 종목별 예외표로 일괄 생성했다. 자주 쓰는 용어·변형과 동일 명칭 사례를 표본 검수했다. 전체 1,324종의 개별 전문가 대조, 실제 스마트폰의 화면·검색 성능, 정식 배포 서명과 Drive 인증 검증은 남아 있다.
+- 로컬 JVM 24건, debug/release lint, 개발·계측·미서명 release APK 빌드와 개발 APK 서명 검증을 통과했다. Actions `47263724648`에서 다운로드용 APK를 게시했다. 첫 계측은 Maven 의존성 해석에서 중단돼 같은 커밋으로 다시 실행했다.
+- 두 번째 실행에서 Android 14 계측 28건이 모두 통과했다. 같은 개발키의 v0.1 → v0.9.10 인플레이스 설치와 Room·첨부 보존, 신규 카탈로그·기존 종목·유산소 정책·자유운동 저장을 확인했다. [Actions 결과](https://github.com/Heforgor/GYMNOTE/actions/runs/47263724648/attempts/2)
+- 개발 빌드는 versionCode 19, 최소 Android 8.0이다. [GYMNOTE-debug 다운로드](https://github.com/Heforgor/GYMNOTE/actions/runs/47263724648/artifacts/15806894633)
