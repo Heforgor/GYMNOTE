@@ -118,6 +118,7 @@ internal data class HistoryDraft(
     val unit: String,
 ) {
     fun add(ex: Exercise, replaceId: String? = null): HistoryDraft {
+        require(!ex.isCardio) { "유산소 종목은 근력 세트에 추가할 수 없습니다." }
         val instance = WorkoutExercise(workoutId = row.id, exerciseId = ex.id, nameKo = ex.nameKo,
             nameEn = ex.nameEn, primaryMuscle = ex.primaryMuscle, secondaryMuscle = ex.secondaryMuscle,
             equipment = ex.equipment, weightMode = ex.weightMode)

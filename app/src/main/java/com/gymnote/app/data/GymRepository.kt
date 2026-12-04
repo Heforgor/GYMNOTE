@@ -74,6 +74,7 @@ class GymRepository(
             val exercise = requireNotNull(dao.exercise(id)?.takeIf { it.deletedAt == null }) {
                 "삭제된 운동이 있습니다. 운동을 다시 선택해 주세요."
             }
+            require(!exercise.isCardio) { "유산소 종목은 근력 세트에 추가할 수 없습니다." }
             val item = WorkoutExercise(
                 workoutId = workoutId, exerciseId = id, nameKo = exercise.nameKo,
                 nameEn = exercise.nameEn, primaryMuscle = exercise.primaryMuscle,

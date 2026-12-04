@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.ui.gymString
@@ -13,6 +14,7 @@ import com.gymnote.app.ui.optionLabel
 import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.training.Confirm
+import com.gymnote.app.training.SearchableExerciseSheet
 import java.time.LocalDate
 
 private val goalTypes = listOf("주간 운동 횟수", "운동 시간 (분)", "종목 중량", "체중 이하", "체지방률 이하", "골격근량 이상", "사용자 지정")
@@ -30,6 +32,7 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
     val bodies by remember(db) { dao.bodies() }.collectAsStateWithLifecycle(emptyList())
     val exercises by remember(db) { dao.exercises() }.collectAsStateWithLifecycle(emptyList())
     val write = WriteAction()
+    val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var remove by remember { mutableStateOf<Goal?>(null) }
     val options = com.gymnote.app.ui.LocalOptions.current
@@ -67,7 +70,8 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
     }
     editing?.let { id ->
         val existing = goals.find { it.id == id }
-        GoalEditor(existing, exercises.filter { it.deletedAt == null }, { editing = null }) { row ->
+        val strength = remember(exercises) { exercises.filter { it.deletedAt == null && !it.isCardio } }
+        GoalEditor(existing, strength, { editing = null }, { write { ExerciseDataset.install(context, db) } }) { row ->
             write { dao.save(row); editing = null }
         }
     }
@@ -79,7 +83,8 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
 }
 
 @Composable
-private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> Unit, save: (Goal) -> Unit) {
+private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> Unit,
+    loadExercises: () -> Unit, save: (Goal) -> Unit) {
     val today = LocalDate.now()
     var metric by remember { mutableStateOf(existing?.metric ?: goalTypes.first()) }
     var first by remember { mutableStateOf(existing?.startDate ?: today.toString()) }
@@ -88,6 +93,7 @@ private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> 
     var source by remember { mutableStateOf(existing?.scope.orEmpty()) }
     var customValue by remember { mutableStateOf(existing?.scope?.substringAfterLast('|', "").orEmpty()) }
     var customTitle by remember { mutableStateOf(existing?.scope?.substringBeforeLast('|').orEmpty()) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     val startDate = dateOrNull(first)
     val endDate = dateOrNull(last)
     val n = target.positive()
@@ -96,7 +102,13 @@ private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> 
     AlertDialog(onDismissRequest = close, title = { Text(gymString(R.string.goals)) }, text = {
         Column {
             Selector(gymString(R.string.type), metric, goalTypes.map { it to optionLabel(it) }) { metric = it }
-            if (metric == "종목 중량") Selector(gymString(R.string.movement), source, exercises.map { it.id to it.displayName() }) { source = it }
+            if (metric == "종목 중량") {
+                val selectedExercise = exercises.find { it.id == source }
+                LineItem(gymString(R.string.movement), (selectedExercise?.displayName() ?: gymString(R.string.choose)) + " ▾") {
+                    loadExercises()
+                    picking = true
+                }
+            }
             if (metric == "사용자 지정") {
                 Field(gymString(R.string.goal_name), customTitle, { customTitle = it })
                 Field(gymString(R.string.current_value), customValue, { customValue = it }, true)
@@ -119,4 +131,8 @@ private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> 
             })
         save(value)
     }) { Text(gymString(R.string.save)) } }, dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } })
+    if (picking) SearchableExerciseSheet(gymString(R.string.choose_movement), exercises, { picking = false }) { exercise ->
+        source = exercise.id
+        picking = false
+    }
 }

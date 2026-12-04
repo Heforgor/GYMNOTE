@@ -124,7 +124,8 @@ internal class CsvTransfer(private val db: GymDatabase) {
             for (sets in group.groupBy { it.item.id }.values) {
                 val item = sets.first().item
                 require(sets.all { it.item == item } && dao.instance(item.id) == null) { "종목 ID가 중복되었습니다." }
-                val mapped = requireNotNull(dao.exercise(mappings[item.exerciseId] ?: item.exerciseId)) { "운동 종목을 연결하세요." }
+                val mapped = requireNotNull(dao.exercise(mappings[item.exerciseId] ?: item.exerciseId)
+                    ?.takeIf { !it.isCardio }) { "근력 운동 종목을 연결하세요." }
                 dao.save(item.copy(exerciseId = mapped.id, nameKo = item.nameKo.ifBlank { mapped.nameKo },
                     nameEn = mapped.nameEn, primaryMuscle = mapped.primaryMuscle,
                     secondaryMuscle = mapped.secondaryMuscle, equipment = mapped.equipment))

@@ -53,7 +53,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     val write = rememberWrite()
     val dao = db.dao()
     var page by rememberSaveable(start) { mutableStateOf(start) }
-    var license by remember { mutableStateOf(false) }
+    var license by remember { mutableStateOf("") }
     var textEdit by rememberSaveable { mutableStateOf("") }
     var picker by rememberSaveable { mutableStateOf("") }
     val dashboard = mapOf(
@@ -193,7 +193,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                 "앱 정보" -> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                     PrefAction("GYMNOTE", version, null)
-                    PrefAction(gymString(R.string.font_license), "OFL 1.1") { license = true }
+                    PrefAction(gymString(R.string.font_license), "OFL 1.1") { license = "Pretendard-OFL.txt" }
+                    PrefAction(gymString(R.string.catalog_license), "MIT") { license = "exercises-dataset.txt" }
                 }
             }
         }
@@ -272,11 +273,12 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             }
         }
     }
-    if (license) AlertDialog(onDismissRequest = { license = false }, title = { Text("Pretendard · SIL OFL 1.1") },
+    if (license.isNotEmpty()) AlertDialog(onDismissRequest = { license = "" },
+        title = { Text(if (license == "Pretendard-OFL.txt") "Pretendard · SIL OFL 1.1" else "exercises-dataset · MIT") },
         text = {
-            val legal = remember { context.assets.open("licenses/Pretendard-OFL.txt").bufferedReader().use { it.readText() } }
+            val legal = remember(license) { context.assets.open("licenses/$license").bufferedReader().use { it.readText() } }
             Text(legal, Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
-        }, confirmButton = { TextButton(onClick = { license = false }) { Text(gymString(R.string.close)) } })
+        }, confirmButton = { TextButton(onClick = { license = "" }) { Text(gymString(R.string.close)) } })
 }
 
 @Composable

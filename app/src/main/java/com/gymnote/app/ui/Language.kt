@@ -107,5 +107,63 @@ internal fun optionLabelResource(value: String): Int? = when (value) {
     "스미스머신" -> R.string.equipment_smith
     "근력" -> R.string.category_strength
     "기타" -> R.string.equipment_other
+    "기존 종목" -> R.string.catalog_legacy
+    "모든 분류" -> R.string.catalog_all_categories
+    "유산소" -> R.string.catalog_cardio
+    "목" -> R.string.catalog_category_neck
+    "상완" -> R.string.catalog_category_upper_arms
+    "허벅지·엉덩이" -> R.string.catalog_category_upper_legs
+    "복부·허리" -> R.string.catalog_category_waist
+    "보조 머신" -> R.string.catalog_gear_assisted
+    "밴드" -> R.string.catalog_gear_band
+    "보수볼" -> R.string.catalog_gear_bosu
+    "일립티컬" -> R.string.catalog_gear_elliptical
+    "EZ바" -> R.string.catalog_gear_ez_bar
+    "해머" -> R.string.catalog_gear_hammer
+    "메디신볼" -> R.string.catalog_gear_medicine_ball
+    "올림픽 바벨" -> R.string.catalog_gear_olympic_bar
+    "저항 밴드" -> R.string.catalog_gear_resistance_band
+    "폼롤러" -> R.string.catalog_gear_roller
+    "로프" -> R.string.catalog_gear_rope
+    "스키에르그" -> R.string.catalog_gear_skierg
+    "슬레드 머신" -> R.string.catalog_gear_sled
+    "짐볼" -> R.string.catalog_gear_stability_ball
+    "실내 사이클" -> R.string.catalog_gear_bike
+    "스텝밀" -> R.string.catalog_gear_stepmill
+    "타이어" -> R.string.catalog_gear_tire
+    "트랩바" -> R.string.catalog_gear_trap_bar
+    "상체 에르고미터" -> R.string.catalog_gear_arm_ergometer
+    "중량" -> R.string.catalog_gear_weighted
+    "복근 롤러" -> R.string.catalog_gear_ab_roller
+    "외전근" -> R.string.catalog_muscle_abductors
+    "발목 안정근" -> R.string.catalog_muscle_ankle_stabilizers
+    "발목" -> R.string.catalog_muscle_ankles
+    "상완근" -> R.string.catalog_muscle_brachialis
+    "심폐" -> R.string.catalog_muscle_cardiovascular
+    "코어" -> R.string.catalog_muscle_core
+    "발" -> R.string.catalog_muscle_feet
+    "악력 근육" -> R.string.catalog_muscle_grip
+    "서혜부" -> R.string.catalog_muscle_groin
+    "손" -> R.string.catalog_muscle_hands
+    "고관절 굴곡근" -> R.string.catalog_muscle_hip_flexors
+    "허벅지 안쪽" -> R.string.catalog_muscle_inner_thighs
+    "광배근" -> R.string.catalog_muscle_lats
+    "견갑거근" -> R.string.catalog_muscle_levator
+    "하복부" -> R.string.catalog_muscle_lower_abs
+    "복사근" -> R.string.catalog_muscle_obliques
+    "후면 삼각근" -> R.string.catalog_muscle_rear_delts
+    "능형근" -> R.string.catalog_muscle_rhomboids
+    "회전근개" -> R.string.catalog_muscle_rotator_cuff
+    "전거근" -> R.string.catalog_muscle_serratus
+    "전경골근" -> R.string.catalog_muscle_shins
+    "가자미근" -> R.string.catalog_muscle_soleus
+    "척추" -> R.string.catalog_muscle_spine
+    "흉쇄유돌근" -> R.string.catalog_muscle_scm
+    "승모근" -> R.string.catalog_muscle_traps
+    "등 상부" -> R.string.catalog_muscle_upper_back
+    "가슴 상부" -> R.string.catalog_muscle_upper_chest
+    "손목 신전근" -> R.string.catalog_muscle_wrist_extensors
+    "손목 굴곡근" -> R.string.catalog_muscle_wrist_flexors
+    "손목" -> R.string.catalog_muscle_wrists
     else -> null
 }

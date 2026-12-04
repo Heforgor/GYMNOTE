@@ -107,10 +107,14 @@ pallof-press|팔로프 프레스|Pallof Press|복근|어깨|케이블|
         )
     }.toList()
 
-    fun matches(row: Exercise, query: String): Boolean {
+    fun matches(row: Exercise, query: String): Boolean = matching(query)(row)
+
+    fun matching(query: String): (Exercise) -> Boolean {
         val needle = searchKey(query)
-        return needle.isEmpty() || listOf(row.nameKo, row.nameEn, row.aliases).any {
-            searchKey(it).contains(needle)
+        if (needle.isEmpty()) return { true }
+        return { row ->
+            needle == row.sourceId?.substringAfter(':') ||
+                listOf(row.nameKo, row.nameEn, row.aliases).any { searchKey(it).contains(needle) }
         }
     }
 

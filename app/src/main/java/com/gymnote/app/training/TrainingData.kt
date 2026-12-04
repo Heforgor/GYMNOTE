@@ -158,6 +158,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
     }
     suspend fun replace(item: WorkoutExercise, id: String) = db.withTransaction {
         val source = requireNotNull(dao.exercise(id)?.takeIf { it.deletedAt == null })
+        require(!source.isCardio) { "유산소 종목은 근력 세트에 추가할 수 없습니다." }
         val current = requireNotNull(dao.instance(item.id))
         val workout = requireNotNull(dao.workout(current.workoutId))
         check(workout.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))

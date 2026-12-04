@@ -56,10 +56,16 @@ JDK 21, Android 플랫폼 35와 빌드 도구 35.0.0을 사용했다. 설치된 
 
 워크플로를 수동 실행할 때 `verify_debug_upgrade`를 선택하면 한 에뮬레이터에 같은 개발용 키로 빌드한 v0.1과 현재 버전을 순서대로 설치해 Room 마이그레이션과 앱 내부 파일 보존을 검사한다.
 
+## 기본 운동 데이터
+
+운동 목록의 **전체**에는 [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset/tree/7455efae41b330c265e7cd4b78dfa848e7ce5ebd) 1,324종과 커스텀 종목이 표시된다. 기존 80종은 **기존 종목**에서 같은 ID로 검색하거나 기록할 수 있다. 기존 운동 기록과 루틴은 각자 저장된 종목 ID를 계속 참조한다. 유산소 29종은 목록과 운동 방법에서 확인할 수 있다.
+
+`python3 .github/scripts/import_exercise_catalog.py`는 원본 JSON과 라이선스를 고정 커밋에서 내려받아 해시를 확인하고 APK용 자산을 생성한다. `--check`를 쓰면 저장된 자산과 재생성 결과를 비교한다. `catalog/`에서 공통 용어, 예외 명칭, 검색 별칭과 분류 표기를 관리한다. 운동 방법은 원본의 한국어·영어 텍스트를 사용한다. 원본 라이선스는 앱 정보에서 열 수 있다.
+
 ## Google Drive 개발 검증
 
 파일 선택기가 지원하는 저장소에서는 기본 ZIP을 수동 저장·복원할 수 있다. Drive API의 직접 백업은 사용자가 권한 화면에서 승인한 계정에 `drive.file` 범위로 접근한다. Google Cloud OAuth에 확정 패키지 및 해당 APK 서명 인증서 SHA-1을 등록하고 실제 기기에서 검증해야 한다. 인증 토큰은 ZIP이나 저장소에 포함하지 않는다.
 
 ## 정식 배포 준비
 
-배포 패키지명은 사용자 승인에 따라 `com.gymnote.app`으로 고정한다. 정식 서명에는 사용자가 저장소 밖에서 관리하는 암호화 키스토어를 사용한다. 사용자 관리 환경에서 `GYMNOTE_SIGNING_STORE`, `GYMNOTE_SIGNING_STORE_PASSWORD`, `GYMNOTE_SIGNING_ALIAS`, `GYMNOTE_SIGNING_KEY_PASSWORD`를 제공하고 `./gradlew assembleRelease -PgymnoteSignRelease=true`를 실행한다. `apksigner verify --print-certs`로 서명과 인증서 지문을 확인한다. 후속 정식 배포는 같은 패키지명·배포 키와 증가한 versionCode를 사용한다. 개발 APK의 versionCode는 18이다.
+배포 패키지명은 사용자 승인에 따라 `com.gymnote.app`으로 고정한다. 정식 서명에는 사용자가 저장소 밖에서 관리하는 암호화 키스토어를 사용한다. 사용자 관리 환경에서 `GYMNOTE_SIGNING_STORE`, `GYMNOTE_SIGNING_STORE_PASSWORD`, `GYMNOTE_SIGNING_ALIAS`, `GYMNOTE_SIGNING_KEY_PASSWORD`를 제공하고 `./gradlew assembleRelease -PgymnoteSignRelease=true`를 실행한다. `apksigner verify --print-certs`로 서명과 인증서 지문을 확인한다. 후속 정식 배포는 같은 패키지명·배포 키와 증가한 versionCode를 사용한다. 개발 APK의 versionCode는 19이다.

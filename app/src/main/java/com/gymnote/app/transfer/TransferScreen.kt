@@ -17,12 +17,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.R
 import com.gymnote.app.data.Exercise
+import com.gymnote.app.data.ExerciseDataset
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
+import com.gymnote.app.data.isCardio
 import com.gymnote.app.preferences.PrefAction
 import com.gymnote.app.preferences.PrefToggle
 import com.gymnote.app.training.Confirm
 import com.gymnote.app.training.Options
+import com.gymnote.app.training.SearchableExerciseSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -106,6 +109,7 @@ fun TransferScreen(db: GymDatabase) {
     }
     val csvImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) run("csv-read") {
+            ExerciseDataset.install(context, db)
             csvRows = withContext(Dispatchers.IO) { requireNotNull(resolver.openInputStream(uri)).bufferedReader().use(csv::parse) }
         }
     }
@@ -242,7 +246,8 @@ fun TransferScreen(db: GymDatabase) {
 @Composable
 private fun CsvPreview(rows: List<CsvTransfer.Row>, exercises: List<Exercise>, busy: Boolean, close: () -> Unit,
     confirm: (Map<String, String>) -> Unit) {
-    val known = exercises.associateBy { it.id }
+    val strength = remember(exercises) { exercises.filter { it.deletedAt == null && !it.isCardio } }
+    val known = remember(strength) { strength.associateBy { it.id } }
     val missing = rows.map { it.item }.distinctBy { it.exerciseId }.filterNot { it.exerciseId in known }
     val mapping = remember(rows) { mutableStateMapOf<String, String>() }
     var choosing by remember { mutableStateOf<String?>(null) }
@@ -259,13 +264,12 @@ private fun CsvPreview(rows: List<CsvTransfer.Row>, exercises: List<Exercise>, b
         confirmButton = { TextButton(enabled = !busy && missing.all { it.exerciseId in mapping }, onClick = { confirm(mapping.toMap()) }) {
             Text(gymString(R.string.confirm_import))
         } })
-    choosing?.let { id -> Options(gymString(R.string.map_exercise), { choosing = null }) {
-        var query by remember { mutableStateOf("") }
-        OutlinedTextField(query, { query = it }, label = { Text(gymString(R.string.exercise_search)) }, singleLine = true)
-        exercises.filter { it.deletedAt == null && it.nameKo.contains(query) }.take(100).forEach { item ->
-            PrefAction(item.nameKo, "") { mapping[id] = item.id; choosing = null }
+    choosing?.let { id ->
+        SearchableExerciseSheet(gymString(R.string.map_exercise), strength, { choosing = null }) { item ->
+            mapping[id] = item.id
+            choosing = null
         }
-    } }
+    }
 }
 
 private fun datesValid(start: String, end: String): Boolean = runCatching {

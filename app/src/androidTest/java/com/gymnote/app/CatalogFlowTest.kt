@@ -7,7 +7,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gymnote.app.data.Catalog
 import com.gymnote.app.data.Exercise
+import com.gymnote.app.data.ExerciseDataset
 import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.GymRepository
+import com.gymnote.app.data.isCardio
 import com.gymnote.app.training.ExercisePicker
 import com.gymnote.app.ui.GymTheme
 import kotlinx.coroutines.runBlocking
@@ -19,10 +22,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CatalogFlowTest {
     private val compose = createComposeRule()
-    private val db = Room.inMemoryDatabaseBuilder(
-        InstrumentationRegistry.getInstrumentation().targetContext,
-        GymDatabase::class.java
-    ).build()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val db = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
 
     @get:Rule val rules = composeRoomRule(compose, db::close)
 
@@ -36,14 +37,15 @@ class CatalogFlowTest {
         }
         val field = compose.onNodeWithTag("exercise-query")
         field.performTextInput("barbell back squat")
-        compose.waitUntil(8_000) {
-            compose.onAllNodesWithText("바벨 스쿼트").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("바벨 스쿼트").performClick()
+        val movement = compose.onNodeWithText("바벨 풀 스쿼트")
+        compose.waitUntil(8_000) { movement.isDisplayed() }
+        movement.performClick()
         compose.onNodeWithText("커스텀").performClick()
         compose.onNodeWithText("표시할 운동이 없습니다").assertIsDisplayed()
+        compose.onNodeWithText("기존 종목").performScrollTo().performClick()
+        compose.onNodeWithText("바벨 스쿼트").assertIsDisplayed()
         compose.onNodeWithText("＋ 1 운동 추가").performClick()
-        assertEquals(listOf("gymnote-back-squat"), result)
+        assertEquals(listOf("exercises-dataset:0043"), result)
     }
 
     @Test
@@ -59,9 +61,9 @@ class CatalogFlowTest {
 
         val query = compose.onNodeWithTag("exercise-query")
         query.performTextInput("바벨 스쿼트")
-        val movement = compose.onNodeWithText("Barbell Back Squat")
+        val movement = compose.onNodeWithText("barbell full squat")
         compose.waitUntil(conditionDescription = "English exercise name", timeoutMillis = 8_000) { movement.isDisplayed() }
-        compose.onNodeWithText("Quadriceps, Glutes · Barbell").assertIsDisplayed()
+        compose.onNodeWithText("Glutes · Barbell").assertIsDisplayed()
         movement.performClick()
 
         query.performTextClearance()
@@ -70,20 +72,66 @@ class CatalogFlowTest {
         compose.waitUntil(conditionDescription = "Custom exercise name", timeoutMillis = 8_000) { fallback.isDisplayed() }
         fallback.performClick()
         compose.onNodeWithText("＋ Add 2 exercises").performClick()
-        assertEquals(listOf("gymnote-back-squat", custom.id), selected)
+        assertEquals(listOf("exercises-dataset:0043", custom.id), selected)
         assertEquals("바벨 스쿼트", runBlocking { db.dao().exercise("gymnote-back-squat")?.nameKo })
     }
 
     @Test
-    fun reseedPreservesFavoritesAndCustomArchives() = runBlocking {
+    fun expandedCatalogPreservesLegacyIdsFavoritesAndCustomArchives() = runBlocking {
         val dao = db.dao()
         dao.seedCatalog(Catalog.entries)
+        val repository = GymRepository(db)
+        val workout = repository.createDraft("기존 운동")
+        repository.addExercises(workout, listOf("gymnote-back-squat"))
         dao.toggleFavorite("gymnote-back-squat", 10)
         val custom = Exercise(nameKo = "내 운동", custom = true)
         dao.save(custom)
         dao.archiveCustomExercise(custom.id, 12)
-        dao.seedCatalog(Catalog.entries)
+        val catalog = ExerciseDataset.install(context, db)
+        assertEquals(1_324, catalog.size)
+        assertEquals(1_324, dao.catalogCount("exercises-dataset:%"))
+        assertEquals(80, dao.catalogCount("gymnote:%"))
+        assertEquals(29, catalog.values.count { it.exercise.isCardio })
+        val squat = catalog.getValue("exercises-dataset:0043")
+        assertEquals("0043", squat.sourceId)
+        assertEquals("barbell full squat", squat.exercise.nameEn)
+        assertEquals("upper legs", squat.category)
+        assertEquals("glutes", squat.target)
+        assertTrue(squat.secondaryMuscles.isNotEmpty())
+        assertTrue(squat.instructionsKo.isNotBlank())
+        assertTrue(squat.instructionsEn.isNotBlank())
+        dao.toggleFavorite(squat.exercise.id, 13)
+        ExerciseDataset.install(context, db)
+        assertEquals("gymnote-back-squat", dao.items(workout).single().exerciseId)
         assertEquals(true, dao.exercise("gymnote-back-squat")?.favorite)
+        assertEquals(true, dao.exercise(squat.exercise.id)?.favorite)
         assertEquals(12L, dao.exercise(custom.id)?.deletedAt)
+    }
+
+    @Test
+    fun cardioCanBeViewedButCannotBeAddedAsStrength() {
+        var selection: List<String>? = null
+        compose.setContent {
+            GymTheme(emptyMap()) {
+                ExercisePicker(db, onBack = {}, onAdd = { selection = it })
+            }
+        }
+        compose.onNodeWithTag("exercise-query").performTextInput("0685")
+        val running = compose.onNodeWithText("달리기")
+        compose.waitUntil(8_000) { running.isDisplayed() }
+        running.performClick()
+        compose.onNodeWithText("원본 ID 0685").assertIsDisplayed()
+        compose.onNodeWithText("운동 방법").assertExists()
+        compose.onNodeWithText("이 운동 1개 더 선택").assertDoesNotExist()
+        assertNull(selection)
+        runBlocking {
+            val repository = GymRepository(db)
+            val workout = repository.createDraft("유산소 확인")
+            val failed = runCatching {
+                repository.addExercises(workout, listOf("exercises-dataset:0043", "exercises-dataset:0685"))
+            }
+            assertTrue(failed.exceptionOrNull() is IllegalArgumentException)
+            assertTrue(db.dao().items(workout).isEmpty())
+        }
     }
 }

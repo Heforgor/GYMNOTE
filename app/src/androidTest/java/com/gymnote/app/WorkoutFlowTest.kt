@@ -46,7 +46,7 @@ class WorkoutFlowTest {
         compose.onNodeWithText("ϟ 자유운동").performClick()
         clickWhenShown("＋ 운동 추가")
         compose.onNodeWithTag("exercise-query").performTextInput("barbell back squat")
-        clickWhenShown("바벨 스쿼트")
+        clickWhenShown("바벨 풀 스쿼트")
         compose.onNodeWithText("＋ 1 운동 추가").performClick()
         clickWhenShown("▶ 시작")
         clickWhenShown("시작")
@@ -71,6 +71,7 @@ class WorkoutFlowTest {
                 val dao = reopened.dao()
                 val session = dao.workouts().first().single { it.status == "FINISHED" }
                 val movement = dao.items(session.id).single()
+                assertEquals("exercises-dataset:0043", movement.exerciseId)
                 val done = dao.rows(movement.id).single { it.done }
                 assertEquals(60_000_000L, done.weightMg)
                 assertEquals(8, done.reps)

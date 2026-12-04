@@ -107,6 +107,9 @@ abstract class GymDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun seedCatalog(rows: List<Exercise>)
 
+    @Query("SELECT COUNT(*) FROM Exercise WHERE sourceId LIKE :prefix AND custom = 0")
+    abstract suspend fun catalogCount(prefix: String): Int
+
     @Query("UPDATE Exercise SET favorite = NOT favorite, updatedAt = :now WHERE id = :id AND deletedAt IS NULL")
     abstract suspend fun toggleFavorite(id: String, now: Long)
 
