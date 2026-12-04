@@ -11,6 +11,7 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 data class CompletedSet(@Embedded val set: WorkoutSet, val parentWorkoutId: String)
+data class RecentExerciseRecord(val date: String, val gym: String?, val weightMg: Long?, val sets: Int, val reps: Long)
 
 @Dao
 abstract class GymDao {
@@ -30,6 +31,8 @@ abstract class GymDao {
     abstract fun latestBody(date: String): Flow<BodyRecord?>
     @Query("SELECT * FROM Note ORDER BY pinned DESC, createdAt DESC, id")
     abstract fun notes(): Flow<List<Note>>
+    @Query("SELECT * FROM Note WHERE exerciseId=:id AND deletedAt IS NULL ORDER BY pinned DESC, createdAt DESC, id")
+    abstract fun exerciseNotes(id: String): Flow<List<Note>>
     @Query("SELECT * FROM Goal ORDER BY endDate, id")
     abstract fun goals(): Flow<List<Goal>>
     @Query("SELECT * FROM Gym ORDER BY isDefault DESC, name, id")
@@ -79,6 +82,40 @@ abstract class GymDao {
         WHERE i.exerciseId=:exerciseId AND i.weightMode=:mode AND s.done=1
         AND w.status='FINISHED' AND w.deletedAt IS NULL AND (:placeScoped=0 OR w.gymId IS :gymId)""")
     abstract suspend fun completedMovementSets(exerciseId: String, mode: String, gymId: String?, placeScoped: Boolean): List<CompletedSet>
+
+    @Query("""SELECT w.date, g.name AS gym, MAX(s.weightMg) AS weightMg, COUNT(*) AS sets, SUM(COALESCE(s.reps, 0)) AS reps
+        FROM WorkoutExercise i JOIN Workout w ON w.id=i.workoutId JOIN WorkoutSet s ON s.instanceId=i.id
+        LEFT JOIN Gym g ON g.id=w.gymId
+        WHERE i.exerciseId=:exerciseId AND i.weightMode=:mode AND w.date<=:through
+          AND w.status='FINISHED' AND w.deletedAt IS NULL AND s.done=1
+          AND (:warmup OR s.type!='웜업') AND (:drop OR s.type!='드랍')
+        GROUP BY w.id ORDER BY w.date DESC, COALESCE(w.endedAt, w.createdAt) DESC, w.id LIMIT 3""")
+    abstract suspend fun recentExercise(exerciseId: String, mode: String, through: String, warmup: Boolean,
+        drop: Boolean): List<RecentExerciseRecord>
+
+    @Query("""SELECT COALESCE(MAX(total), 0.0) FROM (
+        SELECT SUM(CAST(s.weightMg AS REAL) * s.reps / 1000000.0) AS total
+        FROM Workout w JOIN WorkoutExercise i ON i.workoutId=w.id JOIN WorkoutSet s ON s.instanceId=i.id
+        WHERE w.status='FINISHED' AND w.deletedAt IS NULL AND w.date<:date
+          AND (:placeScoped=0 OR w.gymId IS :gymId) AND s.done=1
+          AND (:warmup OR s.type!='웜업') AND (:drop OR s.type!='드랍')
+        GROUP BY w.date)""")
+    abstract suspend fun historicalDailyVolume(date: String, gymId: String?, placeScoped: Boolean,
+        warmup: Boolean, drop: Boolean): Double
+
+    @Query("""SELECT COALESCE(SUM(CAST(s.weightMg AS REAL) * s.reps / 1000000.0), 0.0)
+        FROM Workout w JOIN WorkoutExercise i ON i.workoutId=w.id JOIN WorkoutSet s ON s.instanceId=i.id
+        WHERE w.date=:date AND w.deletedAt IS NULL AND w.status='FINISHED'
+          AND (:placeScoped=0 OR w.gymId IS :gymId) AND s.done=1
+          AND (:warmup OR s.type!='웜업') AND (:drop OR s.type!='드랍')""")
+    abstract suspend fun finishedDailyVolume(date: String, gymId: String?, placeScoped: Boolean,
+        warmup: Boolean, drop: Boolean): Double
+
+    @Query("""SELECT COALESCE(SUM(CAST(s.weightMg AS REAL) * s.reps / 1000000.0), 0.0)
+        FROM WorkoutExercise i JOIN WorkoutSet s ON s.instanceId=i.id
+        WHERE i.workoutId=:workoutId AND s.done=1
+          AND (:warmup OR s.type!='웜업') AND (:drop OR s.type!='드랍')""")
+    abstract suspend fun workoutVolume(workoutId: String, warmup: Boolean, drop: Boolean): Double
 
     @Query("""SELECT COUNT(*) FROM WorkoutSet s JOIN WorkoutExercise i ON i.id=s.instanceId
         WHERE i.workoutId=:workoutId AND s.done=0""")

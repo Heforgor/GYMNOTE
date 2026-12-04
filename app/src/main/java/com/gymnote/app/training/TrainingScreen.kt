@@ -217,7 +217,8 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                         },
                         selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
                         notifyPr = { prBanner = it },
-                        add = { returnPage = "sets"; page = "pick-overview" }
+                        add = { returnPage = "sets"; page = "pick-overview" },
+                        replace = { replacingId = current.id; returnPage = "sets"; page = "replace-exercise" }
                     )
                 }
                 "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back) }

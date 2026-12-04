@@ -79,6 +79,34 @@ class WorkoutFlowTest {
         } finally { reopened.close() }
     }
 
+    @Test
+    fun activeEntryOffersDemoAndCanReplaceAnExercise() {
+        runBlocking { db.dao().save(Setting("notificationPermissionAsked", "true")) }
+        compose.setContent { GymRoot(db) }
+        clickWhenShown("ϟ 자유운동")
+        clickWhenShown("＋ 운동 추가")
+        compose.onNodeWithTag("exercise-query").performTextInput("0043")
+        clickWhenShown("바벨 풀 스쿼트")
+        clickWhenShown("＋ 1 운동 추가")
+        clickWhenShown("▶ 시작")
+        clickWhenShown("시작")
+        val menu = compose.onNodeWithContentDescription("더보기")
+        compose.waitUntil(8_000) { menu.isDisplayed() }
+        menu.performClick()
+        compose.onNodeWithText("운동 시범").assertIsDisplayed()
+        clickWhenShown("운동 대체")
+        compose.onNodeWithTag("exercise-query").performTextInput("0025")
+        clickWhenShown("바벨 벤치 프레스")
+        val dao = db.dao()
+        compose.waitUntil(8_000) {
+            runBlocking {
+                dao.active()?.let { dao.items(it.id).single().exerciseId } == "exercises-dataset:0025"
+            }
+        }
+        clickWhenShown("바벨 벤치 프레스")
+        compose.onNodeWithContentDescription("세트 1 중량 (kg)").assertIsDisplayed()
+    }
+
     private fun awaitText(text: String) {
         compose.waitUntil(8_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }

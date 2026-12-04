@@ -1,5 +1,8 @@
 package com.gymnote.app
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isDisplayed
@@ -7,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -33,6 +37,24 @@ class NavigationTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { assertEquals("com.gymnote.app", it.packageName) }
         }
+    }
+
+    @Test
+    fun appInfoShowsInstalledVersionAndOpensGitHubReleases() {
+        var opened: String? = null
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides object : UriHandler {
+                override fun openUri(uri: String) { opened = uri }
+            }) { GymRoot(db) }
+        }
+        compose.onNodeWithTag("tab-4").performClick()
+        compose.onNodeWithText("설정").performClick()
+        compose.onNodeWithText("앱 정보").performScrollTo().performClick()
+        awaitDisplayed(version)
+        compose.onNodeWithText("GitHub 릴리스 열기").performClick()
+        assertEquals("https://github.com/Heforgor/GYMNOTE/releases", opened)
     }
 
     @Test

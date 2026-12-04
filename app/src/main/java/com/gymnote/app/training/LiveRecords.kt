@@ -10,10 +10,10 @@ import com.gymnote.app.metrics.FitnessMath
 internal data class LiveRecord(val kind: String, val value: Double, val unit: String)
 
 internal class LiveRecords(private val db: GymDatabase) {
-    suspend fun afterCompletion(exercise: WorkoutExercise): LiveRecord? = db.withTransaction {
+    suspend fun afterCompletion(exercise: WorkoutExercise): List<LiveRecord> = db.withTransaction {
         val dao = db.dao()
-        val active = dao.workout(exercise.workoutId) ?: return@withTransaction null
-        if (active.status != "ACTIVE" || dao.setting("prNotice") == "false") return@withTransaction null
+        val active = dao.workout(exercise.workoutId) ?: return@withTransaction emptyList()
+        if (active.status != "ACTIVE" || dao.setting("prNotice") == "false") return@withTransaction emptyList()
         val warmup = dao.setting("includeWarmup") == "true"
         val drop = dao.setting("includeDrop") != "false"
         val formula = dao.setting("formula") ?: "Epley"
@@ -27,23 +27,41 @@ internal class LiveRecords(private val db: GymDatabase) {
                 baseline[metric] = maxOf(baseline[metric] ?: 0.0, value)
             }
         }
-        if (baseline.isEmpty()) return@withTransaction null
-        val current = dao.items(active.id).filter {
-            it.exerciseId == exercise.exerciseId && it.weightMode == exercise.weightMode
-        }.flatMap { dao.rows(it.id) }
-        val improved = mutableListOf<Pair<String, Double>>()
-        recordValues(current, warmup, drop, formula).forEach { (metric, score) ->
-            val key = "_device:pr:${active.id}:${exercise.exerciseId}:${exercise.weightMode}:$metric"
-            val already = dao.setting(key)?.toDoubleOrNull() ?: 0.0
-            val prior = baseline[metric] ?: 0.0
-            if (score > maxOf(prior, already) && score > 0.0) {
-                dao.save(Setting(key, score.toString()))
-                improved.add(metric to score)
+        val notices = mutableListOf<LiveRecord>()
+        if (baseline.isNotEmpty()) {
+            val current = dao.items(active.id).filter {
+                it.exerciseId == exercise.exerciseId && it.weightMode == exercise.weightMode
+            }.flatMap { dao.rows(it.id) }
+            val improved = mutableListOf<LiveRecord>()
+            recordValues(current, warmup, drop, formula).forEach { (metric, score) ->
+                val key = "_device:pr:${active.id}:${exercise.exerciseId}:${exercise.weightMode}:$metric"
+                val already = dao.setting(key)?.toDoubleOrNull() ?: 0.0
+                val prior = baseline[metric] ?: 0.0
+                if (score > maxOf(prior, already) && score > 0.0) {
+                    dao.save(Setting(key, score.toString()))
+                    improved.add(LiveRecord(metric, score, unit))
+                }
+            }
+            improved.firstOrNull()?.let(notices::add)
+        }
+        val dailyKey = "_device:pr:day:${active.id}"
+        val past = dao.historicalDailyVolume(active.date, active.gymId, placeScoped, warmup, drop)
+        if (past > 0.0) {
+            val earlierToday = dao.finishedDailyVolume(active.date, active.gymId, placeScoped, warmup, drop)
+            val activeVolume = dao.workoutVolume(active.id, warmup, drop)
+            val already = dao.setting(dailyKey)?.toDoubleOrNull() ?: 0.0
+            dailyRecord(past, earlierToday, activeVolume, already)?.let { score ->
+                dao.save(Setting(dailyKey, score.toString()))
+                notices.add(LiveRecord("dailyVolume", score, unit))
             }
         }
-        val (metric, value) = improved.firstOrNull() ?: return@withTransaction null
-        LiveRecord(metric, value, unit)
+        notices
     }
+}
+
+internal fun dailyRecord(past: Double, earlierToday: Double, active: Double, already: Double): Double? {
+    val total = earlierToday + active
+    return total.takeIf { past > 0.0 && active > 0.0 && it > maxOf(past, earlierToday, already) }
 }
 
 internal fun recordValues(sets: List<WorkoutSet>, warmup: Boolean, drop: Boolean, formula: String): Map<String, Double> {

@@ -10,6 +10,7 @@ import com.gymnote.app.data.Exercise
 import com.gymnote.app.data.ExerciseDataset
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.GymRepository
+import com.gymnote.app.data.Note
 import com.gymnote.app.data.isCardio
 import com.gymnote.app.training.ExercisePicker
 import com.gymnote.app.ui.GymTheme
@@ -26,6 +27,22 @@ class CatalogFlowTest {
     private val db = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
 
     @get:Rule val rules = composeRoomRule(compose, db::close)
+
+    @Test
+    fun standaloneCatalogOpensNotesForTheSelectedExercise() {
+        runBlocking {
+            ExerciseDataset.install(context, db)
+            db.dao().save(Note(exerciseId = "exercises-dataset:0043", text = "기존 스쿼트 메모"))
+        }
+        compose.setContent { GymTheme(emptyMap()) { ExercisePicker(db, onBack = {}) } }
+        compose.onNodeWithTag("exercise-query").performTextInput("0043")
+        val exercise = compose.onNodeWithText("바벨 풀 스쿼트")
+        compose.waitUntil(8_000) { exercise.isDisplayed() }
+        exercise.performClick()
+        compose.onNodeWithText("메모 보기").performClick()
+        val note = compose.onNodeWithText("기존 스쿼트 메모")
+        compose.waitUntil(8_000) { note.isDisplayed() }
+    }
 
     @Test
     fun searchAndSelectionSurviveFilterChange() {

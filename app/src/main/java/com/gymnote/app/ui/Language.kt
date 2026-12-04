@@ -166,5 +166,21 @@ internal fun optionLabelResource(value: String): Int? = when (value) {
     "손목 신전근" -> R.string.catalog_muscle_wrist_extensors
     "손목 굴곡근" -> R.string.catalog_muscle_wrist_flexors
     "손목" -> R.string.catalog_muscle_wrists
+    "일반" -> R.string.training_type_normal
+    "웜업" -> R.string.training_type_warmup
+    "컴파운드" -> R.string.training_type_compound
+    "슈퍼" -> R.string.training_type_superset
+    "트라이" -> R.string.training_type_triset
+    "드랍" -> R.string.training_type_drop
+    "암랩" -> R.string.training_type_amrap
+    "실패" -> R.string.training_type_failure
+    "보조" -> R.string.training_type_assisted
+    "뉴트럴" -> R.string.training_type_neutral
+    "노멀" -> R.string.training_type_standard
+    "오버핸드" -> R.string.training_type_overhand
+    "언더핸드" -> R.string.training_type_underhand
+    "와이드" -> R.string.training_type_wide
+    "클로즈" -> R.string.training_type_close
+    "얼터네이트" -> R.string.training_type_alternate
     else -> null
 }

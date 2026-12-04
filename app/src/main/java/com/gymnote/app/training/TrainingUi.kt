@@ -15,24 +15,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gymnote.app.R
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.GymDesign
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable internal fun TitleBar(title: String, back: (() -> Unit)? = null, end: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = GymDesign.titleHeight), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) TextButton(onClick = back) { Text(gymString(R.string.back)) }
-        Text(title, Modifier.weight(1f).padding(horizontal = 8.dp), fontWeight = FontWeight.Bold, fontSize = 19.sp)
+        Text(title, Modifier.weight(1f).padding(horizontal = GymDesign.titleInset), fontWeight = FontWeight.Bold,
+            fontSize = GymDesign.titleSize)
         end()
     }
 }
 
 @Composable internal fun Solid(label: String, click: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(onClick = click, modifier = modifier.heightIn(min = 44.dp), enabled = enabled, shape = RoundedCornerShape(7.dp),
-        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)) { Text(label, fontWeight = FontWeight.SemiBold) }
+    Button(onClick = click, modifier = modifier.heightIn(min = GymDesign.primaryButtonHeight), enabled = enabled,
+        shape = RoundedCornerShape(GymDesign.primaryButtonCorner), contentPadding = PaddingValues(
+            horizontal = GymDesign.primaryButtonHorizontalPadding, vertical = GymDesign.primaryButtonVerticalPadding
+        )) { Text(label, fontWeight = FontWeight.SemiBold) }
 }
 
 @Composable internal fun PickLine(label: String, onClick: () -> Unit, sub: String = "") {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)
+        .padding(horizontal = GymDesign.rowInset, vertical = GymDesign.rowVerticalPadding)) {
         Text(label, fontWeight = FontWeight.Medium)
         if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

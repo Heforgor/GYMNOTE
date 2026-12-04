@@ -11,11 +11,33 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gymnote.app.R
 import java.io.File
 
 val LocalOptions = compositionLocalOf<Map<String, String>> { emptyMap() }
+
+internal object GymDesign {
+    const val defaultAccent = "#A3FF12"
+    val titleHeight = 48.dp
+    val titleInset = 8.dp
+    val titleSize = 19.sp
+    val primaryButtonHeight = 44.dp
+    val primaryButtonCorner = 7.dp
+    val primaryButtonHorizontalPadding = 9.dp
+    val primaryButtonVerticalPadding = 6.dp
+    val rowInset = 16.dp
+    val rowVerticalPadding = 11.dp
+}
+
+internal fun accentFromRgb(value: String): String? {
+    val channels = value.split(',').map { it.trim().toIntOrNull()?.takeIf { channel -> channel in 0..255 } }
+    if (channels.size != 3 || channels.any { it == null }) return null
+    return channels.joinToString(prefix = "#", separator = "") {
+        requireNotNull(it).toString(16).padStart(2, '0')
+    }.uppercase(java.util.Locale.ROOT)
+}
 
 @Composable
 fun GymTheme(options: Map<String, String>, content: @Composable () -> Unit) {
@@ -25,7 +47,7 @@ fun GymTheme(options: Map<String, String>, content: @Composable () -> Unit) {
         else -> true
     }
     val accent = remember(options["accent"]) {
-        runCatching { Color(android.graphics.Color.parseColor(options["accent"] ?: "#A3FF12")) }
+        runCatching { Color(android.graphics.Color.parseColor(options["accent"] ?: GymDesign.defaultAccent)) }
             .getOrDefault(Color(0xffa3ff12))
     }
     val primary = if (!dark && accent.luminance() > .18f)

@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,7 +41,10 @@ import com.gymnote.app.metrics.reminderInterval
 import com.gymnote.app.training.*
 import com.gymnote.app.transfer.BACKUP_FAILURE_NOTICE
 import com.gymnote.app.transfer.BACKUP_SUCCESS_NOTICE
+import com.gymnote.app.transfer.TransferScreen
 import com.gymnote.app.ui.LocalOptions
+import com.gymnote.app.ui.GymDesign
+import com.gymnote.app.ui.accentFromRgb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -49,6 +53,7 @@ import java.time.LocalDate
 @Composable
 fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     val context = LocalContext.current
+    val links = LocalUriHandler.current
     val options = LocalOptions.current
     val write = rememberWrite()
     val dao = db.dao()
@@ -60,7 +65,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         "일반" to R.string.general, "알림" to R.string.notifications, "운동·루틴" to R.string.workout_routines,
         "휴식 타이머" to R.string.rest_timer, "키보드" to R.string.keypad, "테마" to R.string.theme,
         "홈 화면" to R.string.home_screen, "운동 화면" to R.string.workout_screen,
-        "운동 미디어" to R.string.exercise_media_settings, "통계" to R.string.statistics, "앱 정보" to R.string.app_info
+        "운동 미디어" to R.string.exercise_media_settings, "통계" to R.string.statistics,
+        "백업·복원" to R.string.backup_restore, "앱 정보" to R.string.app_info
     )
     fun back() { if (page.isNotEmpty() && page != start) page = if (page == "사용자 음성") "휴식 타이머" else "" else close() }
     fun save(key: String, value: String) = write { dao.save(Setting(key, value)) }
@@ -81,6 +87,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             VoiceScreen(db)
         } else if (page == "키보드") {
             KeyboardPreferences(options, ::save) { textEdit = it }
+        } else if (page == "백업·복원") {
+            TransferScreen(db)
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             when (page) {
                 "" -> dashboard.forEach { (name, label) -> PrefAction(gymString(label), "") { page = name } }
@@ -134,6 +142,10 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                 }
                 "휴식 타이머" -> {
                     PrefAction(gymString(R.string.default_rest), gymString(R.string.duration_seconds, options["restSeconds"] ?: "60")) { textEdit = "restSeconds" }
+                    PrefAction(gymString(R.string.rest_setting_step),
+                        gymString(R.string.duration_seconds, restAdjustment(options["restSettingStep"], 10).toString())) { picker = "restSettingStep" }
+                    PrefAction(gymString(R.string.rest_live_step),
+                        gymString(R.string.duration_seconds, restAdjustment(options["restLiveStep"], 5).toString())) { picker = "restLiveStep" }
                     PrefToggle(gymString(R.string.count_3), enabled(options, "count3"), { save("count3", it.toString()) })
                     PrefToggle(gymString(R.string.count_10), options["count10"] == "true", { save("count10", it.toString()) })
                     PrefToggle(gymString(R.string.end_sound), enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
@@ -144,7 +156,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                 }
                 "테마" -> {
                     PrefAction(gymString(R.string.theme_mode), gymString(when (options["theme"]) { "light" -> R.string.light; "system" -> R.string.system; else -> R.string.dark })) { picker = "theme" }
-                    PrefAction(gymString(R.string.accent), options["accent"] ?: "#A3FF12") { picker = "accent" }
+                    PrefAction(gymString(R.string.accent), options["accent"] ?: GymDesign.defaultAccent) { picker = "accent" }
                     PrefAction(gymString(R.string.font), when (options["font"]) {
                         "custom" -> gymString(R.string.custom_font)
                         "system" -> gymString(R.string.system)
@@ -155,7 +167,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle(gymString(R.string.bold_text), options["bold"] == "true", { save("bold", it.toString()) })
                     PrefAction(gymString(R.string.reset_theme), "") {
                         write { db.withTransaction {
-                            mapOf("theme" to "dark", "accent" to "#A3FF12", "font" to "pretendard", "fontScale" to "1.0", "bold" to "false")
+                            mapOf("theme" to "dark", "accent" to GymDesign.defaultAccent, "font" to "pretendard", "fontScale" to "1.0", "bold" to "false")
                                 .forEach { (key, value) -> dao.save(Setting(key, value)) }
                         } }
                     }
@@ -170,9 +182,11 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                         }
                     }
                 }
-                "운동 화면" -> listOf(R.string.show_muscles to "showMedia", R.string.show_volume to "showVolume",
+                "운동 화면" -> listOf(R.string.show_muscles to "showMedia", R.string.show_workout_demo to "showWorkoutDemo",
+                    R.string.show_volume to "showVolume",
                     R.string.pinned_notes to "showNotes", R.string.previous_comparison to "showComparison",
-                    R.string.current_stats to "showStats", R.string.plate_tool to "showPlates")
+                    R.string.current_stats to "showStats", R.string.show_recent_exercise to "showRecentExercise",
+                    R.string.plate_tool to "showPlates")
                     .forEach { (label, key) -> PrefToggle(gymString(label), enabled(options, key), { save(key, it.toString()) }) }
                 "통계" -> {
                     PrefAction(gymString(R.string.one_rm_formula), options["formula"] ?: "Epley") { picker = "formula" }
@@ -194,6 +208,9 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                 "앱 정보" -> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                     PrefAction("GYMNOTE", version, null)
+                    PrefAction(gymString(R.string.github_releases), "") {
+                        links.openUri("https://github.com/Heforgor/GYMNOTE/releases")
+                    }
                     PrefAction(gymString(R.string.font_license), "OFL 1.1") { license = "Pretendard-OFL.txt" }
                     PrefAction(gymString(R.string.catalog_license), "MIT") { license = "exercises-dataset.txt" }
                 }
@@ -204,16 +221,23 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         val choices = when (picker) {
             "unit" -> listOf("kg" to "kg", "lb" to "lb")
             "language" -> listOf("ko" to "한국어", "en" to "English")
+            "restSettingStep", "restLiveStep" -> restAdjustmentChoices.map {
+                it.toString() to gymString(R.string.duration_seconds, it.toString())
+            }
             "weekStart" -> listOf("Monday" to gymString(R.string.monday), "Sunday" to gymString(R.string.sunday))
             BODY_REMINDER_INTERVAL -> listOf(1, 3, 7, 14, 30).map { it.toString() to gymString(R.string.interval_days, it) }
             RECOVERY_REFERENCE_HOURS -> recoveryHourChoices.map { it.toString() to gymString(R.string.recovery_duration_hours, it) }
             "theme" -> listOf("dark" to gymString(R.string.dark), "light" to gymString(R.string.light), "system" to gymString(R.string.system))
             "font" -> listOf("pretendard" to "Pretendard", "system" to gymString(R.string.system), "noto" to "Noto Sans KR", "file" to gymString(R.string.import_font))
-            "accent" -> listOf("#A3FF12" to gymString(R.string.lime), "#72CCFF" to gymString(R.string.sky_blue), "#FF9E56" to gymString(R.string.orange), "#D7A7FA" to gymString(R.string.purple), "hex" to gymString(R.string.custom_hex))
+            "accent" -> listOf(GymDesign.defaultAccent to gymString(R.string.lime), "#72CCFF" to gymString(R.string.sky_blue),
+                "#FF9E56" to gymString(R.string.orange), "#D7A7FA" to gymString(R.string.purple),
+                "hex" to gymString(R.string.custom_hex), "rgb" to gymString(R.string.custom_rgb))
             else -> listOf("Epley" to "Epley", "Brzycki" to "Brzycki")
         }
         val title = when (picker) {
             "language" -> gymString(R.string.language)
+            "restSettingStep" -> gymString(R.string.rest_setting_step)
+            "restLiveStep" -> gymString(R.string.rest_live_step)
             "theme" -> gymString(R.string.theme)
             "font" -> gymString(R.string.font)
             "accent" -> gymString(R.string.accent)
@@ -225,6 +249,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             BODY_REMINDER_INTERVAL -> reminderInterval(options[picker]).toString()
             RECOVERY_REFERENCE_HOURS -> recoveryReferenceHours(options[picker]).toString()
             "language" -> options[picker] ?: "ko"
+            "restSettingStep" -> restAdjustment(options[picker], 10).toString()
+            "restLiveStep" -> restAdjustment(options[picker], 5).toString()
             else -> options[picker]
         }
         Options(title, { picker = "" }) {
@@ -233,6 +259,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     when (value) {
                         "file" -> font.launch(arrayOf("font/*", "application/octet-stream"))
                         "hex" -> textEdit = "accent"
+                        "rgb" -> textEdit = "accentRgb"
                         else -> save(picker, value)
                     }
                     picker = ""
@@ -249,6 +276,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             "keyLargeReps" -> "횟수 큰 증감"
             "fontScale" -> "글자 크기 (0.85~1.4)"
             "accent" -> "강조 색 (#RRGGBB)"
+            "accentRgb" -> gymString(R.string.accent_rgb_input)
             else -> "기본 휴식 시간 (0~600초)"
         }
         val default = when {
@@ -257,19 +285,25 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                 labelAmount(if (key.startsWith("keySmall")) values.small else values.large)
             }
             key == "fontScale" -> "1"
-            key == "accent" -> "#A3FF12"
+            key == "accent" -> GymDesign.defaultAccent
+            key == "accentRgb" -> {
+                val hex = options["accent"] ?: GymDesign.defaultAccent
+                runCatching { hex.removePrefix("#").chunked(2).joinToString(", ") { it.toInt(16).toString() } }
+                    .getOrDefault("163, 255, 18")
+            }
             else -> "60"
         }
         EditText(title, options[key] ?: default, { textEdit = "" }) { value ->
             write {
                 val valid = when (key) { "accent" -> value.matches(Regex("#[0-9a-fA-F]{6}"))
+                    "accentRgb" -> accentFromRgb(value) != null
                     "fontScale" -> value.toDoubleOrNull()?.let { it in .85..1.4 } == true
                     "keySmallWeight", "keyLargeWeight" -> value.toDoubleOrNull()?.let { it.isFinite() && it in 0.000001..1000.0 } == true
                     "keySmallReps", "keyLargeReps" -> value.toIntOrNull()?.let { it in 1..1000 } == true
                     else -> value.toIntOrNull()?.let { it in 0..600 } == true
                 }
                 require(valid) { "설정 범위를 확인해 주세요." }
-                dao.save(Setting(key, value))
+                dao.save(if (key == "accentRgb") Setting("accent", requireNotNull(accentFromRgb(value))) else Setting(key, value))
                 textEdit = ""
             }
         }

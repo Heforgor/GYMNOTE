@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.room.withTransaction
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +32,7 @@ import com.gymnote.app.data.Setting
 import com.gymnote.app.preferences.PrefAction
 import com.gymnote.app.preferences.PrefToggle
 import com.gymnote.app.training.Confirm
+import com.gymnote.app.training.EditText
 import com.gymnote.app.training.Options
 import com.gymnote.app.training.rememberWrite
 import com.gymnote.app.ui.DeviceNotice
@@ -63,14 +65,25 @@ internal fun DriveBackup(
     var client by remember { mutableStateOf<DriveFiles?>(null) }
     var files by remember { mutableStateOf<List<DriveFile>>(emptyList()) }
     var chooseFile by remember { mutableStateOf(false) }
+    var chooseFolder by remember { mutableStateOf(false) }
+    var newFolder by remember { mutableStateOf(false) }
+    var folders by remember { mutableStateOf<List<DriveFolder>>(emptyList()) }
     var upload by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     fun authorized(result: AuthorizationResult) {
-        client = result.accessToken?.takeIf(String::isNotBlank)?.let(::DriveFiles)
-        require(client != null && DRIVE_SCOPE in result.grantedScopes) {
+        val token = result.accessToken?.takeIf(String::isNotBlank)
+        require(token != null && DRIVE_SCOPE in result.grantedScopes) {
             "Google Drive 백업 권한이 필요합니다."
         }
+        client = DriveFiles(token)
         status("이 세션에서 Google Drive가 연결되었습니다.")
+    }
+    suspend fun selectFolder(folder: String) = db.withTransaction {
+        val dao = db.dao()
+        if (dao.setting(DRIVE_FOLDER) != folder) {
+            dao.save(Setting("_device:driveAuto", "false"))
+            dao.save(Setting(DRIVE_FOLDER, folder))
+        }
     }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { response ->
         if (response.resultCode == Activity.RESULT_OK) write {
@@ -91,15 +104,32 @@ internal fun DriveBackup(
             } finally { busy = false }
         }
     } }) else {
+        PrefAction(gymString(R.string.drive_pick_folder), folders.find { it.id == options[DRIVE_FOLDER] }?.name.orEmpty(),
+            if (disabled || busy) null else { {
+                write {
+                    busy = true
+                    try {
+                        folders = requireNotNull(client).listFolders()
+                        chooseFolder = true
+                    } finally { busy = false }
+                }
+            } })
         PrefAction(gymString(R.string.backup_to_drive_folder), "", if (disabled || busy) null else { { upload = true } })
         PrefAction(gymString(R.string.drive_archive_history), "", if (disabled || busy) null else { {
             write {
                 busy = true
-                try { files = requireNotNull(client).listBackups(); chooseFile = true }
+                try { files = requireNotNull(client).listBackups(db.dao().setting(DRIVE_FOLDER)); chooseFile = true }
                 finally { busy = false }
             }
         } })
-        PrefAction(gymString(R.string.drive_disconnect), "", if (busy) null else { { client = null; files = emptyList() } })
+        PrefAction(gymString(R.string.drive_disconnect), "", if (busy) null else { {
+            write {
+                db.dao().save(Setting("_device:driveAuto", "false"))
+                client = null
+                files = emptyList()
+                folders = emptyList()
+            }
+        } })
     }
     if (!options[DRIVE_FOLDER].isNullOrBlank()) {
         PrefToggle(gymString(R.string.drive_auto), options["_device:driveAuto"] == "true") { enabled ->
@@ -110,7 +140,33 @@ internal fun DriveBackup(
         }
     }
     options["_device:driveResult"]?.let { Text(backupStatusLabel(it), style = MaterialTheme.typography.bodySmall) }
-    if (upload) Confirm(gymString(R.string.backup_to_drive), "운동·신체 기록과 사진, 사용자 음성이 포함된 ZIP을 Drive의 GYMNOTE 폴더에 저장하시겠습니까?",
+    if (chooseFolder) Options(gymString(R.string.drive_pick_folder), { chooseFolder = false }) {
+        if (folders.isEmpty()) Text(gymString(R.string.drive_no_folders), Modifier.padding(12.dp))
+        folders.forEach { folder ->
+            PrefAction(folder.name, if (folder.id == options[DRIVE_FOLDER]) gymString(R.string.selected) else "") {
+                write {
+                    selectFolder(folder.id)
+                    chooseFolder = false
+                }
+            }
+        }
+        PrefAction(gymString(R.string.drive_create_folder), "") {
+            chooseFolder = false
+            newFolder = true
+        }
+    }
+    if (newFolder) EditText(gymString(R.string.drive_create_folder), "GYMNOTE", { newFolder = false }) { name ->
+        newFolder = false
+        write {
+            busy = true
+            try {
+                val folder = requireNotNull(client).createFolder(name)
+                selectFolder(folder.id)
+                folders = folders + folder
+            } finally { busy = false }
+        }
+    }
+    if (upload) Confirm(gymString(R.string.backup_to_drive), gymString(R.string.drive_upload_confirm),
         { upload = false }, {
             upload = false
             write {
@@ -119,11 +175,8 @@ internal fun DriveBackup(
                 val temp = File.createTempFile("gym-drive-", ".zip", context.cacheDir)
                 try {
                     backup.create(temp)
-                    val folder = destination.upload(temp)
-                    if (db.dao().setting(DRIVE_FOLDER) != folder) {
-                        db.dao().save(Setting("_device:driveAuto", "false"))
-                        db.dao().save(Setting(DRIVE_FOLDER, folder))
-                    }
+                    val folder = destination.upload(temp, db.dao().setting(DRIVE_FOLDER))
+                    selectFolder(folder)
                     status("Google Drive에 백업을 저장하고 체크섬을 확인했습니다.")
                 } finally { temp.delete(); busy = false }
             }
@@ -152,6 +205,7 @@ private suspend fun <T> Task<T>.resultAwait(): T = suspendCancellableCoroutine {
 }
 
 private data class DriveFile(val id: String, val name: String, val size: Long, val md5: String)
+private data class DriveFolder(val id: String, val name: String)
 
 private class DriveFiles(private val token: String, private val network: Network? = null) {
     private val endpoint = "https://www.googleapis.com/drive/v3"
@@ -159,18 +213,16 @@ private class DriveFiles(private val token: String, private val network: Network
     private val folderQuery = "trashed = false and mimeType = 'application/vnd.google-apps.folder' and " +
         "appProperties has { key='gymnote-kind' and value='backup-root' }"
 
-    suspend fun listBackups(): List<DriveFile> = withContext(Dispatchers.IO) {
-        root()?.let(::backups).orEmpty()
+    suspend fun listBackups(expectedFolder: String?): List<DriveFile> = withContext(Dispatchers.IO) {
+        root(expectedFolder)?.let(::backups).orEmpty()
     }
 
+    suspend fun listFolders(): List<DriveFolder> = withContext(Dispatchers.IO) { roots() }
+
+    suspend fun createFolder(name: String): DriveFolder = withContext(Dispatchers.IO) { createRoot(name) }
+
     suspend fun upload(file: File, expectedFolder: String? = null): String = withContext(Dispatchers.IO) {
-        val roots = roots()
-        val folder = if (expectedFolder != null) {
-            check(expectedFolder in roots) { "계정 또는 Drive 폴더가 변경되었습니다. 다시 연결하세요." }
-            expectedFolder
-        } else roots.firstOrNull() ?: json("POST", "$endpoint/files?fields=id", JSONObject()
-            .put("name", "GYMNOTE").put("mimeType", "application/vnd.google-apps.folder")
-            .put("appProperties", JSONObject().put("gymnote-kind", "backup-root"))).getString("id")
+        val folder = root(expectedFolder) ?: createRoot("GYMNOTE").id
         require(folder.matches(Regex("[A-Za-z0-9_-]+")))
         val name = "GYMNOTE-${java.time.Instant.now().toString().replace(':', '-')}-${UUID.randomUUID().toString().take(8)}.zip"
         val metadata = JSONObject().put("name", name).put("mimeType", "application/zip")
@@ -215,12 +267,34 @@ private class DriveFiles(private val token: String, private val network: Network
         } finally { connection.disconnect() }
     }
 
-    private fun roots(): List<String> {
-        val result = json("GET", "$endpoint/files?q=${Uri.encode(folderQuery)}&fields=files(id)&pageSize=50").getJSONArray("files")
-        return List(result.length()) { result.getJSONObject(it).getString("id") }
+    private fun roots(): List<DriveFolder> = buildList {
+        var page: String? = null
+        do {
+            val suffix = page?.let { "&pageToken=${Uri.encode(it)}" }.orEmpty()
+            val result = json("GET", "$endpoint/files?q=${Uri.encode(folderQuery)}&fields=nextPageToken,files(id,name)&pageSize=50$suffix")
+            val files = result.getJSONArray("files")
+            for (i in 0 until files.length()) {
+                val folder = files.getJSONObject(i)
+                add(DriveFolder(folder.getString("id"), folder.getString("name")))
+            }
+            page = result.optString("nextPageToken").takeIf(String::isNotEmpty)
+        } while (page != null)
     }
 
-    private fun root(): String? = roots().firstOrNull()
+    private fun root(expectedFolder: String?): String? {
+        val folders = roots()
+        if (expectedFolder == null) return folders.firstOrNull()?.id
+        check(folders.any { it.id == expectedFolder }) { "연결된 계정에서 이전 백업 폴더를 찾을 수 없습니다. 백업 폴더를 다시 선택해 주세요." }
+        return expectedFolder
+    }
+
+    private fun createRoot(name: String): DriveFolder {
+        require(name.isNotBlank() && name.length <= 100) { "백업 폴더 이름을 1~100자로 입력해 주세요." }
+        val id = json("POST", "$endpoint/files?fields=id", JSONObject()
+            .put("name", name).put("mimeType", "application/vnd.google-apps.folder")
+            .put("appProperties", JSONObject().put("gymnote-kind", "backup-root"))).getString("id")
+        return DriveFolder(id, name)
+    }
 
     private fun backups(folder: String): List<DriveFile> {
         require(folder.matches(Regex("[A-Za-z0-9_-]+")))

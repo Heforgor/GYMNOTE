@@ -4,10 +4,19 @@ import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.training.recordValues
+import com.gymnote.app.training.dailyRecord
 import org.junit.Assert.*
 import org.junit.Test
 
 class LiveRecordsTest {
+    @Test
+    fun dailyRecordIncludesEarlierSessionsAndOnlyReportsNewTotals() {
+        assertEquals(850.0, dailyRecord(800.0, 550.0, 300.0, 0.0))
+        assertNull(dailyRecord(800.0, 550.0, 300.0, 850.0))
+        assertNull(dailyRecord(800.0, 900.0, 0.0, 0.0))
+        assertNull(dailyRecord(0.0, 0.0, 300.0, 0.0))
+    }
+
     @Test
     fun liveRecordsUseCompletedSetsAndRespectWarmupAndDropPreferences() {
         val warmup = WorkoutSet(instanceId = "bench", weightMg = 100_000_000, reps = 5, done = true, type = "웜업")

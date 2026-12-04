@@ -162,6 +162,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
         val current = requireNotNull(dao.instance(item.id))
         val workout = requireNotNull(dao.workout(current.workoutId))
         check(workout.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
+        if (current.exerciseId == id) return@withTransaction
         val removed = dao.rows(item.id)
         for (row in removed) dao.deleteSet(row.id)
         dao.save(current.copy(exerciseId = id, nameKo = source.nameKo, nameEn = source.nameEn, equipment = source.equipment,

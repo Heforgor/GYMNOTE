@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
     var category by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf<Exercise?>(null) }
+    var notesFor by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Exercise?>(null) }
     var confirmDelete by remember { mutableStateOf<Exercise?>(null) }
     var seedError by remember { mutableStateOf(false) }
@@ -160,6 +161,7 @@ import kotlinx.coroutines.launch
     }
     menu?.let { row ->
         Options(row.displayName(), { menu = null }) {
+            if (onAdd == null) PickLine(gymString(R.string.show_notes), { notesFor = row.id; menu = null })
             PickLine(gymString(if (row.favorite) R.string.favorite_remove else R.string.favorite_add), {
                 write { dao.toggleFavorite(row.id, System.currentTimeMillis()) }
                 menu = null
@@ -174,6 +176,10 @@ import kotlinx.coroutines.launch
             ExerciseVisualPreview(visuals[row.id], row.id, row.displayName())
             dataset?.get(row.id)?.let { CatalogDetails(it, language == "en") }
         }
+    }
+    notesFor?.let { id ->
+        val notes by remember(dao, id) { dao.exerciseNotes(id) }.collectAsState(emptyList())
+        ExerciseNotes(db, id, notes, LocalOptions.current["noteHelpClosed"] != "true") { notesFor = null }
     }
     confirmDelete?.let { row -> Confirm(gymString(R.string.delete_custom_exercise), gymString(R.string.archive_exercise_prompt), { confirmDelete = null }, {
         write {

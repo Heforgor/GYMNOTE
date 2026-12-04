@@ -101,7 +101,11 @@ fun StatsScreen(db: GymDatabase) {
                 Trend(gymString(R.string.trend_set_volume), days.map { it.key to unitValue(it.value.sumOf { row -> row.volume }) }, unit, true)
             }
             "근육별" -> {
-                MuscleStats(rows, unit, prefs["includeSecondary"] != "false")
+                val previous = period.preceding()?.takeIf { prefs["comparePeriod"] != "false" }
+                val priorRows = remember(located, previous) {
+                    previous?.let { range -> located.filter { it.workout.date in range } }.orEmpty()
+                }
+                MuscleStats(rows, priorRows, unit, prefs["includeSecondary"] != "false")
                 if (prefs[SHOW_MUSCLE_RECOVERY] != "false") {
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     MuscleRecoveryPanel(located, prefs)
@@ -135,7 +139,7 @@ fun StatsScreen(db: GymDatabase) {
 }
 
 @Composable
-private fun MuscleStats(rows: List<Lift>, unit: String, secondary: Boolean) {
+private fun MuscleStats(rows: List<Lift>, priorRows: List<Lift>, unit: String, secondary: Boolean) {
     var mode by remember { mutableStateOf("주동근") }
     val modes = if (secondary) listOf("주동근", "보조근") else listOf("주동근")
     val selected = mode.takeIf { it in modes } ?: "주동근"
@@ -154,43 +158,59 @@ private fun MuscleStats(rows: List<Lift>, unit: String, secondary: Boolean) {
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = dateDescription })
     }
     Choices(modes, selected) { mode = it }
-    val groups = remember(rows, selected) {
-        rows.flatMap { lift ->
-            (if (selected == "주동근") lift.movement.primaryMuscle else lift.movement.secondaryMuscle)
-                .split(',', '/', '·').map { it.trim() }.filter { it.isNotEmpty() }.distinct().map { it to lift }
-        }.groupBy({ it.first }, { it.second }).toSortedMap()
-    }
+    val groups = remember(rows, selected) { muscleGroups(rows, selected == "주동근") }
+    val priorGroups = remember(priorRows, selected) { muscleGroups(priorRows, selected == "주동근") }
     if (groups.isEmpty()) { Hint(gymString(R.string.no_muscle_data)); return }
-    val points = groups.map { it.key to it.value.size }
-    if (points.size >= 3) {
+    val axes = (groups.keys + priorGroups.keys).sorted()
+    if (axes.size >= 3) {
         val accent = MaterialTheme.colorScheme.primary
+        val priorColor = MaterialTheme.colorScheme.tertiary
         val grid = MaterialTheme.colorScheme.outlineVariant
         val distribution = gymString(R.string.muscle_set_distribution)
+        if (priorGroups.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(gymString(R.string.current_period), color = accent, style = MaterialTheme.typography.labelSmall)
+                Text(gymString(R.string.comparison_period), color = priorColor, style = MaterialTheme.typography.labelSmall)
+            }
+        }
         Canvas(Modifier.fillMaxWidth().height(164.dp).semantics { contentDescription = distribution }) {
             val radius = size.minDimension * .42f
-            val peak = points.maxOf { it.second }.toFloat()
+            val peak = (groups.values + priorGroups.values).maxOf { it.size }.toFloat()
             fun vertex(i: Int, fraction: Float): Offset {
-                val a = -PI / 2 + 2 * PI * i / points.size
+                val a = -PI / 2 + 2 * PI * i / axes.size
                 return center + Offset(cos(a).toFloat(), sin(a).toFloat()) * (radius * fraction)
             }
             val outer = Path()
             val data = Path()
-            points.forEachIndexed { i, (_, n) ->
+            val prior = Path()
+            axes.forEachIndexed { i, muscle ->
                 val p = vertex(i, 1f)
-                val v = vertex(i, n / peak)
+                val v = vertex(i, (groups[muscle]?.size ?: 0) / peak)
+                val old = vertex(i, (priorGroups[muscle]?.size ?: 0) / peak)
                 drawLine(grid, center, p)
-                if (i == 0) { outer.moveTo(p.x,p.y); data.moveTo(v.x,v.y) }
-                else { outer.lineTo(p.x,p.y); data.lineTo(v.x,v.y) }
+                if (i == 0) { outer.moveTo(p.x,p.y); data.moveTo(v.x,v.y); prior.moveTo(old.x,old.y) }
+                else { outer.lineTo(p.x,p.y); data.lineTo(v.x,v.y); prior.lineTo(old.x,old.y) }
             }
-            outer.close(); data.close()
+            outer.close(); data.close(); prior.close()
             drawPath(outer, grid, style = Stroke(1.dp.toPx()))
             drawPath(data, accent.copy(alpha = .25f))
             drawPath(data, accent, style = Stroke(2.dp.toPx()))
+            if (priorGroups.isNotEmpty()) drawPath(prior, priorColor, style = Stroke(1.5.dp.toPx()))
         }
     }
     groups.forEach { (muscle, list) ->
         LineItem(optionLabel(muscle), gymString(R.string.muscle_volume_summary, list.size,
             FitnessMath.display(list.sumOf { it.volume }, unit).fmt(), unit))
         Hint(gymString(R.string.last_workout_date, list.maxOf { it.workout.date }))
+        priorGroups[muscle]?.let { earlier ->
+            Hint(gymString(R.string.previous_muscle_totals, earlier.size,
+                FitnessMath.display(earlier.sumOf { it.volume }, unit).fmt(), unit))
+        }
     }
 }
+
+private fun muscleGroups(rows: List<Lift>, primary: Boolean): Map<String, List<Lift>> =
+    rows.flatMap { lift ->
+        muscles(if (primary) lift.movement.primaryMuscle else lift.movement.secondaryMuscle)
+            .distinct().map { it to lift }
+    }.groupBy({ it.first }, { it.second }).toSortedMap()
