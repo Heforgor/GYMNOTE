@@ -1,0 +1,28 @@
+{
+  "categories": {
+    "back": "등", "cardio": "유산소", "chest": "가슴", "lower arms": "전완", "lower legs": "종아리",
+    "neck": "목", "shoulders": "어깨", "upper arms": "상완", "upper legs": "허벅지·엉덩이", "waist": "복부·허리"
+  },
+  "equipment": {
+    "assisted": "보조 머신", "band": "밴드", "barbell": "바벨", "body weight": "맨몸", "bosu ball": "보수볼",
+    "cable": "케이블", "dumbbell": "덤벨", "elliptical machine": "일립티컬", "ez barbell": "EZ바", "hammer": "해머",
+    "kettlebell": "케틀벨", "leverage machine": "머신", "medicine ball": "메디신볼", "olympic barbell": "올림픽 바벨",
+    "resistance band": "저항 밴드", "roller": "폼롤러", "rope": "로프", "skierg machine": "스키에르그",
+    "sled machine": "슬레드 머신", "smith machine": "스미스머신", "stability ball": "짐볼",
+    "stationary bike": "실내 사이클", "stepmill machine": "스텝밀", "tire": "타이어", "trap bar": "트랩바",
+    "upper body ergometer": "상체 에르고미터", "weighted": "중량", "wheel roller": "복근 롤러"
+  },
+  "muscles": {
+    "abdominals": "복근", "abductors": "외전근", "abs": "복근", "adductors": "내전근", "ankle stabilizers": "발목 안정근",
+    "ankles": "발목", "back": "등", "biceps": "이두", "brachialis": "상완근", "calves": "종아리",
+    "cardiovascular system": "심폐", "chest": "가슴", "core": "코어", "deltoids": "어깨", "delts": "어깨",
+    "feet": "발", "forearms": "전완", "glutes": "둔근", "grip muscles": "악력 근육", "groin": "서혜부",
+    "hamstrings": "햄스트링", "hands": "손", "hip flexors": "고관절 굴곡근", "inner thighs": "허벅지 안쪽",
+    "latissimus dorsi": "광배근", "lats": "광배근", "levator scapulae": "견갑거근", "lower abs": "하복부",
+    "lower back": "허리", "obliques": "복사근", "pectorals": "가슴", "quadriceps": "대퇴사두", "quads": "대퇴사두",
+    "rear deltoids": "후면 삼각근", "rhomboids": "능형근", "rotator cuff": "회전근개", "serratus anterior": "전거근",
+    "shins": "전경골근", "shoulders": "어깨", "soleus": "가자미근", "spine": "척추", "sternocleidomastoid": "흉쇄유돌근",
+    "trapezius": "승모근", "traps": "승모근", "triceps": "삼두", "upper back": "등 상부", "upper chest": "가슴 상부",
+    "wrist extensors": "손목 신전근", "wrist flexors": "손목 굴곡근", "wrists": "손목"
+  }
+}
