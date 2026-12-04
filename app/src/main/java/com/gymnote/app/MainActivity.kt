@@ -21,6 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.data.deviceBootCount
@@ -37,6 +40,9 @@ import com.gymnote.app.metrics.StatsScreen
 import com.gymnote.app.metrics.GoalsScreen
 import com.gymnote.app.metrics.CalculatorScreen
 import com.gymnote.app.metrics.PlacesScreen
+import com.gymnote.app.metrics.GoalMonitor
+import com.gymnote.app.metrics.GoalNotices
+import com.gymnote.app.metrics.displayName
 import com.gymnote.app.preferences.*
 import com.gymnote.app.transfer.BackupSchedule
 import com.gymnote.app.transfer.TransferScreen
@@ -75,8 +81,22 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     var trainingFocused by rememberSaveable { mutableStateOf(false) }
     var historyFocused by rememberSaveable { mutableStateOf(false) }
     var bodyFocused by rememberSaveable { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val notices = remember { SnackbarHostState() }
 
     LaunchedEffect(db) { BackupSchedule.observe(context.applicationContext, db) }
+    LaunchedEffect(db, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            GoalMonitor(db).observe { goals ->
+                if (db.dao().setting("goalNotice") != "false") {
+                    val message = if (goals.size == 1) "${goals.single().displayName()} 목표를 달성했습니다."
+                    else "목표 ${goals.size}개를 달성했습니다."
+                    GoalNotices.post(context, message)
+                    notices.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Short)
+                }
+            }
+        }
+    }
     LaunchedEffect(active?.id, active?.status, options["notificationPermissionAsked"]) {
         if (active?.status == "ACTIVE" && Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
@@ -165,7 +185,10 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                     if (selected != 0) active?.let { workout ->
                         SessionMiniBar(db, workout) { selected = 0; resumeSignal++ }
                     }
+                    SnackbarHost(notices)
                     TabBar(selected) { selected = it }
+                } else {
+                    SnackbarHost(notices)
                 }
             }
         }

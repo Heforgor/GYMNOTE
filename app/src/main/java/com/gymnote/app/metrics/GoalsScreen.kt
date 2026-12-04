@@ -28,12 +28,12 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
     val write = WriteAction()
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var remove by remember { mutableStateOf<Goal?>(null) }
-    val counts = remember(goals, workouts, items, sets, bodies) {
-        goals.associate { goal -> goal.id to goalProgress(goal, workouts, items, sets, bodies) }
-    }
-    val newlyAchieved = goals.filter { it.achievedAt == null && counts[it.id]?.second == true }
-    LaunchedEffect(newlyAchieved) {
-        for (goal in newlyAchieved) dao.markGoalAchieved(goal.id, System.currentTimeMillis())
+    val options = com.gymnote.app.ui.LocalOptions.current
+    val warmup = options["includeWarmup"] == "true"
+    val drop = options["includeDrop"] != "false"
+    val counts = remember(goals, workouts, items, sets, bodies, warmup, drop) {
+        val inputs = GoalInputs(workouts, items, sets, bodies, warmup, drop)
+        goals.associate { goal -> goal.id to progressFor(goal, inputs) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Label("목표")
@@ -42,11 +42,11 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
     if (goals.isEmpty()) Hint("저장된 목표가 없습니다.")
     val visible = if (compact) goals.filter { it.achievedAt == null }.take(3) else goals
     visible.forEach { goal ->
-        val (number, met) = counts[goal.id] ?: (null to false)
-        val inverted = goal.metric in listOf("체중 이하", "체지방률 이하")
+        val (number, met) = counts[goal.id] ?: GoalProgress()
+        val inverted = goal.isUpperLimit()
         val ratio = if (number == null) 0f else (if (inverted) goal.target / number.coerceAtLeast(.01) else number / goal.target)
             .toFloat().coerceIn(0f, 1f)
-        val label = if (goal.metric == "사용자 지정") goal.scope.substringBeforeLast('|') else goal.metric
+        val label = goal.displayName()
         LineItem(label, if (met) "달성" else "${number?.fmt() ?: "—"} / ${goal.target.fmt()}")
         LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth())
         Hint("${goal.startDate} ~ ${goal.endDate}")
@@ -72,28 +72,6 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
             write { dao.deleteGoal(goal.id); remove = null }
         }, "삭제")
     }
-}
-
-private fun goalProgress(goal: Goal, workouts: List<Workout>, exercises: List<WorkoutExercise>,
-    sets: List<WorkoutSet>, bodies: List<BodyRecord>): Pair<Double?, Boolean> {
-    val sessions = workouts.filter { it.status == "FINISHED" && it.deletedAt == null && it.date in goal.startDate..goal.endDate }
-    val currentBody = bodies.filter { it.deletedAt == null && it.date in goal.startDate..goal.endDate }
-    val results = when (goal.metric) {
-        "주간 운동 횟수" -> sessions.size.toDouble()
-        "운동 시간 (분)" -> sessions.sumOf { it.elapsedMs } / 60_000.0
-        "종목 중량" -> {
-            val ids = sessions.map { it.id }.toSet()
-            val items = exercises.filter { it.workoutId in ids && it.exerciseId == goal.scope }.map { it.id }.toSet()
-            sets.asSequence().filter { it.done && it.instanceId in items && it.type != "웜업" }
-                .mapNotNull { it.weightMg?.div(1_000_000.0) }.maxOrNull()
-        }
-        "체중 이하" -> currentBody.firstNotNullOfOrNull { it.weightKg }
-        "체지방률 이하" -> currentBody.firstNotNullOfOrNull { it.fatPercent }
-        "골격근량 이상" -> currentBody.firstNotNullOfOrNull { it.muscleKg }
-        else -> goal.scope.substringAfterLast('|', "").number()
-    }
-    val achieved = results != null && (if (goal.metric in listOf("체중 이하", "체지방률 이하")) results <= goal.target else results >= goal.target)
-    return results to achieved
 }
 
 @Composable
@@ -132,7 +110,8 @@ private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> 
         val value = Goal(id = existing?.id ?: java.util.UUID.randomUUID().toString(), metric = metric,
             target = requireNotNull(n), startDate = first, endDate = last, scope = scope,
             achievedAt = existing?.achievedAt?.takeIf {
-                existing.metric == metric && existing.target == n && existing.startDate == first && existing.endDate == last
+                existing.metric == metric && existing.target == n && existing.startDate == first && existing.endDate == last &&
+                    (metric != "종목 중량" || existing.scope == scope)
             })
         save(value)
     }) { Text("저장") } }, dismissButton = { TextButton(onClick = close) { Text("취소") } })

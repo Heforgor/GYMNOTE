@@ -125,7 +125,7 @@ abstract class GymDao {
     abstract suspend fun purgeBody(id: String, stamp: Long)
 
     @Query("UPDATE Goal SET achievedAt = :now WHERE id = :id AND achievedAt IS NULL")
-    abstract suspend fun markGoalAchieved(id: String, now: Long)
+    abstract suspend fun markGoalAchieved(id: String, now: Long): Int
     @Query("UPDATE Gym SET isDefault = 0 WHERE isDefault = 1")
     abstract suspend fun clearDefaultGym()
     @Query("UPDATE Workout SET revision = revision + 1, updatedAt = :now WHERE id = :id AND status = 'ROUTINE'")
