@@ -140,3 +140,6 @@
 - 사용자 결정에 따라 운동 미디어는 **기기에서 권한 있는 ZIP을 직접 가져오는 방식**으로 전환했다. 원본 저장소의 미디어 허가는 그 저장소에 한정된다. 원본 이미지·GIF 및 외부 대안 미디어는 배포 APK와 Git에서 제외했다. [원본 미디어 고지](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/NOTICE.md)
 - 원본 1,324종에 대한 JPEG·GIF 파일명 쌍을 검증했다. ZIP 내부를 경로·운동 ID·미디어 ID로 연결하며 180×180 해상도, 파일 형식, 크기·CRC와 중복을 검사한다. 원본 바이트 보존, 별도 썸네일 파일 생략과 제한된 메모리 캐시를 적용했다. 권리 확인 전 실제 장치는 시범 없음 대체 표시를 사용한다.
 - 미디어는 기기의 백업 제외 디렉터리에 저장하고 인덱스를 원자적으로 갱신한다. 1,324종 한·영 명칭, 초기 80종, Room, 기록·루틴·즐겨찾기·메모·설정은 이전 형식 그대로 쓴다.
+- 로컬 JVM 24건, debug/release lint, 개발·계측·미서명 릴리스 APK 빌드와 개발 APK v2 서명을 확인했다. 정식 릴리스 키 적용, 실기기와 실제 권한을 확보한 전체 ZIP은 별도 검증 대상이다.
+- Actions `47270059548`에서 Android 14 계측 30건이 통과했다. 동일 개발키의 v0.1 → v0.9.11 덮어쓰기 후 Room·첨부 보존, 경로 이탈·중복·손상 ZIP 거부, 기존 미디어 유지, 부분 갱신 후 파일 재열기와 합성 GIF 프레임 변화를 확인했다. [Actions 결과](https://github.com/Heforgor/GYMNOTE/actions/runs/47270059548)
+- versionCode 20, 최소 Android 8.0. 로컬 개발 APK 16,669,578바이트, 미서명 릴리스 APK 11,916,621바이트, 다운로드용 Actions ZIP 14,284,997바이트다. Actions ZIP 다운로드가 가능한 것을 확인했다. [GYMNOTE-debug](https://github.com/Heforgor/GYMNOTE/actions/runs/47270059548/artifacts/15811561116)
