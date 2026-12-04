@@ -3,6 +3,11 @@ name: Android APK
 on:
   push:
   pull_request:
+  workflow_call:
+    inputs:
+      verify_debug_upgrade:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       verify_debug_upgrade:
@@ -29,19 +34,24 @@ jobs:
       - name: Check Gradle Wrapper
         run: echo '498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
       - name: Build and test
-        run: ./gradlew --stacktrace assembleDebug testDebugUnitTest lintDebug
+        run: ./gradlew --stacktrace assembleDebug testDebugUnitTest lintDebug lintRelease
       - name: Verify APK
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
           cd app/build/outputs/apk/debug
           sha256sum app-debug.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
+        id: development-apk
         with:
           name: GYMNOTE-debug
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS
           if-no-files-found: error
+      - name: Link the development APK
+        env:
+          APK_URL: ${{ steps.development-apk.outputs.artifact-url }}
+        run: printf '### 개발 APK\n\n[GYMNOTE-debug 다운로드](%s)\n' "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish test reports
         if: always()
         uses: actions/upload-artifact@v4

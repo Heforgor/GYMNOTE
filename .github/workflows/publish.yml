@@ -1,0 +1,133 @@
+name: Publish signed APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Gradle version tag (example v1.0.0-rc.1)'
+        required: true
+        type: string
+      verified_on_device:
+        description: 'I verified the signed build on a device, including update and data preservation'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-android-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate branch, version and approval
+        id: version
+        env:
+          TAG: ${{ inputs.tag }}
+          DEVICE_VERIFIED: ${{ inputs.verified_on_device }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          PYTHONDONTWRITEBYTECODE=1 python3 .github/scripts/test_release_version.py
+          manifest="$(python3 .github/scripts/release_version.py "$TAG")"
+          if [[ "$TAG" != *-rc.* ]]; then test "$DEVICE_VERIFIED" = true; fi
+          echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: check
+    uses: ./.github/workflows/android.yml
+    with:
+      verify_debug_upgrade: true
+
+  sign:
+    needs: [check, test]
+    runs-on: ubuntu-24.04
+    environment: production-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and verify the release APK
+        env:
+          KEYSTORE_B64: ${{ secrets.GYMNOTE_SIGNING_STORE_B64 }}
+          GYMNOTE_SIGNING_STORE_PASSWORD: ${{ secrets.GYMNOTE_SIGNING_STORE_PASSWORD }}
+          GYMNOTE_SIGNING_KEY_PASSWORD: ${{ secrets.GYMNOTE_SIGNING_KEY_PASSWORD }}
+          GYMNOTE_SIGNING_ALIAS: ${{ secrets.GYMNOTE_SIGNING_ALIAS }}
+          EXPECTED_CERT: ${{ vars.GYMNOTE_SIGNING_CERT_SHA256 }}
+          VERSION: ${{ needs.check.outputs.version }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          store="$(mktemp "$RUNNER_TEMP/gymnote-keystore.XXXXXXXX")"
+          trap 'rm -f "$store"' EXIT
+          expected="$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          test -n "$KEYSTORE_B64"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$store"
+          unset KEYSTORE_B64
+          export GYMNOTE_SIGNING_STORE="$store"
+          ./gradlew --no-daemon assembleRelease -PgymnoteSignRelease=true
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          cert="$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          test "$cert" = "$expected"
+          badging="$("$tools/aapt" dump badging "$apk" | sed -n '1p')"
+          code="$(jq -r .versionCode <<< "$VERSION")"
+          name="$(jq -r .versionName <<< "$VERSION")"
+          [[ "$badging" == "package: name='com.gymnote.app' versionCode='$code' versionName='$name'"* ]]
+          mkdir signed-output
+          cp "$apk" "signed-output/GYMNOTE-$TAG.apk"
+          jq --arg cert "$cert" --arg sha "$GITHUB_SHA"             'del(.previousTag) + {signerSha256: $cert, commit: $sha}' <<< "$VERSION" > signed-output/release-info.json
+          (cd signed-output && sha256sum "GYMNOTE-$TAG.apk" > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-gymnote
+          path: signed-output/
+          if-no-files-found: error
+
+  publish:
+    needs: [check, sign]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-gymnote
+          path: signed-output
+      - name: Verify version and publish the tag and APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          git fetch --tags origin
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          test "$(python3 .github/scripts/release_version.py "$TAG")" = "$VERSION"
+          (cd signed-output && sha256sum -c SHA256SUMS)
+          previous="$(jq -r .previousTag <<< "$VERSION")"
+          if [[ -n "$previous" ]]; then
+            gh release download "$previous" --pattern release-info.json --output "$RUNNER_TEMP/previous-release.json"
+            for field in applicationId signerSha256; do
+              test "$(jq -er ".$field" signed-output/release-info.json)" = "$(jq -er ".$field" "$RUNNER_TEMP/previous-release.json")"
+            done
+          fi
+          flags=(--latest)
+          if [[ "$TAG" == *-rc.* ]]; then flags=(--prerelease --latest=false); fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "GYMNOTE $TAG" \
+            --notes-file "release-notes/$TAG.md" "${flags[@]}" \
+            "signed-output/GYMNOTE-$TAG.apk" signed-output/SHA256SUMS signed-output/release-info.json
