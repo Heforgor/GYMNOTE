@@ -112,7 +112,16 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                         } }
                     }
                 }
-                "홈 화면" -> HomePreferences(options, ::save)
+                "홈 화면" -> HomePreferences(options, ::save) {
+                    write {
+                        db.withTransaction {
+                            dao.save(Setting("homeOrder", homeLabels.keys.joinToString(",")))
+                            for (widget in homeLabels.keys) {
+                                dao.save(Setting("home:$widget", homeVisible(widget, emptyMap()).toString()))
+                            }
+                        }
+                    }
+                }
                 "운동 화면" -> listOf("근육 그림" to "showMedia", "총볼륨" to "showVolume", "고정 메모" to "showNotes",
                     "이전 비교" to "showComparison", "현재 통계" to "showStats", "원판 도구" to "showPlates")
                     .forEach { (label, key) -> PrefToggle(label, enabled(options, key), { save(key, it.toString()) }) }
@@ -241,12 +250,18 @@ private suspend fun copyFont(context: android.content.Context, uri: Uri): String
     } catch (e: Exception) { target.delete(); throw e }
 }
 
-internal val homeDefaults = listOf("weekly", "routines", "recent", "goals")
-internal val homeLabels = mapOf("weekly" to "이번 주", "routines" to "내 루틴", "recent" to "최근 운동", "goals" to "목표")
-internal fun homeOrder(options: Map<String, String>) = (options["homeOrder"].orEmpty().split(',').filter { it in homeDefaults } + homeDefaults).distinct()
+internal val homeLabels = mapOf(
+    "weekly" to "이번 주", "routines" to "내 루틴", "recent" to "최근 운동",
+    "goals" to "목표", "pr" to "최고기록", "body" to "신체 요약"
+)
+internal fun homeOrder(options: Map<String, String>) =
+    (options["homeOrder"].orEmpty().split(',').filter { it in homeLabels } + homeLabels.keys).distinct()
+
+internal fun homeVisible(widget: String, options: Map<String, String>): Boolean =
+    widget == "routines" || (options["home:$widget"]?.toBooleanStrictOrNull() ?: (widget == "weekly" || widget == "recent"))
 
 @Composable
-private fun HomePreferences(options: Map<String, String>, save: (String, String) -> Unit) {
+private fun HomePreferences(options: Map<String, String>, save: (String, String) -> Unit, reset: () -> Unit) {
     val order = homeOrder(options)
     order.forEachIndexed { position, key ->
         fun reorder(step: Int) {
@@ -258,7 +273,7 @@ private fun HomePreferences(options: Map<String, String>, save: (String, String)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(homeLabels.getValue(key), Modifier.weight(1f))
-            if (key != "routines") Switch(options["home:$key"]?.toBoolean() ?: (key != "goals"), { save("home:$key", it.toString()) })
+            if (key != "routines") Switch(homeVisible(key, options), { save("home:$key", it.toString()) })
             else Text("항상 표시", style = MaterialTheme.typography.labelSmall)
             for ((step, icon) in listOf(-1 to "↑", 1 to "↓")) {
                 TextButton(enabled = position + step in order.indices, onClick = { reorder(step) }) { Text(icon) }
@@ -274,12 +289,7 @@ private fun HomePreferences(options: Map<String, String>, save: (String, String)
                 }, contentAlignment = Alignment.Center) { Text("≡") }
         }
     }
-    TextButton(onClick = {
-        save("homeOrder", homeDefaults.joinToString(","))
-        save("home:weekly", "true")
-        save("home:recent", "true")
-        save("home:goals", "false")
-    }) { Text("기본 구성 복원") }
+    TextButton(onClick = reset) { Text("기본 구성 복원") }
 }
 
 @Composable

@@ -26,6 +26,7 @@ import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.history.WorkoutResultScreen
 import com.gymnote.app.preferences.homeOrder
+import com.gymnote.app.preferences.homeVisible
 import com.gymnote.app.metrics.GoalSummary
 import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.delay
@@ -357,7 +358,7 @@ private fun HomeScreen(
     val first = today.with(TemporalAdjusters.previousOrSame(
         if (options["weekStart"] == "Sunday") DayOfWeek.SUNDAY else DayOfWeek.MONDAY
     ))
-    val week = history.filter { it.date in first.toString()..first.plusDays(6).toString() }
+    val week = history.filter { it.date in first.toString()..today.toString() }
     val members = week.map { it.id }.toSet()
     val weeklyItems = exercises.filter { it.workoutId in members }.map { it.id }.toSet()
     val volume = sets.asSequence().filter { it.instanceId in weeklyItems && countsSet(it, options) }
@@ -373,8 +374,8 @@ private fun HomeScreen(
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            for (widget in homeOrder(options)) when (widget) {
-                "weekly" -> if (options["home:weekly"] != "false") {
+            for (widget in homeOrder(options).filter { homeVisible(it, options) }) when (widget) {
+                "weekly" -> {
                     item {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                             Text("이번 주", style = MaterialTheme.typography.titleMedium)
@@ -393,6 +394,7 @@ private fun HomeScreen(
                             val unit = options["unit"] ?: "kg"
                             Text("${week.size}회  ·  ${week.sumOf { it.elapsedMs } / 60_000}분  ·  ${displayWeight((volume * 1_000_000).toLong(), unit)} $unit",
                                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 5.dp))
+                            WeeklyGoal(db, history, today)
                         }
                     }
                 }
@@ -414,7 +416,7 @@ private fun HomeScreen(
                         }
                     }
                 }
-                "recent" -> if (options["home:recent"] != "false") {
+                "recent" -> {
                     item { Text("최근 운동", Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
                     if (history.isEmpty()) item { Text("완료한 운동이 없습니다", Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
                     items(history.take(4), key = { it.id }) { row ->
@@ -427,7 +429,9 @@ private fun HomeScreen(
                         }
                     }
                 }
-                "goals" -> if (options["home:goals"] == "true") item { GoalSummary(db, compact = true) }
+                "goals" -> item(key = widget) { GoalSummary(db, compact = true) }
+                "pr" -> item(key = widget) { HomeRecords(history, exercises, sets, today, options) }
+                "body" -> item(key = widget) { HomeBody(db, today, options["unit"] ?: "kg") }
             }
         }
         if (active != null) {
