@@ -48,8 +48,7 @@ class ExerciseVisualFlowTest {
                 archive(
                     "catalog-snapshot/images/0043-qXTaZnJ.jpg" to jpg,
                     "catalog-snapshot/videos/0043-qXTaZnJ.gif" to gif,
-                    "catalog-snapshot/images/0294-wrong.jpg" to jpg,
-                    "../../images/0294-NbVPDMW.jpg" to jpg
+                    "catalog-snapshot/images/0294-wrong.jpg" to jpg
                 )
             }
             assertEquals(ExerciseMediaImport(1, 1, 1), result)
@@ -103,6 +102,11 @@ class ExerciseVisualFlowTest {
             }
         }.exceptionOrNull()
         assertEquals(ExerciseMediaError.INVALID, (duplicate as? InvalidExerciseMedia)?.reason)
+        val traversal = runCatching {
+            store.importZip { archive("images/0294-NbVPDMW.jpg" to jpg, "../../images/0043-qXTaZnJ.jpg" to jpg) }
+        }.exceptionOrNull()
+        assertEquals(ExerciseMediaError.INVALID, (traversal as? InvalidExerciseMedia)?.reason)
+        assertEquals(initial, store.assets.value)
         val noMatch = runCatching {
             store.importZip { archive("images/0043-unrecognized.jpg" to jpg) }
         }.exceptionOrNull()

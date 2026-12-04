@@ -20,6 +20,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.util.UUID
 import java.util.zip.CRC32
+import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
 internal const val EXERCISE_MEDIA_CREDIT = "© Gym visual — https://gymvisual.com/"
@@ -70,7 +71,12 @@ internal class ExerciseMediaStore(
                 var images = 0
                 var gifs = 0
 
-                ZipFile(zip).use { archive ->
+                val verifiedZip = try {
+                    ZipFile(zip)
+                } catch (_: ZipException) {
+                    throw InvalidExerciseMedia(ExerciseMediaError.INVALID)
+                }
+                verifiedZip.use { archive ->
                     if (archive.size() > MAX_ENTRIES) throw InvalidExerciseMedia(ExerciseMediaError.TOO_LARGE)
                     for (entry in archive.entries()) {
                         ensureActive()
@@ -183,9 +189,11 @@ internal class ExerciseMediaStore(
     }
 
     private fun matchingPath(name: String): String? {
-        if ('\\' in name) return null
         val parts = name.split('/')
-        if (parts.size !in 2..3 || parts.any { it.isEmpty() || it == "." || it == ".." }) return null
+        if (name.startsWith('/') || '\\' in name || ".." in parts) {
+            throw InvalidExerciseMedia(ExerciseMediaError.INVALID)
+        }
+        if (parts.size !in 2..3 || parts.any { it.isEmpty() || it == "." }) return null
         return parts.takeLast(2).joinToString("/")
     }
 
