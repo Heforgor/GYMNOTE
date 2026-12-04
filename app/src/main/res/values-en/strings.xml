@@ -537,4 +537,11 @@
     <string name="enter_weight">Enter weight</string>
     <string name="enter_reps">Enter repetitions</string>
     <string name="set_entry_range">Choose which sets to update</string>
+    <string name="show_workout_energy">Show workout energy</string>
+    <string name="estimated_energy">Estimated energy</string>
+    <string name="estimated_energy_short">Est. energy</string>
+    <string name="energy_kcal">%1$s kcal</string>
+    <string name="energy_method">How energy is estimated</string>
+    <string name="energy_coverage">Includes estimates for %1$d of %2$d workouts.</string>
+    <string name="energy_explanation">This estimate uses strength training code 02054 (3.5 MET) from the 2024 Adult Compendium. It uses your most recent weight before the workout date and the logged workout time. The total includes rest between sets and resting energy expenditure, and actual energy needs can vary. The estimate is blank without an earlier weight or a workout duration.\n\nMET × 3.5 × weight (kg) ÷ 200 × workout minutes</string>
 </resources>

@@ -537,4 +537,11 @@
     <string name="enter_weight">중량 입력</string>
     <string name="enter_reps">횟수 입력</string>
     <string name="set_entry_range">입력 범위 선택</string>
+    <string name="show_workout_energy">운동 소비 열량 표시</string>
+    <string name="estimated_energy">예상 소비 열량</string>
+    <string name="estimated_energy_short">예상 열량</string>
+    <string name="energy_kcal">%1$s kcal</string>
+    <string name="energy_method">열량 추정 기준</string>
+    <string name="energy_coverage">%2$d회 중 %1$d회의 추정값을 합산했습니다.</string>
+    <string name="energy_explanation">2024 Adult Compendium의 근력운동 02054(3.5 MET)를 사용합니다. 운동 날짜 전의 가장 최근 체중과 저장된 운동 시간으로 총소비량을 추정합니다. 운동 중 휴식과 기초대사분이 포함되며, 개인의 실제 소비 열량과 차이가 날 수 있습니다. 이전 체중이나 운동 시간이 없으면 값을 표시하지 않습니다.\n\nMET × 3.5 × 체중(kg) ÷ 200 × 운동 시간(분)</string>
 </resources>

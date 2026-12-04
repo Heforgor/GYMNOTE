@@ -59,6 +59,16 @@ fun StatsScreen(db: GymDatabase) {
                 LineItem(gymString(R.string.completed_sets_reps), gymString(R.string.completed_set_rep_count, rows.size, rows.sumOf { (it.set.reps ?: 0).toLong() }))
                 val volume = rows.sumOf { it.volume }
                 LineItem(gymString(R.string.training_volume), "${unitValue(volume).fmt()} $unit")
+                if (prefs[SHOW_WORKOUT_ENERGY] != "false") {
+                    val estimator = rememberWorkoutEnergyEstimator(db)
+                    val energy = remember(sessions, estimator) { sessions.mapNotNull(estimator::estimate) }
+                    val kcal = energy.takeIf { it.isNotEmpty() }?.sum()?.takeIf(Double::isFinite)
+                    LineItem(gymString(R.string.estimated_energy), workoutEnergyLabel(kcal))
+                    if (energy.isNotEmpty() && energy.size < sessions.size) {
+                        Hint(gymString(R.string.energy_coverage, energy.size, sessions.size))
+                    }
+                    WorkoutEnergyMethod()
+                }
                 if (prefs["comparePeriod"] != "false") period.preceding()?.let { previous ->
                     val prior = located.filter { it.workout.date in previous }.sumOf { it.volume }
                     LineItem(gymString(R.string.previous_volume), if (prior > 0) "${((volume / prior - 1) * 100).fmt()}%" else gymString(R.string.compare_record_missing))

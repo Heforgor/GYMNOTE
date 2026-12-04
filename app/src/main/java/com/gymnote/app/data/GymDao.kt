@@ -24,6 +24,8 @@ abstract class GymDao {
     abstract fun sets(): Flow<List<WorkoutSet>>
     @Query("SELECT * FROM BodyRecord ORDER BY date DESC, createdAt DESC, id")
     abstract fun bodies(): Flow<List<BodyRecord>>
+    @Query("SELECT * FROM BodyRecord WHERE deletedAt IS NULL AND weightKg > 0")
+    abstract fun weightHistory(): Flow<List<BodyRecord>>
     @Query("SELECT * FROM BodyRecord WHERE deletedAt IS NULL AND date<=:date ORDER BY date DESC, createdAt DESC, id LIMIT 1")
     abstract fun latestBody(date: String): Flow<BodyRecord?>
     @Query("SELECT * FROM Note ORDER BY pinned DESC, createdAt DESC, id")

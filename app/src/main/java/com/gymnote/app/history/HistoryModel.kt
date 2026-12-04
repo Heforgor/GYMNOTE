@@ -2,6 +2,7 @@ package com.gymnote.app.history
 
 import androidx.room.withTransaction
 import com.gymnote.app.data.*
+import com.gymnote.app.metrics.SHOW_WORKOUT_ENERGY
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.*
@@ -18,6 +19,7 @@ internal data class HistoryOptions(
     val drop: Boolean = true,
     val brzycki: Boolean = false,
     val clock24: Boolean = true,
+    val showWorkoutEnergy: Boolean = true,
 ) {
     fun includes(set: WorkoutSet): Boolean = set.done &&
         (warmup || set.type != "웜업") && (drop || set.type != "드랍")
@@ -27,7 +29,8 @@ internal fun List<Setting>.historyOptions(): HistoryOptions {
     val values = associate { it.key to it.value }
     return HistoryOptions(if (values["unit"] == "lb") "lb" else "kg", values["weekStart"] == "Sunday",
         values["includeWarmup"] == "true", values["includeDrop"] != "false",
-        values["formula"] == "Brzycki", values["clock24"] != "false")
+        values["formula"] == "Brzycki", values["clock24"] != "false",
+        showWorkoutEnergy = values[SHOW_WORKOUT_ENERGY] != "false")
 }
 
 internal fun weightText(mg: Long?, unit: String): String {

@@ -28,6 +28,7 @@ import com.gymnote.app.R
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
+import com.gymnote.app.metrics.SHOW_WORKOUT_ENERGY
 import com.gymnote.app.metrics.BODY_REMINDER
 import com.gymnote.app.metrics.BODY_REMINDER_ENABLED_ON
 import com.gymnote.app.metrics.BODY_REMINDER_INTERVAL
@@ -175,6 +176,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle(gymString(R.string.include_drop), enabled(options, "includeDrop"), { save("includeDrop", it.toString()) })
                     PrefToggle(gymString(R.string.include_secondary), enabled(options, "includeSecondary"), { save("includeSecondary", it.toString()) })
                     PrefToggle(gymString(R.string.compare_periods), enabled(options, "comparePeriod"), { save("comparePeriod", it.toString()) })
+                    PrefToggle(gymString(R.string.show_workout_energy), enabled(options, SHOW_WORKOUT_ENERGY),
+                        { save(SHOW_WORKOUT_ENERGY, it.toString()) })
                     PrefToggle(gymString(R.string.records_by_gym), enabled(options, "prByGym"), { save("prByGym", it.toString()) })
                 }
                 "앱 정보" -> {

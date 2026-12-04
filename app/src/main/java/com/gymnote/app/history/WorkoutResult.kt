@@ -25,6 +25,9 @@ import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutSet
+import com.gymnote.app.metrics.WorkoutEnergyMethod
+import com.gymnote.app.metrics.rememberWorkoutEnergyEstimator
+import com.gymnote.app.metrics.workoutEnergyLabel
 import com.gymnote.app.training.EditText
 import com.gymnote.app.training.MuscleMap
 import com.gymnote.app.training.Solid
@@ -127,13 +130,17 @@ internal fun HistoryDetail(
                 val included = completed.map { it.instanceId }.toSet()
                 val used = items.filter { it.id in included }
                 MuscleMap(used.flatMap { muscles(it.primaryMuscle) }.toSet(), used.flatMap { muscles(it.secondaryMuscle) }.toSet())
+                val energy = if (options.showWorkoutEnergy) {
+                    val estimate = rememberWorkoutEnergyEstimator(db).estimate(row)
+                    listOf(gymString(R.string.estimated_energy_short) to workoutEnergyLabel(estimate))
+                } else emptyList()
                 listOf(
                     listOf(gymString(R.string.exercise) to gymString(R.string.session_count, 1),
                         gymString(R.string.rating) to (row.rating?.let { gymString(R.string.rating_points, it) } ?: "—"),
                         gymString(R.string.workout_duration) to elapsed(row.elapsedMs),
                         gymString(R.string.training_volume) to "${weightText(totalVolumeMg, options.unit)} ${options.unit}"),
                     listOf(gymString(R.string.movement) to "${items.size}", gymString(R.string.completed_sets) to "${completed.size}",
-                        gymString(R.string.repetition_count) to completed.sumOf { (it.reps ?: 0).toLong() }.toString())
+                        gymString(R.string.repetition_count) to completed.sumOf { (it.reps ?: 0).toLong() }.toString()) + energy
                 ).forEach { stats ->
                     Row(Modifier.fillMaxWidth()) {
                         stats.forEach { (label, detail) ->
@@ -144,6 +151,7 @@ internal fun HistoryDetail(
                         }
                     }
                 }
+                if (options.showWorkoutEnergy) WorkoutEnergyMethod()
                 if (row.memo.isNotBlank()) Text(row.memo, Modifier.padding(vertical = 6.dp))
                 HorizontalDivider()
             }
