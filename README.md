@@ -1,5 +1,5 @@
 # GYMNOTE (짐노트) — 개발 명세서
-기획 기준일: 2026-12-03 | 명세 버전 1.0 | 구현 상태: v0.9.4 개발 빌드
+기획 기준일: 2026-12-03 | 명세 버전 1.0 | 구현 상태: v0.9.5 개발 빌드
 
 ## 목적
 개인용 Android 운동 기록 APK. 인터넷이나 회원가입 없이 근력 운동을 빠르고 정확하게 기록하고, 장기간 운동·신체 변화를 분석한다. 기존 플릭 화면을 사용 흐름과 배치의 참고자료로 삼되 GYMNOTE의 독립 브랜드, 라임 포인트, 프리텐다드를 사용한다. 실제 기록 및 사진은 사용자 기기에 저장하고 선택적으로 Google Drive에 백업한다.
@@ -60,4 +60,4 @@ JDK 21, Android 플랫폼 35와 빌드 도구 35.0.0을 사용했다. 설치된 
 
 파일 선택기가 지원하는 저장소에서는 기본 ZIP을 수동 저장·복원할 수 있다. Drive API의 직접 백업은 사용자가 권한 화면에서 승인한 계정에 `drive.file` 범위로 접근한다. Google Cloud OAuth에 확정 패키지 및 해당 APK 서명 인증서 SHA-1을 등록하고 실제 기기에서 검증해야 한다. 인증 토큰은 ZIP이나 저장소에 포함하지 않는다.
 
-정식 서명은 키와 applicationId를 확정한 후 준비한다. 승인된 보관소에서 `GYMNOTE_SIGNING_STORE`, `GYMNOTE_SIGNING_STORE_PASSWORD`, `GYMNOTE_SIGNING_ALIAS`, `GYMNOTE_SIGNING_KEY_PASSWORD`를 제공하고 `./gradlew assembleRelease -PgymnoteSignRelease=true`를 사용한다. 테스트 APK의 versionCode는 13이다. 후속 배포에서는 이를 증가시키고 기존 설치본과 동일한 배포 키를 사용한다.
+정식 서명은 키와 applicationId를 확정한 후 준비한다. 승인된 보관소에서 `GYMNOTE_SIGNING_STORE`, `GYMNOTE_SIGNING_STORE_PASSWORD`, `GYMNOTE_SIGNING_ALIAS`, `GYMNOTE_SIGNING_KEY_PASSWORD`를 제공하고 `./gradlew assembleRelease -PgymnoteSignRelease=true`를 사용한다. 테스트 APK의 versionCode는 14이다. 후속 배포에서는 이를 증가시키고 기존 설치본과 동일한 배포 키를 사용한다.
