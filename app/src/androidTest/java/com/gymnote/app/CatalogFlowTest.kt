@@ -11,7 +11,6 @@ import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.training.ExercisePicker
 import com.gymnote.app.ui.GymTheme
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -19,13 +18,13 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CatalogFlowTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
     private val db = Room.inMemoryDatabaseBuilder(
         InstrumentationRegistry.getInstrumentation().targetContext,
         GymDatabase::class.java
     ).build()
 
-    @After fun closeDatabase() = db.close()
+    @get:Rule val rules = composeRoomRule(compose, db::close)
 
     @Test
     fun searchAndSelectionSurviveFilterChange() {

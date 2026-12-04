@@ -18,7 +18,6 @@ import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,12 +25,12 @@ import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class HomeWidgetsTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
     private val db = Room.inMemoryDatabaseBuilder(
         InstrumentationRegistry.getInstrumentation().targetContext, GymDatabase::class.java
     ).build()
 
-    @After fun closeDatabase() = db.close()
+    @get:Rule val rules = composeRoomRule(compose, db::close)
 
     @Test
     fun optionalWidgetsRespectPreferencesAndIgnoreDeletedRecords() {

@@ -17,7 +17,6 @@ import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -26,12 +25,12 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class WorkoutFlowTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val databaseName = "workout-flow-${UUID.randomUUID()}.db"
     private val db = Room.databaseBuilder(context, GymDatabase::class.java, databaseName).build()
 
-    @After fun closeDatabase() {
+    @get:Rule val rules = composeRoomRule(compose) {
         db.close()
         context.deleteDatabase(databaseName)
     }
