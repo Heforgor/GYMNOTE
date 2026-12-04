@@ -20,28 +20,33 @@ internal fun lifts(workouts: List<Workout>, instances: List<WorkoutExercise>, se
         Lift(workout, move, it)
     }
 }
-internal data class Achievement(val date: String, val name: String, val metric: String, val value: Double, val unit: String)
+internal data class Achievement(
+    val date: String, val movement: WorkoutExercise?, val kind: RecordKind,
+    val value: Double, val weightMg: Long? = null
+)
+
+internal enum class RecordKind { DailyVolume, ExerciseVolume, MaximumWeight, EstimatedOneRm, Repetitions }
 internal fun accomplishments(rows: List<Lift>, formula: String): List<Achievement> {
     val result = mutableListOf<Achievement>()
-    val records = mutableMapOf<Pair<String, String>, Double>()
-    fun record(key: String, metric: String, row: Lift, value: Double?, unit: String, name: String = row.movement.nameKo) {
-        val k = key to metric
+    val records = mutableMapOf<Triple<String, RecordKind, Long?>, Double>()
+    fun record(key: String, kind: RecordKind, row: Lift, value: Double?, weightMg: Long? = null) {
+        val k = Triple(key, kind, weightMg)
         if (value != null && value > 0 && value > (records[k] ?: 0.0)) {
             records[k] = value
-            result.add(Achievement(row.workout.date, name, metric, value, unit))
+            result.add(Achievement(row.workout.date, row.movement.takeUnless { kind == RecordKind.DailyVolume }, kind, value, weightMg))
         }
     }
     for ((_, daily) in rows.groupBy { it.workout.date }.toSortedMap()) {
-        record("day", "하루 총 볼륨", daily.first(), daily.sumOf { it.volume }, "kg", "전체")
-        for ((_, session) in daily.groupBy { it.workout.id }.values.sortedBy { it.first().workout.startedAt ?: it.first().workout.createdAt }.withIndex()) {
+        record("day", RecordKind.DailyVolume, daily.first(), daily.sumOf { it.volume })
+        for (session in daily.groupBy { it.workout.id }.values.sortedBy { it.first().workout.startedAt ?: it.first().workout.createdAt }) {
             for ((key, moves) in session.groupBy { it.key }) {
                 val sample = moves.first()
-                record(key, "종목 볼륨", sample, moves.sumOf { it.volume }, "kg")
-                record(key, "최대 중량", sample, moves.mapNotNull { it.kg }.maxOrNull(), "kg")
-                record(key, "예상 1RM", sample, moves.mapNotNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, formula) }.maxOrNull(), "kg")
+                record(key, RecordKind.ExerciseVolume, sample, moves.sumOf { it.volume })
+                record(key, RecordKind.MaximumWeight, sample, moves.mapNotNull { it.kg }.maxOrNull())
+                record(key, RecordKind.EstimatedOneRm, sample, moves.mapNotNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, formula) }.maxOrNull())
                 for ((mg, equal) in moves.groupBy { it.set.weightMg }) {
                     if (mg == null) continue
-                    record(key, "${(mg / 1e6).fmt(3)}kg 최대 반복", sample, equal.mapNotNull { it.set.reps }.maxOrNull()?.toDouble(), "회")
+                    record(key, RecordKind.Repetitions, sample, equal.mapNotNull { it.set.reps }.maxOrNull()?.toDouble(), mg)
                 }
             }
         }

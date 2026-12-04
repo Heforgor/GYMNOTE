@@ -1,5 +1,8 @@
 package com.gymnote.app.training
 
+import com.gymnote.app.ui.exerciseName
+import com.gymnote.app.ui.displayMuscles
+import com.gymnote.app.ui.displayName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +53,7 @@ import kotlinx.coroutines.launch
     var confirmDelete by remember { mutableStateOf<Exercise?>(null) }
     var seedError by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
+    val language = LocalOptions.current["language"]
     val duplicates = LocalOptions.current["duplicates"] != "false"
     LaunchedEffect(db, retry) {
         try {
@@ -85,14 +89,14 @@ import kotlinx.coroutines.launch
         ChoiceStrip(listOf("전체", "좋아하는", "자주하는", "최근", "커스텀"), tab) { tab = it }
         ChoiceStrip(listOf("모든 근육") + catalog.flatMap { muscles(it.primaryMuscle) + muscles(it.secondaryMuscle) }.distinct().sorted(), muscle.ifEmpty { "모든 근육" }) { muscle = if (it == "모든 근육") "" else it }
         ChoiceStrip(listOf("모든 장비") + catalog.map { it.equipment }.filter { it.isNotBlank() }.distinct().sorted(), equipment.ifEmpty { "모든 장비" }) { equipment = if (it == "모든 장비") "" else it }
-        val matches = remember(catalog, query, tab, equipment, muscle, usage) {
+        val matches = remember(catalog, query, tab, equipment, muscle, usage, language) {
             val rows = catalog.filter { row ->
                 (equipment.isEmpty() || equipment == row.equipment) &&
                     (muscle.isEmpty() || muscle in muscles(row.primaryMuscle) || muscle in muscles(row.secondaryMuscle)) &&
                     Catalog.matches(row, query) &&
                     when (tab) { "좋아하는" -> row.favorite; "커스텀" -> row.custom; "최근", "자주하는" -> row.id in usage; else -> true }
             }
-            when (tab) { "자주하는" -> rows.sortedByDescending { usage[it.id]?.first }; "최근" -> rows.sortedByDescending { usage[it.id]?.second }; else -> rows.sortedBy { it.nameKo } }
+            when (tab) { "자주하는" -> rows.sortedByDescending { usage[it.id]?.first }; "최근" -> rows.sortedByDescending { usage[it.id]?.second }; else -> rows.sortedBy { exerciseName(it.nameKo, it.nameEn, language) } }
         }
         if (seedError) TextButton(onClick = { retry++ }) { Text(gymString(R.string.retry_catalog)) }
         TextButton(onClick = { editing = Exercise(nameKo = "", custom = true) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(gymString(R.string.add_custom_exercise)) }
@@ -105,10 +109,10 @@ import kotlinx.coroutines.launch
                     else if (single) onAdd(listOf(row.id))
                     else selected = if (n == 0) selected + row.id else selected.filterNot { it == row.id }
                 }.padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Badge(if (n > 0) "✓$n" else row.primaryMuscle.take(2).ifEmpty { "G" }, n > 0)
+                    Badge(if (n > 0) "✓$n" else displayMuscles(row.primaryMuscle).take(2).ifEmpty { "G" }, n > 0)
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                        Text(row.nameKo, fontWeight = FontWeight.SemiBold)
-                        Text(listOf(row.primaryMuscle, row.equipment).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp)
+                        Text(row.displayName(), fontWeight = FontWeight.SemiBold)
+                        Text(listOf(displayMuscles(row.primaryMuscle), optionLabel(row.equipment)).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp)
                     }
                     TextButton(onClick = { menu = row }) { Text("•••") }
                 }
@@ -125,8 +129,8 @@ import kotlinx.coroutines.launch
         }
     }
     menu?.let { row ->
-        Options(row.nameKo, { menu = null }) {
-            PickLine(if (row.favorite) "즐겨찾기 해제" else "즐겨찾기 등록", {
+        Options(row.displayName(), { menu = null }) {
+            PickLine(gymString(if (row.favorite) R.string.favorite_remove else R.string.favorite_add), {
                 write { dao.toggleFavorite(row.id, System.currentTimeMillis()) }
                 menu = null
             })
@@ -139,7 +143,7 @@ import kotlinx.coroutines.launch
             }
         }
     }
-    confirmDelete?.let { row -> Confirm(gymString(R.string.delete_custom_exercise), "목록에서 숨깁니다. 기존 운동 기록은 보존됩니다.", { confirmDelete = null }, {
+    confirmDelete?.let { row -> Confirm(gymString(R.string.delete_custom_exercise), gymString(R.string.archive_exercise_prompt), { confirmDelete = null }, {
         write {
             dao.archiveCustomExercise(row.id, System.currentTimeMillis())
             selected = selected.filterNot { it == row.id }
@@ -171,14 +175,15 @@ internal fun muscles(value: String) = value.split(',', '/', '·').map(String::tr
 private fun CustomExerciseEditor(base: Exercise, catalog: List<Exercise>, close: () -> Unit, save: (Exercise) -> Unit) {
     var edit by remember(base.id) { mutableStateOf(base) }
     var chooser by rememberSaveable { mutableStateOf("") }
-    var templateName by rememberSaveable { mutableStateOf("") }
+    var templateId by rememberSaveable { mutableStateOf<String?>(null) }
+    val template = catalog.find { it.id == templateId }
     val muscleNames = remember(catalog) {
         catalog.flatMap { muscles(it.primaryMuscle) + muscles(it.secondaryMuscle) }.distinct().sorted()
     }
     val equipmentNames = remember(catalog) { (catalog.map { it.equipment } + "기타").filter { it.isNotBlank() }.distinct().sorted() }
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize()) {
-        TitleBar(if (base.nameKo.isEmpty()) "커스텀 운동 추가" else "커스텀 운동 수정", close)
+        TitleBar(gymString(if (base.nameKo.isEmpty()) R.string.add_custom_title else R.string.edit_custom_exercise), close)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -188,30 +193,30 @@ private fun CustomExerciseEditor(base: Exercise, catalog: List<Exercise>, close:
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth().heightIn(min = 88.dp), contentAlignment = Alignment.Center) {
                     TextButton(onClick = { chooser = "template" }) {
-                        Text(if (templateName.isEmpty()) "＋ 기존 동작 선택" else templateName)
+                        Text(template?.displayName() ?: gymString(R.string.template_add))
                     }
                 }
                 OutlinedTextField(edit.nameKo, { edit = edit.copy(nameKo = it) }, Modifier.fillMaxWidth(),
-                    label = { Text(gymString(R.string.workout_name)) }, singleLine = true)
+                    label = { Text(gymString(R.string.required_movement_name)) }, singleLine = true)
                 OutlinedTextField(edit.nameEn, { edit = edit.copy(nameEn = it) }, Modifier.fillMaxWidth(),
                     label = { Text(gymString(R.string.name_en_optional)) }, singleLine = true)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { chooser = "category" }, modifier = Modifier.weight(1f)) {
-                        Text(edit.category.ifBlank { "카테고리" })
+                        Text(optionLabel(edit.category).ifBlank { gymString(R.string.movement_category) })
                     }
                     OutlinedButton(onClick = { chooser = "equipment" }, modifier = Modifier.weight(1f)) {
-                        Text(edit.equipment.ifBlank { "장비" })
+                        Text(optionLabel(edit.equipment).ifBlank { gymString(R.string.movement_equipment) })
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { chooser = "primary" }, modifier = Modifier.weight(1f)) {
-                        Text(edit.primaryMuscle.ifBlank { "주 근육" }, maxLines = 1)
+                        Text(displayMuscles(edit.primaryMuscle).ifBlank { gymString(R.string.primary_muscles) }, maxLines = 1)
                     }
                     OutlinedButton(onClick = { chooser = "secondary" }, modifier = Modifier.weight(1f)) {
-                        Text(edit.secondaryMuscle.ifBlank { "보조 근육" }, maxLines = 1)
+                        Text(displayMuscles(edit.secondaryMuscle).ifBlank { gymString(R.string.secondary_muscles) }, maxLines = 1)
                     }
                 }
-                Solid(if (base.nameKo.isEmpty()) "추가" else "저장", {
+                Solid(gymString(if (base.nameKo.isEmpty()) R.string.add else R.string.save), {
                     save(edit.copy(
                         nameKo = edit.nameKo.trim(), nameEn = edit.nameEn.trim(),
                         category = edit.category.ifBlank { "근력" }
@@ -223,20 +228,20 @@ private fun CustomExerciseEditor(base: Exercise, catalog: List<Exercise>, close:
     when (chooser) {
         "template" -> Options(gymString(R.string.choose_movement), { chooser = "" }) {
             catalog.filter { it.id != edit.id }.forEach { row ->
-                PickLine(row.nameKo, {
+                PickLine(row.displayName(), {
                     edit = edit.copy(primaryMuscle = row.primaryMuscle, secondaryMuscle = row.secondaryMuscle,
                         equipment = row.equipment, category = row.category, weightMode = row.weightMode)
-                    templateName = row.nameKo
+                    templateId = row.id
                     chooser = ""
                 })
             }
         }
         "category", "equipment" -> {
             val category = chooser == "category"
-            Options(if (category) "카테고리" else "장비", { chooser = "" }) {
+            Options(gymString(if (category) R.string.movement_category else R.string.movement_equipment), { chooser = "" }) {
                 val choices = if (category) listOf("근력", "맨몸", "기타") else equipmentNames
                 choices.forEach { value ->
-                    PickLine(value, {
+                    PickLine(optionLabel(value), {
                         edit = if (category) edit.copy(category = value) else edit.copy(
                             equipment = value, weightMode = if (value == "맨몸") "bodyweight" else "external"
                         )
@@ -248,7 +253,7 @@ private fun CustomExerciseEditor(base: Exercise, catalog: List<Exercise>, close:
         "primary", "secondary" -> {
             val primary = chooser == "primary"
             val selected = muscles(if (primary) edit.primaryMuscle else edit.secondaryMuscle)
-            Options(if (primary) "주 근육" else "보조 근육", { chooser = "" }) {
+            Options(gymString(if (primary) R.string.primary_muscles else R.string.secondary_muscles), { chooser = "" }) {
                 muscleNames.forEach { muscle ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(muscle in selected, { checked ->
@@ -256,7 +261,7 @@ private fun CustomExerciseEditor(base: Exercise, catalog: List<Exercise>, close:
                             val joined = values.joinToString(",")
                             edit = if (primary) edit.copy(primaryMuscle = joined) else edit.copy(secondaryMuscle = joined)
                         })
-                        Text(muscle)
+                        Text(optionLabel(muscle))
                     }
                 }
                 TextButton(onClick = { chooser = "" }) { Text(gymString(R.string.done)) }

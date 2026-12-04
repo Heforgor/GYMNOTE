@@ -1,5 +1,6 @@
 package com.gymnote.app.history
 
+import com.gymnote.app.ui.displayName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -105,10 +106,10 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                         HorizontalDivider()
                         var menu by remember { mutableStateOf(false) }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.row.nameKo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text(item.row.displayName(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             TextButton(onClick = { menu = true }, enabled = !saving) { Text("•••") }
                         }
-                        if (menu) Options(item.row.nameKo, { menu = false }) {
+                        if (menu) Options(item.row.displayName(), { menu = false }) {
                             PickLine(gymString(R.string.replace), { menu = false; replace = item.row.id; picker = true })
                             PickLine(gymString(R.string.remove), {
                                 menu = false

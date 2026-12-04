@@ -1,5 +1,6 @@
 package com.gymnote.app.preferences
 
+import com.gymnote.app.ui.displayName
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -114,7 +115,7 @@ internal fun AllNotesScreen(db: GymDatabase, close: () -> Unit) {
             if (matches.isEmpty()) Text(gymString(R.string.notes_empty), Modifier.padding(vertical = 14.dp))
             matches.forEach { (id, rows) ->
                 val exercise = catalog.find { it.id == id }
-                PrefAction(exercise?.nameKo ?: gymString(R.string.exercise), gymString(R.string.item_count, rows.size)) { exerciseId = id }
+                PrefAction(exercise?.displayName() ?: gymString(R.string.exercise), gymString(R.string.item_count, rows.size)) { exerciseId = id }
                 rows.take(2).forEach { note -> Text(note.text.ifBlank { gymString(R.string.attachment_note) },
                     style = MaterialTheme.typography.bodySmall, maxLines = 1) }
             }

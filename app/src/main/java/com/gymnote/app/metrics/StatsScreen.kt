@@ -12,6 +12,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.displayName
+import com.gymnote.app.ui.optionLabel
+import com.gymnote.app.ui.weightModeLabel
 import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.training.MuscleMap
@@ -50,18 +53,18 @@ fun StatsScreen(db: GymDatabase) {
         when (sub) {
             "종합" -> {
                 Label(gymString(R.string.workout_summary))
-                LineItem(gymString(R.string.workout_count), "${sessions.size}회")
-                LineItem(gymString(R.string.attendance), "${sessions.map { it.date }.distinct().size}일")
-                LineItem(gymString(R.string.workout_duration), "${sessions.sumOf { it.elapsedMs } / 60000}분")
-                LineItem(gymString(R.string.completed_sets_reps), "${rows.size}세트 · ${rows.sumOf { (it.set.reps ?: 0).toLong() }}회")
+                LineItem(gymString(R.string.workout_count), gymString(R.string.session_count, sessions.size))
+                LineItem(gymString(R.string.attendance), gymString(R.string.interval_days, sessions.map { it.date }.distinct().size))
+                LineItem(gymString(R.string.workout_duration), gymString(R.string.minute_count, sessions.sumOf { it.elapsedMs } / 60_000))
+                LineItem(gymString(R.string.completed_sets_reps), gymString(R.string.completed_set_rep_count, rows.size, rows.sumOf { (it.set.reps ?: 0).toLong() }))
                 val volume = rows.sumOf { it.volume }
                 LineItem(gymString(R.string.training_volume), "${unitValue(volume).fmt()} $unit")
                 if (prefs["comparePeriod"] != "false") period.preceding()?.let { previous ->
                     val prior = located.filter { it.workout.date in previous }.sumOf { it.volume }
-                    LineItem(gymString(R.string.previous_volume), if (prior > 0) "${((volume / prior - 1) * 100).fmt()}%" else "비교 기록 없음")
+                    LineItem(gymString(R.string.previous_volume), if (prior > 0) "${((volume / prior - 1) * 100).fmt()}%" else gymString(R.string.compare_record_missing))
                 }
                 val days = rows.groupBy { it.workout.date }.toSortedMap()
-                Trend("날짜별 볼륨", days.map { it.key to unitValue(it.value.sumOf { lift -> lift.volume }) }, unit, true)
+                Trend(gymString(R.string.trend_daily_volume), days.map { it.key to unitValue(it.value.sumOf { lift -> lift.volume }) }, unit, true)
                 if (sessions.isEmpty()) Hint(gymString(R.string.period_workouts_empty))
                 HorizontalDivider()
                 GoalSummary(db, compact = true)
@@ -71,18 +74,21 @@ fun StatsScreen(db: GymDatabase) {
                 var selected by remember { mutableStateOf("") }
                 val key = selected.takeIf { it in groups } ?: groups.keys.firstOrNull()
                 if (key == null) { Hint(gymString(R.string.period_sets_empty)); return@Page }
-                Selector(gymString(R.string.movement_weight_mode), key, groups.map { it.key to "${it.value.first().movement.nameKo} · ${it.value.first().movement.weightMode}" }) { selected = it }
+                Selector(gymString(R.string.movement_weight_mode), key, groups.map { (id, lifts) ->
+                    val movement = lifts.first().movement
+                    id to "${movement.displayName()} · ${weightModeLabel(movement.weightMode)}"
+                }) { selected = it }
                 val selectedRows = groups.getValue(key)
                 val days = selectedRows.groupBy { it.workout.date }.toSortedMap()
                 val max = selectedRows.mapNotNull { it.kg }.maxOrNull()
                 val rm = selectedRows.mapNotNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, formula) }.maxOrNull()
                 LineItem(gymString(R.string.actual_max), max?.let { "${unitValue(it).fmt()} $unit" } ?: "—")
-                LineItem("예상 1RM · $formula", rm?.let { "${unitValue(it).fmt()} $unit" } ?: "—")
+                LineItem(gymString(R.string.estimate_with_formula, formula), rm?.let { "${unitValue(it).fmt()} $unit" } ?: "—")
                 LineItem(gymString(R.string.cumulative_volume), "${unitValue(selectedRows.sumOf { it.volume }).fmt()} $unit")
-                LineItem(gymString(R.string.sets_reps), "${selectedRows.size}세트 · ${selectedRows.sumOf { it.set.reps ?: 0 }}회")
+                LineItem(gymString(R.string.sets_reps), gymString(R.string.completed_set_rep_count, selectedRows.size, selectedRows.sumOf { (it.set.reps ?: 0).toLong() }))
                 LineItem(gymString(R.string.avg_rpe), selectedRows.mapNotNull { it.set.rpe }.takeIf { it.isNotEmpty() }?.average()?.fmt() ?: "—")
-                Trend("최대 중량 추이", days.map { it.key to it.value.mapNotNull { row -> row.kg }.maxOrNull()?.let(unitValue) }, unit)
-                Trend("세트 볼륨 합계", days.map { it.key to unitValue(it.value.sumOf { row -> row.volume }) }, unit, true)
+                Trend(gymString(R.string.trend_max_weight), days.map { it.key to it.value.mapNotNull { row -> row.kg }.maxOrNull()?.let(unitValue) }, unit)
+                Trend(gymString(R.string.trend_set_volume), days.map { it.key to unitValue(it.value.sumOf { row -> row.volume }) }, unit, true)
             }
             "근육별" -> MuscleStats(rows, unit, prefs["includeSecondary"] != "false")
             "최고기록" -> {
@@ -91,8 +97,19 @@ fun StatsScreen(db: GymDatabase) {
                 Label(gymString(R.string.pr_history))
                 if (records.isEmpty()) Hint(gymString(R.string.no_pr_in_period))
                 records.take(limit).forEach {
-                    LineItem(it.name, if (it.unit == "kg") "${unitValue(it.value).fmt()} $unit" else "${it.value.fmt()} ${it.unit}")
-                    Hint("${it.date} · ${it.metric}")
+                    val repetitions = it.kind == RecordKind.Repetitions
+                    val value = if (repetitions) gymString(R.string.completed_rep_count, it.value.toInt())
+                        else "${unitValue(it.value).fmt()} $unit"
+                    LineItem(it.movement?.displayName() ?: gymString(R.string.all), value)
+                    val metric = when (it.kind) {
+                        RecordKind.DailyVolume -> gymString(R.string.record_volume_per_day)
+                        RecordKind.ExerciseVolume -> gymString(R.string.record_volume_per_exercise)
+                        RecordKind.MaximumWeight -> gymString(R.string.record_max_weight)
+                        RecordKind.EstimatedOneRm -> gymString(R.string.estimated_1rm)
+                        RecordKind.Repetitions -> gymString(R.string.record_reps_at_weight,
+                            unitValue(requireNotNull(it.weightMg) / 1_000_000.0).fmt(3), unit)
+                    }
+                    Hint("${it.date} · $metric")
                     HorizontalDivider()
                 }
                 if (records.size > limit) TextButton(onClick = { limit += 40 }) { Text(gymString(R.string.earlier_records)) }
@@ -116,8 +133,9 @@ private fun MuscleStats(rows: List<Lift>, unit: String, secondary: Boolean) {
         Label(gymString(R.string.muscles_by_date))
         MuscleMap(prime, assist)
         Hint(day)
+        val dateDescription = gymString(R.string.muscle_summary_date)
         if (days.size > 1) Slider(position, { position = it }, valueRange = 0f..days.lastIndex.toFloat(),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "사용 근육 조회 날짜" })
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = dateDescription })
     }
     Choices(modes, selected) { mode = it }
     val groups = remember(rows, selected) {
@@ -131,7 +149,8 @@ private fun MuscleStats(rows: List<Lift>, unit: String, secondary: Boolean) {
     if (points.size >= 3) {
         val accent = MaterialTheme.colorScheme.primary
         val grid = MaterialTheme.colorScheme.outlineVariant
-        Canvas(Modifier.fillMaxWidth().height(164.dp).semantics { contentDescription = "근육별 세트 수 분포" }) {
+        val distribution = gymString(R.string.muscle_set_distribution)
+        Canvas(Modifier.fillMaxWidth().height(164.dp).semantics { contentDescription = distribution }) {
             val radius = size.minDimension * .42f
             val peak = points.maxOf { it.second }.toFloat()
             fun vertex(i: Int, fraction: Float): Offset {
@@ -154,7 +173,8 @@ private fun MuscleStats(rows: List<Lift>, unit: String, secondary: Boolean) {
         }
     }
     groups.forEach { (muscle, list) ->
-        LineItem(muscle, "${list.size}세트 · ${FitnessMath.display(list.sumOf { it.volume }, unit).fmt()} $unit")
-        Hint("최근 운동 ${list.maxOf { it.workout.date }}")
+        LineItem(optionLabel(muscle), gymString(R.string.muscle_volume_summary, list.size,
+            FitnessMath.display(list.sumOf { it.volume }, unit).fmt(), unit))
+        Hint(gymString(R.string.last_workout_date, list.maxOf { it.workout.date }))
     }
 }

@@ -1,5 +1,6 @@
 package com.gymnote.app.metrics
 
+import com.gymnote.app.ui.displayName
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -95,7 +96,7 @@ private fun GoalEditor(existing: Goal?, exercises: List<Exercise>, close: () -> 
     AlertDialog(onDismissRequest = close, title = { Text(gymString(R.string.goals)) }, text = {
         Column {
             Selector(gymString(R.string.type), metric, goalTypes.map { it to optionLabel(it) }) { metric = it }
-            if (metric == "종목 중량") Selector(gymString(R.string.movement), source, exercises.map { it.id to it.nameKo }) { source = it }
+            if (metric == "종목 중량") Selector(gymString(R.string.movement), source, exercises.map { it.id to it.displayName() }) { source = it }
             if (metric == "사용자 지정") {
                 Field(gymString(R.string.goal_name), customTitle, { customTitle = it })
                 Field(gymString(R.string.current_value), customValue, { customValue = it }, true)

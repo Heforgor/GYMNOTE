@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.displayName
+import com.gymnote.app.metrics.RecordKind
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
@@ -73,11 +75,11 @@ internal fun HomeRecords(
     val records = remember(history, exercises, sets, today, warmup, drop, formula) {
         val finished = history.filter { it.date <= today.toString() }
         accomplishments(lifts(finished, exercises, sets, warmup, drop), formula)
-            .asSequence().filter { it.metric == "최대 중량" }.take(3).toList()
+            .asSequence().filter { it.kind == RecordKind.MaximumWeight }.take(3).toList()
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         Text(gymString(R.string.personal_records), style = MaterialTheme.typography.titleMedium)
         if (records.isEmpty()) Text(gymString(R.string.pr_empty), style = MaterialTheme.typography.bodySmall)
-        records.forEach { record -> LineItem(record.name, "${FitnessMath.display(record.value, unit).fmt()} $unit") }
+        records.forEach { record -> LineItem(requireNotNull(record.movement).displayName(), "${FitnessMath.display(record.value, unit).fmt()} $unit") }
     }
 }

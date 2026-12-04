@@ -1,5 +1,7 @@
 package com.gymnote.app.training
 
+import com.gymnote.app.ui.displayMuscles
+import com.gymnote.app.ui.displayName
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -501,10 +503,10 @@ private fun OverviewScreen(
                             Modifier.padding(end = 5.dp).width(3.dp).height(40.dp).background(MaterialTheme.colorScheme.primary)
                         )
                         Badge(if (row.status == "ACTIVE" || row.status == "PAUSED") "${itemSets.count { it.done }}/${itemSets.size}"
-                            else item.primaryMuscle.take(2).ifBlank { "G" }, itemSets.isNotEmpty() && itemSets.all { it.done })
+                            else displayMuscles(item.primaryMuscle).take(2).ifBlank { "G" }, itemSets.isNotEmpty() && itemSets.all { it.done })
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(item.nameKo, fontWeight = FontWeight.SemiBold)
-                            Text(item.primaryMuscle, style = MaterialTheme.typography.bodySmall)
+                            Text(item.displayName(), fontWeight = FontWeight.SemiBold)
+                            Text(displayMuscles(item.primaryMuscle), style = MaterialTheme.typography.bodySmall)
                         }
                         if (revealed == item.id) {
                             TextButton(onClick = {
@@ -558,7 +560,7 @@ private fun OverviewScreen(
     }
     if (naming) EditText(gymString(R.string.rename), row.title, { naming = false }) { title -> rename(title); naming = false }
     itemOptions?.let { item ->
-        Options(item.nameKo, { itemOptions = null }) {
+        Options(item.displayName(), { itemOptions = null }) {
             PickLine(if (item.groupId == null) "다음 운동과 슈퍼세트" else "슈퍼세트 연결 해제", {
                 link(item)
                 itemOptions = null
@@ -574,7 +576,7 @@ private fun OverviewScreen(
     confirmItem?.let { (item, replacement) ->
         val action = gymString(if (replacement) R.string.replace else R.string.remove)
         Confirm(gymString(if (replacement) R.string.replace_exercise else R.string.remove_exercise),
-            gymString(R.string.remove_exercise_prompt, item.nameKo), { confirmItem = null }, {
+            gymString(R.string.remove_exercise_prompt, item.displayName()), { confirmItem = null }, {
             confirmItem = null
             if (replacement) replace(item) else remove(item)
         }, action)

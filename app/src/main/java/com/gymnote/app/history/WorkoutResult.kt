@@ -1,5 +1,6 @@
 package com.gymnote.app.history
 
+import com.gymnote.app.ui.displayName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -115,8 +116,8 @@ internal fun HistoryDetail(
     val completed = sets.filter { it.instanceId in ids && options.includes(it) }
     val totalVolumeMg = completed.sumOf { setVolume(it) }
     Column(Modifier.fillMaxSize()) {
-        HistoryHeader(row?.title ?: "운동 상세", onBack) {
-            if (onMore != null) HistoryAction("더보기", onMore)
+        HistoryHeader(row?.title ?: gymString(R.string.workout_details), onBack) {
+            if (onMore != null) HistoryAction(gymString(R.string.more), onMore)
         }
         if (row != null) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -127,10 +128,12 @@ internal fun HistoryDetail(
                 val used = items.filter { it.id in included }
                 MuscleMap(used.flatMap { muscles(it.primaryMuscle) }.toSet(), used.flatMap { muscles(it.secondaryMuscle) }.toSet())
                 listOf(
-                    listOf("운동" to "1회", "평가" to (row.rating?.let { "${it}점" } ?: "—"),
-                        "시간" to elapsed(row.elapsedMs), "볼륨" to "${weightText(totalVolumeMg, options.unit)} ${options.unit}"),
-                    listOf("종목" to "${items.size}", "완료 세트" to "${completed.size}",
-                        "횟수" to completed.sumOf { (it.reps ?: 0).toLong() }.toString())
+                    listOf(gymString(R.string.exercise) to gymString(R.string.session_count, 1),
+                        gymString(R.string.rating) to (row.rating?.let { gymString(R.string.rating_points, it) } ?: "—"),
+                        gymString(R.string.workout_duration) to elapsed(row.elapsedMs),
+                        gymString(R.string.training_volume) to "${weightText(totalVolumeMg, options.unit)} ${options.unit}"),
+                    listOf(gymString(R.string.movement) to "${items.size}", gymString(R.string.completed_sets) to "${completed.size}",
+                        gymString(R.string.repetition_count) to completed.sumOf { (it.reps ?: 0).toLong() }.toString())
                 ).forEach { stats ->
                     Row(Modifier.fillMaxWidth()) {
                         stats.forEach { (label, detail) ->
@@ -148,9 +151,10 @@ internal fun HistoryDetail(
                 val itemSets = completed.filter { it.instanceId == exercise.id }
                 val top = itemSets.mapNotNull { it.weightMg }.maxOrNull()
                 val estimated = itemSets.mapNotNull { estimatedWeight(it, options.brzycki) }.maxOrNull()
-                Text(exercise.nameKo, style = MaterialTheme.typography.titleMedium)
+                Text(exercise.displayName(), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "최고 중량 ${weightText(top, options.unit).ifEmpty { "—" }} · 예상 1RM ${weightText(estimated, options.unit).ifEmpty { "—" }}",
+                    gymString(R.string.set_weight_summary, weightText(top, options.unit).ifEmpty { "—" },
+                        weightText(estimated, options.unit).ifEmpty { "—" }),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -163,7 +167,7 @@ internal fun HistoryDetail(
                                     color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1)
                             }
-                            Text("${set.reps ?: 0}회", style = MaterialTheme.typography.labelSmall)
+                            Text(gymString(R.string.completed_rep_count, set.reps ?: 0), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }

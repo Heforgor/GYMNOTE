@@ -1,5 +1,6 @@
 package com.gymnote.app.metrics
 
+import com.gymnote.app.ui.displayName
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -89,7 +90,7 @@ private fun OneRm(db: GymDatabase, prefs: Map<String, String>, record: (Map<Stri
     if (recent != null) TextButton(onClick = {
         weight = FitnessMath.display(recent.kg ?: 0.0, unit).fmt(5)
         times = recent.set.reps?.toString().orEmpty()
-    }) { Text("최근 기록 불러오기 · ${recent.movement.nameKo}") }
+    }) { Text(gymString(R.string.load_latest_movement, recent.movement.displayName())) }
     Field("중량 ($unit)", weight, { weight = it }, true)
     Field(gymString(R.string.reps), times, { times = it }, true)
     Field("목표 1RM ($unit, 선택)", goal, { goal = it }, true)
@@ -98,7 +99,7 @@ private fun OneRm(db: GymDatabase, prefs: Map<String, String>, record: (Map<Stri
     if (formula == "Brzycki" && (count ?: 0) >= 37) Hint(gymString(R.string.brzycki_limit))
     if (recent != null) {
         val pr = rows.filter { it.key == recent.key }.maxOfOrNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, formula) ?: 0.0 }
-        if (pr != null && pr > 0) LineItem("${recent.movement.nameKo} 예상 1RM 최고기록", "${FitnessMath.display(pr, unit).fmt(2)} $unit")
+        if (pr != null && pr > 0) LineItem(gymString(R.string.movement_1rm_record, recent.movement.displayName()), "${FitnessMath.display(pr, unit).fmt(2)} $unit")
     }
     if (value != null) {
         Label(gymString(R.string.one_rm_percent))

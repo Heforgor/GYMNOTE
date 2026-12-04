@@ -1,5 +1,7 @@
 package com.gymnote.app.metrics
 
+import com.gymnote.app.data.Workout
+import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.training.recordValues
 import org.junit.Assert.*
@@ -19,5 +21,26 @@ class LiveRecordsTest {
         assertEquals(101.333333, values["1rm"] ?: 0.0, 0.000001)
         assertNull(values["reps:100000000"])
         assertEquals(640.0, recordValues(listOf(working, drop), warmup = false, drop = false, formula = "Epley")["volume"])
+    }
+
+    @Test
+    fun repetitionRecordsKeepTheirExactLoadAndHistoricalNames() {
+        val workout = Workout(title = "테스트", status = "FINISHED")
+        val movement = WorkoutExercise(
+            workoutId = workout.id, exerciseId = "bench", nameKo = "벤치 프레스", nameEn = "Bench Press"
+        )
+        val records = accomplishments(
+            listOf(
+                Lift(workout, movement, WorkoutSet(instanceId = movement.id, weightMg = 60_000_000, reps = 10, done = true)),
+                Lift(workout, movement, WorkoutSet(instanceId = movement.id, weightMg = 60_000_001, reps = 8, done = true))
+            ),
+            "Epley"
+        )
+
+        val byLoad = records.filter { it.kind == RecordKind.Repetitions }.associateBy { it.weightMg }
+        assertEquals(setOf(60_000_000L, 60_000_001L), byLoad.keys)
+        assertEquals(10.0, byLoad[60_000_000L]?.value)
+        assertEquals("Bench Press", byLoad[60_000_001L]?.movement?.nameEn)
+        assertNull(records.single { it.kind == RecordKind.DailyVolume }.movement)
     }
 }

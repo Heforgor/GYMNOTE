@@ -1,5 +1,6 @@
 package com.gymnote.app.training
 
+import com.gymnote.app.ui.displayName
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -211,7 +212,7 @@ internal fun WorkoutEntry(
                 MuscleMap(muscles(item.primaryMuscle).toSet(), muscles(item.secondaryMuscle).toSet())
             }
             item {
-                Text(item.nameKo, style = MaterialTheme.typography.titleLarge)
+                Text(item.displayName(), style = MaterialTheme.typography.titleLarge)
                 if (options["showVolume"] != "false") Text("볼륨 ${displayWeight(volume.toLong(), unit)} $unit",
                     color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                 if (options["showNotes"] != "false") {
@@ -367,7 +368,7 @@ internal fun WorkoutEntry(
         }
     }
 
-    if (showMenu) Options(item.nameKo, { showMenu = false }) {
+    if (showMenu) Options(item.displayName(), { showMenu = false }) {
         PickLine("단위 변경 ($unit)", { unit = if (unit == "kg") "lb" else "kg"; fieldId = null; showMenu = false })
         PickLine(gymString(R.string.workout_note), { showMenu = false; noteOpen = true })
         PickLine(gymString(R.string.rest_by_exercise), { showMenu = false; detailSet = item.id to "exerciseRest" })

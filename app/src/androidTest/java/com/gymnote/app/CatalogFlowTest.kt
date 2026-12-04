@@ -47,6 +47,34 @@ class CatalogFlowTest {
     }
 
     @Test
+    fun englishCatalogUsesStoredNamesAndKeepsSelectionIds() {
+        val custom = Exercise(nameKo = "내 운동", custom = true)
+        runBlocking { db.dao().save(custom) }
+        var selected: List<String> = emptyList()
+        compose.setContent {
+            GymTheme(mapOf("language" to "en")) {
+                ExercisePicker(db, onBack = {}, onAdd = { selected = it })
+            }
+        }
+
+        val query = compose.onNodeWithTag("exercise-query")
+        query.performTextInput("바벨 스쿼트")
+        val movement = compose.onNodeWithText("Barbell Back Squat")
+        compose.waitUntil(conditionDescription = "English exercise name", timeoutMillis = 8_000) { movement.isDisplayed() }
+        compose.onNodeWithText("Quadriceps, Glutes · Barbell").assertIsDisplayed()
+        movement.performClick()
+
+        query.performTextClearance()
+        query.performTextInput(custom.nameKo)
+        val fallback = compose.onNodeWithText(custom.nameKo)
+        compose.waitUntil(conditionDescription = "Custom exercise name", timeoutMillis = 8_000) { fallback.isDisplayed() }
+        fallback.performClick()
+        compose.onNodeWithText("＋ Add 2 exercises").performClick()
+        assertEquals(listOf("gymnote-back-squat", custom.id), selected)
+        assertEquals("바벨 스쿼트", runBlocking { db.dao().exercise("gymnote-back-squat")?.nameKo })
+    }
+
+    @Test
     fun reseedPreservesFavoritesAndCustomArchives() = runBlocking {
         val dao = db.dao()
         dao.seedCatalog(Catalog.entries)

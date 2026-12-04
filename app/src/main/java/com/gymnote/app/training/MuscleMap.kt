@@ -1,5 +1,8 @@
 package com.gymnote.app.training
 
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
+import com.gymnote.app.ui.displayMuscles
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +22,8 @@ import androidx.compose.ui.unit.dp
 @Composable fun MuscleMap(primary: Set<String>, secondary: Set<String>, modifier: Modifier = Modifier) {
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .43f)
     val accent = MaterialTheme.colorScheme.primary
-    val labels = "주동근 ${primary.joinToString()} · 보조근 ${secondary.joinToString()}"
+    val labels = gymString(R.string.muscle_map_description, displayMuscles(primary.joinToString(", ")),
+        displayMuscles(secondary.joinToString(", ")))
     Canvas(modifier.fillMaxWidth().height(132.dp).semantics { contentDescription = labels }) {
         val scale = minOf(size.height / 115f, size.width / 146f)
         fun color(vararg terms: String): Color {
