@@ -16,8 +16,8 @@ android {
         applicationId = "com.gymnote.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.9.2-dev"
+        versionCode = 12
+        versionName = "0.9.3-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

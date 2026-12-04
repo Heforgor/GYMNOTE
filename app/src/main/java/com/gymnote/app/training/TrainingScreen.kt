@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,6 +29,7 @@ import com.gymnote.app.preferences.homeOrder
 import com.gymnote.app.metrics.GoalSummary
 import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -59,6 +61,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
     var changes by remember { mutableStateOf(emptyList<String>()) }
     var prBanner by remember { mutableStateOf<String?>(null) }
+    val deletedExerciseNotice = remember { SnackbarHostState() }
     var choosePlace by remember { mutableStateOf(false) }
     var handledSignal by rememberSaveable { mutableIntStateOf(0) }
     val selected = workouts.find { it.id == workoutId }
@@ -174,7 +177,16 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                         choosePlace = { choosePlace = true }.takeIf { row.status == "DRAFT" && gyms.isNotEmpty() },
                         move = { exercise, offset -> write { edits.move(exercise, offset) } },
                         link = { exercise -> write { edits.link(exercise) } },
-                        remove = { exercise -> write { edits.remove(exercise) } },
+                        remove = { exercise -> write {
+                            val deleted = edits.remove(exercise)
+                            if (deleted != null) {
+                                val undo = withTimeoutOrNull(8_000) {
+                                    deletedExerciseNotice.showSnackbar("운동을 제거했습니다.", "실행 취소",
+                                        duration = SnackbarDuration.Indefinite)
+                                }
+                                if (undo == SnackbarResult.ActionPerformed) edits.restoreExercise(deleted)
+                            }
+                        } },
                         replace = { exercise ->
                             replacingId = exercise.id
                             returnPage = "overview"
@@ -204,6 +216,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                 "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back) }
             }
         }
+        SnackbarHost(deletedExerciseNotice)
     }
 
     if (homeMenu) Options("루틴 추가", { homeMenu = false }) {
@@ -432,6 +445,7 @@ private fun HomeScreen(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun OverviewScreen(
     row: Workout, items: List<WorkoutExercise>, sets: List<WorkoutSet>, back: () -> Unit,
     open: (WorkoutExercise) -> Unit, add: () -> Unit, primary: () -> Unit, stop: () -> Unit,
@@ -445,8 +459,13 @@ private fun OverviewScreen(
     var ordering by rememberSaveable { mutableStateOf(false) }
     var itemOptions by remember { mutableStateOf<WorkoutExercise?>(null) }
     var confirmItem by remember { mutableStateOf<Pair<WorkoutExercise, Boolean>?>(null) }
+    var revealed by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     val editable = row.status != "PAUSED"
-    Column(Modifier.fillMaxSize()) {
+    val dismissSwipe = if (revealed == null) Modifier else Modifier.pointerInput(revealed) {
+        detectTapGestures { revealed = null }
+    }
+    BackHandler(revealed != null) { revealed = null }
+    Column(Modifier.fillMaxSize().then(dismissSwipe)) {
         TitleBar(row.title, back) { TextButton(onClick = { more = true }) { Text("•••") } }
         LazyColumn(Modifier.weight(1f)) {
             item {
@@ -458,32 +477,50 @@ private fun OverviewScreen(
             }
             items(items, key = { it.id }) { item ->
                 val itemSets = sets.filter { it.instanceId == item.id }
-                Row(Modifier.fillMaxWidth().clickable { open(item) }.padding(horizontal = 16.dp, vertical = 7.dp).heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (item.groupId != null) Box(
-                        Modifier.padding(end = 5.dp).width(3.dp).height(40.dp).background(MaterialTheme.colorScheme.primary)
-                    )
-                    Badge(if (row.status == "ACTIVE" || row.status == "PAUSED") "${itemSets.count { it.done }}/${itemSets.size}"
-                        else item.primaryMuscle.take(2).ifBlank { "G" }, itemSets.isNotEmpty() && itemSets.all { it.done })
-                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text(item.nameKo, fontWeight = FontWeight.SemiBold)
-                        Text(item.primaryMuscle, style = MaterialTheme.typography.bodySmall)
+                val swipeState = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
+                    if (target == SwipeToDismissBoxValue.EndToStart && editable && !ordering) revealed = item.id
+                    false
+                })
+                SwipeToDismissBox(swipeState, backgroundContent = {}, enableDismissFromStartToEnd = false,
+                    enableDismissFromEndToStart = editable && !ordering && revealed != item.id) {
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable {
+                        if (revealed != null) revealed = null else open(item)
+                    }.padding(horizontal = 16.dp, vertical = 7.dp).heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (item.groupId != null) Box(
+                            Modifier.padding(end = 5.dp).width(3.dp).height(40.dp).background(MaterialTheme.colorScheme.primary)
+                        )
+                        Badge(if (row.status == "ACTIVE" || row.status == "PAUSED") "${itemSets.count { it.done }}/${itemSets.size}"
+                            else item.primaryMuscle.take(2).ifBlank { "G" }, itemSets.isNotEmpty() && itemSets.all { it.done })
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(item.nameKo, fontWeight = FontWeight.SemiBold)
+                            Text(item.primaryMuscle, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (revealed == item.id) {
+                            TextButton(onClick = {
+                                revealed = null
+                                if (itemSets.any { it.done }) confirmItem = item to true else replace(item)
+                            }) { Text("대체") }
+                            TextButton(onClick = {
+                                revealed = null
+                                confirmItem = item to false
+                            }) { Text("제거", color = MaterialTheme.colorScheme.error) }
+                        } else if (ordering) {
+                            TextButton(onClick = { move(item, -1) }) { Text("↑") }
+                            TextButton(onClick = { move(item, 1) }) { Text("↓") }
+                            Box(Modifier.size(44.dp).pointerInput(item.id) {
+                                var drag = 0f
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { drag = 0f },
+                                    onDragEnd = {
+                                        val steps = (drag / 56.dp.toPx()).toInt()
+                                        if (steps != 0) move(item, steps)
+                                    },
+                                    onDrag = { change, amount -> change.consume(); drag += amount.y }
+                                )
+                            }, contentAlignment = Alignment.Center) { Text("≡") }
+                        } else if (editable) TextButton(onClick = { itemOptions = item }) { Text("•••") }
                     }
-                    if (ordering) {
-                        TextButton(onClick = { move(item, -1) }) { Text("↑") }
-                        TextButton(onClick = { move(item, 1) }) { Text("↓") }
-                        Box(Modifier.size(44.dp).pointerInput(item.id) {
-                            var drag = 0f
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { drag = 0f },
-                                onDragEnd = {
-                                    val steps = (drag / 56.dp.toPx()).toInt()
-                                    if (steps != 0) move(item, steps)
-                                },
-                                onDrag = { change, amount -> change.consume(); drag += amount.y }
-                            )
-                        }, contentAlignment = Alignment.Center) { Text("≡") }
-                    } else if (editable) TextButton(onClick = { itemOptions = item }) { Text("•••") }
                 }
             }
         }
@@ -500,6 +537,7 @@ private fun OverviewScreen(
     if (more) Options(row.title, { more = false }) {
         PickLine("이름 수정", { more = false; naming = true })
         if (editable) PickLine(if (ordering) "순서 변경 완료" else "운동 순서 변경", {
+            revealed = null
             ordering = !ordering
             more = false
         })
