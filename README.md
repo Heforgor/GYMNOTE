@@ -43,6 +43,8 @@
 
 비공개 저장소의 [Android APK 워크플로](https://github.com/Heforgor/GYMNOTE/actions/workflows/android.yml)에서 `codex/gymnote-android` 브랜치의 실행을 연다. 실행 화면의 **Artifacts → GYMNOTE-debug** ZIP 안에 APK와 SHA-256 확인 파일이 있다. Android 8.0(API 26) 이상에서 설치할 수 있다.
 
+Windows 로컬 개발, 개발 APK 설치, 정식 서명, Drive OAuth 및 GitHub Releases 게시 순서는 [설치·검증·릴리스 안내](RELEASE_GUIDE.md)에 있다.
+
 GitHub의 각 호스팅 러너는 개발용 디버그 키를 생성할 수 있다. 기기에 설치된 앱과 APK 서명이 일치할 때만 Android에서 앱을 업데이트한다. 정식 배포에서도 `com.gymnote.app`을 사용한다. 개발 APK와 정식 APK의 키가 다를 때는 검증된 ZIP 백업으로 기록을 이전한다.
 
 ## 로컬 검증
@@ -76,4 +78,4 @@ APK는 운동 ID와 미디어 ID의 연결표를 포함한다. `python3 .github/
 
 ## 정식 배포 준비
 
-배포 패키지명은 사용자 승인에 따라 `com.gymnote.app`으로 고정한다. 정식 서명에는 사용자가 저장소 밖에서 관리하는 암호화 키스토어를 사용한다. 사용자 관리 환경에서 `GYMNOTE_SIGNING_STORE`, `GYMNOTE_SIGNING_STORE_PASSWORD`, `GYMNOTE_SIGNING_ALIAS`, `GYMNOTE_SIGNING_KEY_PASSWORD`를 제공하고 `./gradlew assembleRelease -PgymnoteSignRelease=true`를 실행한다. `apksigner verify --print-certs`로 서명과 인증서 지문을 확인한다. 후속 정식 배포는 같은 패키지명·배포 키와 증가한 versionCode를 사용한다. 개발 APK의 versionCode는 20이다.
+배포 패키지명은 사용자 승인에 따라 `com.gymnote.app`으로 고정한다. 정식 서명에는 사용자가 저장소 밖에서 관리하는 암호화 키스토어를 사용한다. 사용자 관리 환경에서 `GYMNOTE_SIGNING_STORE`, `GYMNOTE_SIGNING_STORE_PASSWORD`, `GYMNOTE_SIGNING_ALIAS`, `GYMNOTE_SIGNING_KEY_PASSWORD`를 제공하고 `./gradlew assembleRelease -PgymnoteSignRelease=true`를 실행한다. `apksigner verify --print-certs`로 서명과 인증서 지문을 확인한다. 후속 정식 배포는 같은 패키지명·배포 키와 증가한 versionCode를 사용한다. 현재 후보는 `1.0.0-rc.1`이며 versionCode는 21이다.
