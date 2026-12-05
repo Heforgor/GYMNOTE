@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_manage_training">운동 관리</string>
+    <string name="menu_manage_data">데이터 관리</string>
+    <string name="menu_profile">내 프로필</string>
+    <string name="menu_profile_detail">신체 정보 및 개인 설정</string>
+    <string name="menu_calculator_title">%1$s 계산기</string>
+    <string name="menu_backup_protection">운동 데이터 보호</string>
+    <string name="menu_local_backups">로컬 백업 및 복원</string>
+    <string name="menu_csv">CSV 데이터 관리</string>
+    <string name="menu_backup_selected">선택됨</string>
+    <string name="menu_backup_required">선택 필요</string>
+    <string name="menu_automatic_backup">자동 백업</string>
+</resources>

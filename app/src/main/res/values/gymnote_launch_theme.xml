@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Gymnote" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/gymnote_launch_background</item>
+    </style>
+</resources>

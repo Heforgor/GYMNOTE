@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_manage_training">Workout management</string>
+    <string name="menu_manage_data">Data management</string>
+    <string name="menu_profile">My profile</string>
+    <string name="menu_profile_detail">Body information and personal settings</string>
+    <string name="menu_calculator_title">%1$s calculator</string>
+    <string name="menu_backup_protection">Protect workout data</string>
+    <string name="menu_local_backups">Local backups and restore</string>
+    <string name="menu_csv">CSV data management</string>
+    <string name="menu_backup_selected">Selected</string>
+    <string name="menu_backup_required">Select a folder</string>
+    <string name="menu_automatic_backup">Automatic backup</string>
+</resources>

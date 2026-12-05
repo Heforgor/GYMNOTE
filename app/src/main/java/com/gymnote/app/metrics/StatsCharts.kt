@@ -1,0 +1,278 @@
+package com.gymnote.app.metrics
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private val d = StatsDesign
+
+private data class Plot(val width: Dp, val height: Dp, val left: Dp, val right: Dp = d.plotInset) {
+    val drawableWidth get() = (width - left - right).coerceAtLeast(Dp.Hairline)
+    val baseline get() = height - d.axisFooter
+    private val drawableHeight get() = (baseline - d.chartTop).coerceAtLeast(Dp.Hairline)
+
+    fun x(index: Int, count: Int, bands: Boolean): Dp =
+        left + if (bands) drawableWidth * ((index + .5f) / count) else drawableWidth * (index.toFloat() / (count - 1).coerceAtLeast(1))
+
+    fun y(value: Double, ceiling: Double): Dp = baseline - drawableHeight * (value / ceiling).toFloat().coerceIn(0f, 1f)
+}
+
+@Composable
+private fun StatsPlot(
+    ratio: Float, left: Dp = d.plotInset, content: @Composable BoxScope.(Plot) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val height = (maxWidth * ratio).coerceIn(d.minChart, d.maxChart) + d.axisFooter
+        val plot = Plot(maxWidth, height, left)
+        Box(Modifier.fillMaxWidth().height(height)) { content(plot) }
+    }
+}
+
+private fun Modifier.chartTouch(
+    count: Int, left: Dp, right: Dp, bands: Boolean, drag: Boolean,
+    onSelect: (Int) -> Unit,
+): Modifier = chartScrub(left, right, drag) { fraction ->
+    val index = if (bands) (fraction * count).toInt() else (fraction * (count - 1)).roundToInt()
+    onSelect(index.coerceIn(0, count - 1))
+}
+
+internal fun Modifier.chartScrub(
+    left: Dp, right: Dp, drag: Boolean, onFraction: (Float) -> Unit,
+): Modifier {
+    fun fraction(x: Float, width: Float, start: Float, end: Float) =
+        ((x - start) / (width - start - end).coerceAtLeast(1f)).coerceIn(0f, 1f)
+    val taps = pointerInput(left, right, onFraction) {
+        detectTapGestures { onFraction(fraction(it.x, size.width.toFloat(), left.toPx(), right.toPx())) }
+    }
+    return if (!drag) taps else taps.pointerInput(left, right, onFraction) {
+        detectHorizontalDragGestures(onDragStart = {
+            onFraction(fraction(it.x, size.width.toFloat(), left.toPx(), right.toPx()))
+        }) { change, _ -> onFraction(fraction(change.position.x, size.width.toFloat(), left.toPx(), right.toPx())) }
+    }
+}
+
+@Composable
+private fun PlotTick(label: String, centerX: Dp, top: Dp, width: Dp, color: Color = d.text, font: TextUnit = d.axis) {
+    Text(label, Modifier.offset(x = centerX - width / 2, y = top).width(width),
+        fontSize = font, lineHeight = font * 1.15f, color = color,
+        fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, softWrap = false)
+}
+
+@Composable
+internal fun ChangePlot(values: List<Double>, labels: List<String>, formatK: (Double) -> String) {
+    val maxValue = values.maxOfOrNull { abs(it) } ?: 0.0
+    val magnitude = if (maxValue > 0.0) 10.0.pow(floor(log10(maxValue / 4))) else 1000.0
+    val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).first { it * magnitude >= maxValue / 4 } * magnitude
+    val levels = if (maxValue == 0.0) 3 else ceil(maxValue / step).toInt().coerceAtLeast(1)
+    val ceiling = levels * step
+    StatsPlot(d.barsRatio, left = d.barsAxis) { plot ->
+        Canvas(Modifier.matchParentSize()) {
+            values.forEachIndexed { index, value ->
+                bar(plot, index, values.size, abs(value), ceiling, d.deltaBar, if (value >= 0) d.green else d.red)
+            }
+        }
+        for (tick in 0..levels) {
+            val label = formatK(tick * step).replace(".0k", "k")
+            PlotTick(label, d.barsAxis / 2, plot.y(tick * step, ceiling) - d.contentGap, d.barsAxis, font = d.axisTick)
+        }
+        val band = plot.drawableWidth / values.size
+        values.forEachIndexed { index, value ->
+            val x = plot.x(index, values.size, true)
+            PlotTick(formatK(value), x, plot.y(abs(value), ceiling) - d.chartTop, band,
+                if (value < 0) d.red else d.green, font = d.axisTick)
+            PlotTick(labels[index], x, plot.baseline + d.contentGap, band)
+        }
+    }
+}
+
+private fun DrawScope.bar(plot: Plot, index: Int, count: Int, value: Double, ceiling: Double, width: Dp, color: Color) {
+    if (value <= 0.0) return
+    val w = width.coerceAtMost(plot.drawableWidth / count * .6f).toPx()
+    val y = plot.y(value, ceiling).toPx()
+    val h = plot.baseline.toPx() - y
+    drawRoundRect(color, Offset(plot.x(index, count, true).toPx() - w / 2, y), Size(w, h),
+        CornerRadius(minOf(w, h) / 2))
+}
+
+private fun Plot.curve(draw: DrawScope, points: List<Double>, ceiling: Double): Path = with(draw) {
+    val path = Path()
+    points.forEachIndexed { i, value ->
+        val x = x(i, 7, false).toPx()
+        val y = y(value, ceiling).toPx()
+        if (i == 0) path.moveTo(x, y) else {
+            val lastX = x(i - 1, 7, false).toPx()
+            val lastY = y(points[i - 1], ceiling).toPx()
+            // 제어점의 y는 끝점과 같아서 누적값이 감소하거나 양 끝값을 넘어가지 않는다.
+            val middle = (lastX + x) / 2
+            path.cubicTo(middle, lastY, middle, y, x, y)
+        }
+    }
+    path
+}
+
+@Composable
+internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Double) -> String) {
+    var selected by remember(data.current, data.previous) { mutableIntStateOf(-1) }
+    val select by rememberUpdatedState<(Int) -> Unit> { selected = it.coerceAtMost(data.current.lastIndex) }
+    val onSelect = remember { { index: Int -> select(index) } }
+    val ceiling = maxOf(1.0, data.current.lastOrNull() ?: 0.0, data.previous.lastOrNull() ?: 0.0) * 1.06
+    StatsPlot(d.chartRatio) { plot ->
+        Canvas(Modifier.matchParentSize().chartTouch(7, plot.left, plot.right, false, true, onSelect)) {
+            listOf(data.previous to d.orange, data.current to d.lime).forEach { (series, color) ->
+                if (series.size == 1) {
+                    drawCircle(color, d.point.toPx() / 2, Offset(plot.x(0, 7, false).toPx(), plot.y(series[0], ceiling).toPx()))
+                } else drawPath(plot.curve(this, series, ceiling), color, style = Stroke(d.lineWidth.toPx(), cap = StrokeCap.Round))
+            }
+            if (selected in data.current.indices) {
+                val x = plot.x(selected, 7, false).toPx()
+                val actual = plot.y(data.current[selected], ceiling).toPx()
+                val prior = plot.y(data.previous[selected], ceiling).toPx()
+                drawLine(d.muted, Offset(x, minOf(actual, prior)), Offset(x, plot.baseline.toPx()), d.lineWidth.toPx() / 2)
+                drawCircle(d.orange, d.point.toPx() * 1.28f, Offset(x, prior))
+                drawCircle(d.lime, d.point.toPx(), Offset(x, actual))
+            }
+        }
+        labels.forEachIndexed { index, label ->
+            val slot = plot.width / 7
+            val center = plot.x(index, 7, false).coerceIn(slot / 2, plot.width - slot / 2)
+            PlotTick(label, center, plot.baseline + d.contentGap, slot)
+        }
+        if (selected in data.current.indices) {
+            val x = plot.x(selected, 7, false)
+            val y = plot.y(maxOf(data.current[selected], data.previous[selected]), ceiling)
+            Box(Modifier.align(Alignment.TopStart)) {
+                ChartTooltip(plot, x, y, listOf(quantity(data.current[selected]) to d.lime, quantity(data.previous[selected]) to d.orange))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PeriodPlot(
+    periods: List<StatsPeriod>, labels: List<String>, formatNumber: (Double) -> String, quantity: (Double) -> String,
+) {
+    var selected by remember(periods) { mutableIntStateOf(-1) }
+    val select = remember(periods) { { index: Int -> selected = if (index == selected) -1 else index } }
+    val average = periods.map { it.value }.average()
+    val ceiling = (periods.maxOfOrNull { it.value } ?: 0.0).coerceAtLeast(1.0) * 1.06
+    StatsPlot(d.periodRatio) { plot ->
+        val averageY = plot.y(average, ceiling)
+        Canvas(Modifier.matchParentSize().chartTouch(periods.size, plot.left, plot.right, true, false, select)) {
+            periods.forEachIndexed { index, period ->
+                bar(plot, index, periods.size, period.value, ceiling, d.trendBar, d.orange)
+            }
+            drawLine(d.red, Offset(0f, averageY.toPx()), Offset(size.width, averageY.toPx()),
+                strokeWidth = d.lineWidth.toPx() / 2,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(d.dash.toPx(), d.dash.toPx() / 2)))
+        }
+        val slot = plot.drawableWidth / periods.size
+        labels.forEachIndexed { index, label ->
+            PlotTick(label, plot.x(index, periods.size, true), plot.baseline + d.contentGap, slot,
+                font = if (slot < d.compactAxisSlot) d.compactAxis else d.axis)
+        }
+        if (selected in periods.indices) {
+            ChartTooltip(plot, plot.x(selected, periods.size, true), plot.y(periods[selected].value, ceiling),
+                listOf(quantity(periods[selected].value) to d.orange))
+        }
+        Text(formatNumber(average), Modifier.align(Alignment.TopCenter).offset(y = averageY - d.contentGap)
+            .background(d.background, RoundedCornerShape(d.corner)).padding(horizontal = d.contentGap / 2),
+            color = d.text, fontWeight = FontWeight.Bold, fontSize = d.axis)
+    }
+}
+
+@Composable
+private fun ChartTooltip(plot: Plot, x: Dp, y: Dp, lines: List<Pair<String, Color>>) {
+    val maxX = (plot.width - d.tooltipWidth).coerceAtLeast(Dp.Hairline)
+    val height = if (lines.size > 1) d.tooltipHeight else d.tooltipHeight / 2
+    Column(Modifier.offset(x = (x - d.tooltipWidth / 2).coerceIn(Dp.Hairline, maxX),
+        y = (y - height - d.contentGap).coerceAtLeast(Dp.Hairline))
+        .width(d.tooltipWidth).heightIn(min = height)
+        .background(d.tooltip, RoundedCornerShape(d.corner)).padding(horizontal = d.contentGap / 2),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        lines.forEach { (label, ink) ->
+            Text(label, color = ink, fontSize = d.tooltipText, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+internal fun RadarPlot(series: List<List<Double>>, colors: List<Color>, labels: List<String>, description: String) {
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = description }) {
+        val height = (maxWidth * d.radarRatio).coerceIn(d.minChart, d.maxChart)
+        val width = maxWidth
+        val radius = minOf(width, height) * .34f
+        val labelBand = width / 4
+        Box(Modifier.fillMaxWidth().height(height)) {
+            Canvas(Modifier.matchParentSize()) {
+                fun point(i: Int, fraction: Double): Offset {
+                    val angle = -PI / 2 + i * PI / 3
+                    return center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * (radius.toPx() * fraction.toFloat())
+                }
+                fun polygon(values: List<Double>): Path = Path().apply {
+                    values.forEachIndexed { i, v ->
+                        val p = point(i, v)
+                        if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+                    }
+                    close()
+                }
+                drawPath(polygon(List(6) { 1.0 }), d.divider, style = Stroke(d.lineWidth.toPx() / 2))
+                repeat(6) { i -> drawLine(d.divider, center, point(i, 1.0), d.lineWidth.toPx() / 2) }
+                series.zip(colors).forEach { (values, ink) ->
+                    val largest = values.maxOrNull() ?: 0.0
+                    if (largest > 0.0) {
+                        val ratios = values.map { it / largest }
+                        val shape = polygon(ratios)
+                        drawPath(shape, ink.copy(alpha = .18f))
+                        drawPath(shape, ink, style = Stroke(d.lineWidth.toPx() / 1.5f))
+                        ratios.forEachIndexed { i, v -> if (v > 0.0) drawCircle(ink, d.point.toPx() / 2, point(i, v)) }
+                    }
+                }
+            }
+            labels.forEachIndexed { index, label ->
+                val angle = -PI / 2 + index * PI / 3
+                val x = (width / 2 + (radius + d.chartGap) * cos(angle).toFloat())
+                    .coerceIn(labelBand / 2, width - labelBand / 2)
+                val y = (height / 2 + (radius + d.chartGap) * sin(angle).toFloat() - d.contentGap)
+                    .coerceIn(Dp.Hairline, height - d.chartTop)
+                PlotTick(label, x, y, labelBand)
+            }
+        }
+    }
+}

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_workout_tab">운동</string>
+    <string name="history_photo_tab">포토</string>
+    <string name="history_photo_empty">사진 기록이 없습니다.</string>
+    <string name="history_workout_legend">운동 기록</string>
+    <string name="history_photo_legend">사진 기록</string>
+    <string name="history_body_legend">신체 기록</string>
+    <string name="history_count_mode">기록갯수</string>
+    <string name="history_muscle_mode">사용근육</string>
+    <string name="history_switch_mode">달력 표시 전환</string>
+    <string name="history_previous_month">이전 달</string>
+    <string name="history_next_month">다음 달</string>
+    <string name="history_month_label">%1$d년 %2$d월</string>
+    <string name="history_weekdays">일|월|화|수|목|금|토</string>
+    <string name="history_day_summary">%1$s · 운동 %2$d회, 사진 %3$d장, 신체 %4$d건</string>
+    <string name="history_minutes">%1$d분</string>
+    <string name="history_muscle_chest">가슴</string>
+    <string name="history_muscle_back">등</string>
+    <string name="history_muscle_shoulder">어깨</string>
+    <string name="history_muscle_legs">하체</string>
+    <string name="history_muscle_arms">팔</string>
+    <string name="history_muscle_core">코어</string>
+    <string name="history_start_from_record">기록으로 운동 시작</string>
+    <string name="history_edit_workout">운동기록 수정</string>
+    <string name="history_delete_workout">운동기록 삭제</string>
+    <string name="history_cumulative_workouts">누적 운동 횟수</string>
+    <string name="history_duration_unit">분</string>
+    <string name="history_sets_unit">세트</string>
+    <string name="history_count_unit">회</string>
+    <string name="history_calories">칼로리</string>
+    <string name="history_total_duration">총 운동 시간</string>
+    <string name="history_exercise_count">운동 종목 수</string>
+    <string name="history_total_reps">총 반복 횟수</string>
+    <string name="history_workouts_unit">회</string>
+    <string name="history_weight_required">운동일 또는 그 이전의 체중 기록을 입력하면 열량을 추정할 수 있습니다.</string>
+    <string name="history_enter_weight">체중 입력</string>
+    <string name="history_period_muscles">기간 내 사용 근육</string>
+</resources>

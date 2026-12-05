@@ -1,0 +1,18 @@
+<resources>
+    <string name="count_voice_ko">Korean</string>
+    <string name="count_voice_en">English</string>
+    <string name="count_voice_ja">Japanese</string>
+    <string name="count_voice_unavailable">This device has no offline voice for the selected language. Install one in Android’s text-to-speech settings.</string>
+    <string name="session_sets">Sets %1$d / %2$d completed</string>
+    <string name="session_rest_running">Rest · %1$d sec left</string>
+    <string name="session_rest_paused">Rest paused · %1$d sec left</string>
+    <string name="session_rest_idle">Ready to rest</string>
+    <string name="count_voice_silent">Silent</string>
+    <string name="session_rest_ready">Ready for next set</string>
+    <string name="rest_alarm_classic">Classic Bell</string>
+    <string name="rest_alarm_midnight">Midnight Bell</string>
+    <string name="rest_alarm_double_boxing">Double Boxing Bell</string>
+    <string name="deep_alarm_off">Off</string>
+    <string name="deep_alarm_info">Deep Voice uses Zero as the end sound.</string>
+    <string name="deep_count_start">Countdown start time</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <!-- 시스템 스플래시에서 런처 아이콘의 배경 레이어가 노출되지 않도록 로고만 사용한다. -->
+    <style name="Theme.Gymnote" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_gymnote_splash</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+</resources>

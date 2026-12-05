@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_records_day_summary">%1$s · 운동 %2$d회, 신체 %3$d건</string>
+    <string name="stats_recent">최근</string>
+    <string name="stats_recent_30">30일</string>
+    <string name="stats_recent_90">90일</string>
+    <string name="stats_recent_year">1년</string>
+    <string name="stats_body_weight">몸무게</string>
+    <string name="stats_body_graph">그래프</string>
+    <string name="stats_body_list">목록</string>
+    <string name="stats_body_grid">격자</string>
+    <string name="stats_body_latest">최근 신체 기록 상세</string>
+    <string name="stats_date">날짜</string>
+    <string name="stats_exercise_detail">종목별 통계</string>
+    <string name="stats_exercise_detail_hint">최대 중량, 1RM, 성장 추이</string>
+    <string name="stats_records_detail">최고기록</string>
+    <string name="stats_records_hint">운동 종목별 개인 최고기록</string>
+    <string name="stats_summary_hint">운동 요약, 출석, 시간, 칼로리</string>
+    <string name="stats_estimated_calories">예상 소비 열량</string>
+    <string name="stats_goal_set">목표 설정하기</string>
+    <string name="stats_goal_progress">%1$s / %2$s · %3$d%%</string>
+    <string name="stats_previous_same">직전 같은 기간 대비</string>
+    <string name="stats_select_exercise">운동 종목 선택</string>
+    <string name="stats_growth_change">%1$s%% %2$s</string>
+    <string name="stats_records_more">최고기록 달성 이력 보기</string>
+    <string name="stats_muscle_breakdown">주동근·보조근 상세</string>
+    <string name="stats_count_workouts">회</string>
+    <string name="stats_count_days">일</string>
+    <string name="stats_count_minutes">분</string>
+    <string name="stats_count_sets">세트</string>
+    <string name="stats_count_reps">회</string>
+    <string name="stats_metric_volume">볼륨</string>
+    <string name="stats_metric_sets">세트</string>
+    <string name="stats_metric_reps">반복</string>
+    <string name="stats_record_reps_short">최대 반복 기록</string>
+    <string name="stats_record_reps_weight">%1$s %2$s 최대 반복</string>
+    <string name="stats_choose_no_records">선택한 기간에 유효한 운동 기록이 없습니다.</string>
+    <string name="stats_workout_delta">%1$s %2$s %3$s</string>
+    <string name="stats_no_growth">변화 없음</string>
+</resources>

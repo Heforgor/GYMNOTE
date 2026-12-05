@@ -1,0 +1,18 @@
+<resources>
+    <string name="count_voice_ko">한국어</string>
+    <string name="count_voice_en">영어</string>
+    <string name="count_voice_ja">일본어</string>
+    <string name="count_voice_unavailable">이 기기에 선택한 언어의 오프라인 음성이 없습니다. Android의 텍스트 음성 변환 설정에서 음성을 설치해 주세요.</string>
+    <string name="session_sets">완료 세트 %1$d / %2$d</string>
+    <string name="session_rest_running">휴식 %1$d초 남음</string>
+    <string name="session_rest_paused">휴식 일시정지 · %1$d초 남음</string>
+    <string name="session_rest_idle">휴식 대기</string>
+    <string name="count_voice_silent">무음</string>
+    <string name="session_rest_ready">다음 세트 준비</string>
+    <string name="rest_alarm_classic">클래식 벨</string>
+    <string name="rest_alarm_midnight">미드나이트 벨</string>
+    <string name="rest_alarm_double_boxing">더블 복싱벨</string>
+    <string name="deep_alarm_off">사용 안 함</string>
+    <string name="deep_alarm_info">Deep Voice 사용 시 Zero 음성이 종료음을 대신합니다.</string>
+    <string name="deep_count_start">카운트다운 시작 시간</string>
+</resources>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_workout_tab">Workout</string>
+    <string name="history_photo_tab">Photo</string>
+    <string name="history_photo_empty">No photo records.</string>
+    <string name="history_workout_legend">Workout</string>
+    <string name="history_photo_legend">Photo</string>
+    <string name="history_body_legend">Body</string>
+    <string name="history_count_mode">Record count</string>
+    <string name="history_muscle_mode">Muscles</string>
+    <string name="history_switch_mode">Switch calendar display</string>
+    <string name="history_previous_month">Previous month</string>
+    <string name="history_next_month">Next month</string>
+    <string name="history_month_label">%1$d / %2$d</string>
+    <string name="history_weekdays">Sun|Mon|Tue|Wed|Thu|Fri|Sat</string>
+    <string name="history_day_summary">%1$s · %2$d workouts, %3$d photos, %4$d body records</string>
+    <string name="history_minutes">%1$d min</string>
+    <string name="history_muscle_chest">Chest</string>
+    <string name="history_muscle_back">Back</string>
+    <string name="history_muscle_shoulder">Shoulders</string>
+    <string name="history_muscle_legs">Legs</string>
+    <string name="history_muscle_arms">Arms</string>
+    <string name="history_muscle_core">Core</string>
+    <string name="history_start_from_record">Start workout from record</string>
+    <string name="history_edit_workout">Edit workout</string>
+    <string name="history_delete_workout">Delete workout</string>
+    <string name="history_cumulative_workouts">Workout number</string>
+    <string name="history_duration_unit">min</string>
+    <string name="history_sets_unit">sets</string>
+    <string name="history_count_unit">reps</string>
+    <string name="history_calories">Calories</string>
+    <string name="history_total_duration">Total duration</string>
+    <string name="history_exercise_count">Exercises</string>
+    <string name="history_total_reps">Total reps</string>
+    <string name="history_workouts_unit">x</string>
+    <string name="history_weight_required">Add a body weight for the workout date or earlier to estimate calories.</string>
+    <string name="history_enter_weight">Enter body weight</string>
+    <string name="history_period_muscles">Muscles used in this period</string>
+</resources>

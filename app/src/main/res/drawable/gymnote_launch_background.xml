@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/black"/>
+    <item android:drawable="@drawable/ic_gymnote_splash" android:width="144dp"
+        android:height="144dp" android:gravity="center"/>
+</layer-list>
