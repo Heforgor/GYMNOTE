@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.gymnote.app.R
 import kotlin.math.PI
 import kotlin.math.cos
@@ -89,6 +90,7 @@ internal fun MenuAction(
     featured: Boolean = false,
     separator: Boolean = false,
     locked: Boolean = false,
+    labelSuffix: String = "",
     onClick: (() -> Unit)? = null,
 ) {
     val ink = MaterialTheme.colorScheme
@@ -106,8 +108,15 @@ internal fun MenuAction(
         } else MenuIcon(icon, ink.onSurfaceVariant, Modifier.size(d.menuIcon))
         Column(Modifier.weight(1f)) {
             val size = if (featured) d.menuSection * 1.28f else d.menuLabel
-            Text(label, color = if (locked) ink.onSurfaceVariant else ink.onSurface,
-                fontSize = size, fontWeight = FontWeight.SemiBold, lineHeight = size * 1.18f)
+            val labelColor = if (locked) ink.onSurfaceVariant else ink.onSurface
+            if (labelSuffix.isEmpty()) {
+                Text(label, color = labelColor, fontSize = size,
+                    fontWeight = FontWeight.SemiBold, lineHeight = size * 1.18f)
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(label, Modifier.weight(1f, fill = false), color = labelColor, fontSize = size,
+                    fontWeight = FontWeight.SemiBold, lineHeight = size * 1.18f)
+                Text(labelSuffix, color = ink.onSurfaceVariant, fontSize = d.menuDescription)
+            }
             if (detail.isNotBlank()) Text(detail, color = ink.onSurfaceVariant, fontSize = d.menuDescription,
                 lineHeight = d.menuDescription * 1.2f)
         }
@@ -252,6 +261,24 @@ internal fun MenuIcon(name: String, ink: Color, modifier: Modifier) {
                 path(listOf(7 to 5, 3 to 5, 3 to 9, 5 to 12, 8 to 12))
                 path(listOf(17 to 5, 21 to 5, 21 to 9, 19 to 12, 16 to 12))
                 line(12,16,12,21); line(8,21,16,21)
+            }
+            "globe" -> {
+                circle(12,12,9f)
+                drawOval(ink, p(8,3), Size(8*u,18*u), style = Stroke(thickness))
+                line(3,12,21,12)
+            }
+            "scale" -> {
+                rect(3,3,18,18,3f)
+                drawArc(ink, 180f, 180f, false, p(7,7), Size(10*u,8*u), style = Stroke(thickness))
+                line(12,12,14,9)
+            }
+            "phone", "vibration" -> {
+                rect(7,3,10,18,2f)
+                line(11,18,13,18)
+                if (name == "vibration") {
+                    path(listOf(4 to 6, 2 to 10, 4 to 14, 2 to 18))
+                    path(listOf(20 to 6, 22 to 10, 20 to 14, 22 to 18))
+                }
             }
             "calendar" -> {
                 rect(3,5,18,16); line(3,10,21,10); line(8,3,8,7); line(16,3,16,7)

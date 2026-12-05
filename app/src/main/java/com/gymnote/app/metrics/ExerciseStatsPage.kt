@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.Setting
 import com.gymnote.app.history.HistoryDetail
 import com.gymnote.app.history.historyOptions
 import com.gymnote.app.training.ExercisePicker
@@ -56,13 +57,19 @@ private enum class ExerciseValue(val label: Int) {
 
 @Composable
 internal fun ExerciseStatsPage(db: GymDatabase, back: () -> Unit, onEnterWeight: (String) -> Unit) {
-    val data = rememberDetailData(db)
+    val data = rememberDetailData(db, includeUsage = true)
     val catalog by remember(db) { db.dao().exercises() }.collectAsStateWithLifecycle(emptyList())
     val settings by remember(db) { db.dao().settings() }.collectAsStateWithLifecycle(emptyList())
-    val firstExercise = data.records.maxWithOrNull(compareBy<Lift> { it.workout.date }
-        .thenBy { it.workout.startedAt ?: it.workout.createdAt })?.movement?.exerciseId
+    val eligible = remember(catalog, data.usage) {
+        catalog.asSequence().filter { it.deletedAt == null && it.id in data.usage }.map { it.id }.toSet()
+    }
+    val firstExercise = remember(eligible, data.usage) {
+        eligible.maxWithOrNull(compareBy<String> { data.usage.getValue(it).first }
+            .thenBy { data.usage.getValue(it).second }.thenByDescending { it })
+    }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
-    val exerciseId = chosen ?: firstExercise
+    val exerciseId = (chosen ?: data.prefs["statsLastExercise"])?.takeIf { it in eligible } ?: firstExercise
+    val write = WriteAction()
     var picking by rememberSaveable { mutableStateOf(false) }
     var selectedHistory by rememberSaveable { mutableStateOf<String?>(null) }
     var rangeIndex by rememberSaveable { mutableIntStateOf(1) }
@@ -74,10 +81,13 @@ internal fun ExerciseStatsPage(db: GymDatabase, back: () -> Unit, onEnterWeight:
         if (picking) picking = false else selectedHistory = null
     }
     if (picking) {
-        ExercisePicker(db, onBack = { picking = false }, single = true, onAdd = {
-            chosen = it.firstOrNull()
-            picking = false
-        })
+        ExercisePicker(db, onBack = { picking = false }, single = true, allowCardioSelection = true,
+            statisticsUsage = data.usage, onAdd = { ids ->
+                val id = ids.single()
+                chosen = id
+                picking = false
+                write { db.dao().save(Setting("statsLastExercise", id)) }
+            })
         return
     }
     if (selectedId != null) {

@@ -37,4 +37,8 @@
     <string name="stats_choose_no_records">No valid workout records in this period.</string>
     <string name="stats_workout_delta">%1$s %2$s %3$s</string>
     <string name="stats_no_growth">No change</string>
+    <string name="trend_weekly_volume">Volume by week</string>
+    <string name="trend_monthly_volume">Volume by month</string>
+    <string name="trend_yearly_volume">Volume by year</string>
+    <string name="pr_lower_body">Lower body</string>
 </resources>

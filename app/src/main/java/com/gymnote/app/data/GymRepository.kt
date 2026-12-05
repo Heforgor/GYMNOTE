@@ -8,6 +8,9 @@ import com.gymnote.app.metrics.workoutEnergyKcal
 import java.time.Instant
 import java.time.ZoneId
 
+internal data class RoutineChange(val title: String, val values: List<RoutineValueChange> = emptyList())
+internal data class RoutineValueChange(val before: String, val after: String, val label: String? = null)
+
 class GymRepository(
     val db: GymDatabase,
     private val now: () -> Long = System::currentTimeMillis,
@@ -96,22 +99,22 @@ class GymRepository(
         if (workout.status == "ROUTINE") dao.reviseRoutine(workoutId, now())
     }
 
-    suspend fun routineChanges(id: String): List<String> = db.withTransaction {
+    internal suspend fun routineChanges(id: String): List<RoutineChange> = db.withTransaction {
         val workout = dao.workout(id) ?: return@withTransaction emptyList()
         val originalId = workout.routineId ?: return@withTransaction emptyList()
         val plan = dao.workout(originalId)?.takeIf { it.status == "ROUTINE" && it.deletedAt == null }
-            ?: return@withTransaction listOf("원본 루틴을 찾을 수 없습니다.")
+            ?: return@withTransaction listOf(RoutineChange("원본 루틴을 찾을 수 없습니다."))
         val old = dao.items(plan.id)
         val current = dao.items(id)
         if (old.map { it.exerciseId } != current.map { it.exerciseId }) return@withTransaction listOf(
-            "종목 또는 순서가 바뀌었습니다.",
-            "이전: " + old.joinToString(" · ") { it.nameKo },
-            "현재: " + current.joinToString(" · ") { it.nameKo }
+            RoutineChange("종목 또는 순서가 바뀌었습니다.", listOf(RoutineValueChange(
+                old.joinToString(" · ") { it.nameKo }, current.joinToString(" · ") { it.nameKo }
+            )))
         )
-        val differences = mutableListOf<String>()
+        val differences = mutableListOf<RoutineChange>()
         val oldLinks = old.zipWithNext().map { (a, b) -> a.groupId != null && a.groupId == b.groupId }
         val currentLinks = current.zipWithNext().map { (a, b) -> a.groupId != null && a.groupId == b.groupId }
-        if (oldLinks != currentLinks) differences.add("슈퍼세트 연결이 바뀌었습니다.")
+        if (oldLinks != currentLinks) differences.add(RoutineChange("슈퍼세트 연결이 바뀌었습니다."))
         for ((base, changed) in old.zip(current)) {
             val planned = dao.rows(base.id)
             val latest = dao.rows(changed.id)
@@ -120,10 +123,10 @@ class GymRepository(
             if (before != after || base.restSeconds != changed.restSeconds) {
                 val delta = planned.zip(latest).mapIndexedNotNull { index, (a, b) ->
                     if (a.weightMg == b.weightMg && a.reps == b.reps) null
-                    else "${index + 1}세트 ${formatPlanned(a)} → ${formatPlanned(b)}"
+                    else RoutineValueChange(formatPlanned(a), formatPlanned(b), "${index + 1}세트")
                 }
-                differences.add("${changed.nameKo} · ${planned.size} → ${latest.size}세트" +
-                    if (delta.isNotEmpty()) "\n" + delta.joinToString("\n") else "")
+                differences.add(RoutineChange(changed.nameKo,
+                    listOf(RoutineValueChange("${planned.size}세트", "${latest.size}세트")) + delta))
             }
         }
         differences

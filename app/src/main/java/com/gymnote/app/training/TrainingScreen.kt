@@ -13,13 +13,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.gymnote.app.ui.pressScale
+import androidx.compose.animation.core.tween
+import com.gymnote.app.metrics.DetailChoices
+import com.gymnote.app.metrics.rememberWorkoutEnergyEstimator
+import com.gymnote.app.metrics.workoutEnergyLabel
+import kotlin.math.roundToInt
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -33,6 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.MenuIcon
 import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.history.WorkoutResultScreen
@@ -91,6 +105,7 @@ fun TrainingScreen(
     var workoutId by rememberSaveable { mutableStateOf<String?>(null) }
     var itemId by rememberSaveable { mutableStateOf<String?>(null) }
     var returnPage by rememberSaveable { mutableStateOf("overview") }
+    var starting by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf("") }
     var makeRoutine by rememberSaveable { mutableStateOf(false) }
     var homeMenu by remember { mutableStateOf(false) }
@@ -98,7 +113,7 @@ fun TrainingScreen(
     var editRoutine by rememberSaveable { mutableStateOf("") }
     var stopRequest by remember { mutableStateOf<WorkoutStopRequest?>(null) }
     var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var changes by remember { mutableStateOf(emptyList<String>()) }
+    var changes by remember { mutableStateOf(emptyList<RoutineChange>()) }
     var prBanner by remember { mutableStateOf<String?>(null) }
     val deletedExerciseNotice = remember { SnackbarHostState() }
     val exerciseRemovedLabel = gymString(R.string.exercise_removed)
@@ -135,15 +150,41 @@ fun TrainingScreen(
             onResumeHandled()
         }
     }
-    fun create(source: Workout?) {
+    suspend fun prepareWorkout(source: Workout?): String =
+        repo.createDraft(source?.title ?: defaultTitle(), source?.id)
+
+    fun prepareWorkoutScreen(source: Workout? = null) {
+        if (starting) return
         if (active != null) {
-            stopRequest = WorkoutStopRequest(active.id, replace = true, sourceId = source?.id)
-        } else {
-            write {
-                workoutId = repo.createDraft(source?.title ?: defaultTitle(), source?.id)
+            if (source != null && active.routineId == source.id) openWorkout(active)
+            else stopRequest = WorkoutStopRequest(active.id, replace = true, sourceId = source?.id)
+            return
+        }
+        starting = true
+        write {
+            try {
+                workoutId = prepareWorkout(source)
                 itemId = null
                 page = "overview"
-            }
+            } finally { starting = false }
+        }
+    }
+    fun startWorkout(row: Workout) {
+        if (starting) return
+        starting = true
+        write {
+            try {
+                val first = db.withTransaction {
+                    // A previously saved route can still refer to the template.
+                    val sessionId = if (row.status == "ROUTINE") prepareWorkout(row) else row.id
+                    repo.start(sessionId)
+                    requireNotNull(repo.dao.items(sessionId).firstOrNull())
+                }
+                workoutId = first.workoutId
+                itemId = first.id
+                confirm = ""
+                page = "sets"
+            } finally { starting = false }
         }
     }
     fun selectItem(row: WorkoutExercise) {
@@ -167,7 +208,8 @@ fun TrainingScreen(
         ) { screen ->
             when (screen) {
                 "home" -> HomeScreen(db, routines, history, items, rows, active,
-                    ::openWorkout, ::create, { homeMenu = true }, { routineMenuId = it.id },
+                    { prepareWorkoutScreen(it) }, { prepareWorkoutScreen() }, { homeMenu = true }, { routineMenuId = it.id },
+                    openCatalog = { page = "catalog" },
                     saveSort = { sort -> write { repo.dao.save(Setting("homeRoutineSort", sort.key)) } },
                     saveCustomOrder = { ids -> write {
                         db.withTransaction {
@@ -176,6 +218,7 @@ fun TrainingScreen(
                         }
                     } }
                 )
+                "catalog" -> ExercisePicker(db, ::back, onAdd = null)
                 "pick-routine" -> ExercisePicker(db, ::back, onAdd = { ids ->
                     write {
                         workoutId = repo.createRoutine(defaultTitle(), ids)
@@ -210,27 +253,33 @@ fun TrainingScreen(
                 "overview" -> selected?.let { row ->
                     val isRoutine = row.status == "ROUTINE"
                     OverviewScreen(row, sessionItems, sessionSets, ::back, { exercise ->
-                        if (row.routineId == null && row.status == "DRAFT" && row.activeSlot == 1) confirm = "start"
+                        if (isRoutine || row.status == "DRAFT") confirm = "start"
                         else selectItem(exercise)
                     },
                         add = { returnPage = page; page = "pick-overview" },
                         primary = {
                             when (row.status) {
-                                "ROUTINE" -> create(row)
-                                "DRAFT" -> confirm = "start"
+                                "ROUTINE", "DRAFT" -> confirm = "start"
                                 else -> { makeRoutine = false; confirm = "finish" }
                             }
                         },
                         stop = { stopRequest = WorkoutStopRequest(row.id) },
                         rename = { title -> write { edits.changeWorkout(row.id) { it.copy(title = title) } } },
                         routine = isRoutine,
+                        db = db,
+                        chooseReplacement = { exercise, id -> write { edits.replace(exercise, id) } },
+                        editSets = ::selectItem,
                         place = gyms.find { it.id == row.gymId }?.name ?: gymString(R.string.no_location),
                         choosePlace = { choosePlace = true }.takeIf { row.status == "DRAFT" && gyms.isNotEmpty() },
-                        move = { exercise, offset -> write { edits.move(exercise, offset) } },
+                        move = { exercise, offset, finished -> write {
+                            var saved = false
+                            try { edits.move(exercise, offset); saved = true }
+                            finally { finished(saved) }
+                        } },
                         link = { exercise -> write { edits.link(exercise) } },
                         remove = { exercise -> write {
                             val deleted = edits.remove(exercise)
-                            if (deleted != null) {
+                            if (deleted != null && !isRoutine && row.status != "DRAFT") {
                                 val undo = withTimeoutOrNull(8_000) {
                                     deletedExerciseNotice.showSnackbar(exerciseRemovedLabel, undoRemoveLabel,
                                         duration = SnackbarDuration.Indefinite)
@@ -270,29 +319,22 @@ fun TrainingScreen(
         SnackbarHost(deletedExerciseNotice)
     }
 
-    if (homeMenu) Options(gymString(R.string.add_routine), { homeMenu = false }) {
-        PickLine(gymString(R.string.create_routine), { homeMenu = false; page = "pick-routine" })
-        PickLine(gymString(R.string.load_from_history), { homeMenu = false; page = "from-history" })
-    }
-    if (routine != null && editRoutine.isBlank()) Options(routine.title, { routineMenuId = null }) {
-        PickLine(gymString(R.string.rename), { editRoutine = "name" })
-        PickLine(gymString(R.string.routine_note), { editRoutine = "memo" })
-        PickLine(gymString(R.string.duplicate), {
-            write { repo.copyRoutine(routine.id, "${routine.title} 복사"); routineMenuId = null }
-        })
-        PickLine(gymString(R.string.delete), { editRoutine = "delete" })
-    }
+    if (homeMenu) AddRoutineSheet(
+        close = { homeMenu = false },
+        create = { homeMenu = false; page = "pick-routine" },
+        fromHistory = { homeMenu = false; page = "from-history" },
+    )
+    if (routine != null && editRoutine.isBlank()) RoutineActions(
+        routine.title, { routineMenuId = null }, { editRoutine = "name" }, { editRoutine = "memo" },
+        { write { repo.copyRoutine(routine.id, "${routine.title} 복사"); routineMenuId = null } },
+        { editRoutine = "delete" },
+    )
     if (routine != null) when (editRoutine) {
-        "name", "memo" -> {
-            val isMemo = editRoutine == "memo"
-            EditText(gymString(if (isMemo) R.string.routine_note else R.string.rename),
-                if (isMemo) routine.memo else routine.title, { editRoutine = "" }, allowBlank = isMemo) { value ->
-                write {
-                    edits.changeWorkout(routine.id) { if (isMemo) it.copy(memo = value) else it.copy(title = value) }
-                    editRoutine = ""
-                    routineMenuId = null
-                }
-            }
+        "name" -> RoutineNameDialog(routine.title, { editRoutine = "" }) { title ->
+            write { edits.changeWorkout(routine.id) { it.copy(title = title) }; editRoutine = ""; routineMenuId = null }
+        }
+        "memo" -> EditText(gymString(R.string.routine_note), routine.memo, { editRoutine = "" }, allowBlank = true) { memo ->
+            write { edits.changeWorkout(routine.id) { it.copy(memo = memo) }; editRoutine = ""; routineMenuId = null }
         }
         "delete" -> Confirm(gymString(R.string.delete_routine), gymString(R.string.delete_routine_prompt), { editRoutine = "" }, {
             write { repo.setDeleted(routine.id, true); editRoutine = ""; routineMenuId = null }
@@ -301,17 +343,7 @@ fun TrainingScreen(
     when (confirm) {
         "start" -> selected?.let { row ->
             val close = { confirm = "" }
-            val start = {
-                write {
-                    repo.start(row.id)
-                    val first = repo.dao.items(row.id).firstOrNull()
-                    confirm = ""
-                    first?.let(::selectItem)
-                }
-            }
-            if (row.routineId == null) FreeWorkoutStartDialog(close, start)
-            else Confirm(gymString(R.string.start_workout), gymString(R.string.start_prompt), close, start,
-                gymString(R.string.start_button))
+            FreeWorkoutStartDialog(close) { startWorkout(row) }
         }
         "finish" -> selected?.let { row ->
             val count = sessionSets.count { it.done }
@@ -337,38 +369,40 @@ fun TrainingScreen(
         }
     }
     stopRequest?.let { request ->
+        val unavailable = gymString(R.string.no_routines)
         WorkoutStopDialog(close = { stopRequest = null }) {
             stopRequest = null
-            write {
-                repo.discard(request.workoutId)
-                page = "home"
-                if (request.replace) {
-                    val source = workouts.find { it.id == request.sourceId }
-                    workoutId = repo.createDraft(source?.title ?: defaultTitle(), source?.id)
+            val source = workouts.find { it.id == request.sourceId && it.status == "ROUTINE" && it.deletedAt == null }
+            if (request.sourceId != null && source == null) write { error(unavailable) }
+            else write {
+                val draft = db.withTransaction {
+                    repo.discard(request.workoutId)
+                    if (request.replace) prepareWorkout(source) else null
+                }
+                if (draft == null) page = "home"
+                else {
+                    workoutId = draft
                     itemId = null
                     page = "overview"
                 }
             }
         }
     }
-    if (choosePlace) Options(gymString(R.string.workout_location), { choosePlace = false }) {
-        (listOf(null to gymString(R.string.no_location)) + gyms.map { it.id to it.name }).forEach { (id, name) ->
-            PickLine(name, {
-                workoutId?.let { workout -> write {
-                    edits.changeWorkout(workout) { it.copy(gymId = id) }
-                    choosePlace = false
-                } }
-            })
+    if (choosePlace) {
+        val places = listOf(null to gymString(R.string.no_location)) + gyms.map { it.id to it.name }
+        DetailChoices(gymString(R.string.workout_location), places.map { it.second },
+            places.indexOfFirst { it.first == selected?.gymId }, { choosePlace = false }) { index ->
+            workoutId?.let { workout -> write {
+                edits.changeWorkout(workout) { it.copy(gymId = places[index].first) }
+                choosePlace = false
+            } }
         }
     }
-    if (changes.isNotEmpty() && selected != null) Options(gymString(R.string.update_routine), { changes = emptyList() }) {
-        changes.forEach { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 3.dp)) }
-        Text(gymString(R.string.update_routine_prompt),
-            Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
-        PickLine(gymString(R.string.update_existing), { write { repo.updateRoutineFromWorkout(selected.id); changes = emptyList() } })
-        PickLine(gymString(R.string.save_new_routine), { write { repo.copyRoutine(selected.id, selected.title); changes = emptyList() } })
-        PickLine(gymString(R.string.keep_routine), { changes = emptyList() })
-    }
+    if (changes.isNotEmpty() && selected != null) RoutineChangesSheet(
+        changes, close = { changes = emptyList() },
+        update = { write { repo.updateRoutineFromWorkout(selected.id); changes = emptyList() } },
+        saveNew = { write { repo.copyRoutine(selected.id, selected.title); changes = emptyList() } },
+    )
 }
 
 private data class WorkoutStopRequest(val workoutId: String, val replace: Boolean = false, val sourceId: String? = null)
@@ -392,11 +426,12 @@ internal fun SessionMiniBar(db: GymDatabase, active: Workout, open: () -> Unit) 
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun HomeScreen(
     db: GymDatabase, routines: List<Workout>, history: List<Workout>, exercises: List<WorkoutExercise>, sets: List<WorkoutSet>,
-    active: Workout?, open: (Workout) -> Unit, start: (Workout?) -> Unit, add: () -> Unit, more: (Workout) -> Unit,
-    saveSort: (HomeRoutineSort) -> Unit, saveCustomOrder: (List<String>) -> Unit
+    active: Workout?, open: (Workout) -> Unit, start: () -> Unit, add: () -> Unit, more: (Workout) -> Unit,
+    openCatalog: () -> Unit, saveSort: (HomeRoutineSort) -> Unit, saveCustomOrder: (List<String>) -> Unit
 ) {
     val options = LocalOptions.current
     val type = MaterialTheme.typography
@@ -413,6 +448,7 @@ private fun HomeScreen(
     val scope = rememberCoroutineScope()
     val routineHistory = remember(history) { history.filter { it.routineId != null }.groupBy { it.routineId } }
     val routineExercises = remember(exercises) { exercises.groupBy { it.workoutId } }
+    val energy = rememberWorkoutEnergyEstimator(db)
     val warmup = options["includeWarmup"] == "true"
     val drop = options["includeDrop"] != "false"
     val orderedRoutines = remember(routines, routineHistory, exercises, sets, sort, customOrder, warmup, drop) {
@@ -460,10 +496,13 @@ private fun HomeScreen(
                     style = type.headlineMedium, fontWeight = FontWeight.Bold)
             }
             Box {
-                val label = gymString(R.string.routine_list_menu)
-                IconButton(onClick = {
-                    if (widgets.isEmpty()) editOrder = true else showListMenu = true
-                }) {
+                val label = gymString(R.string.exercise_search)
+                Box(Modifier.size(48.dp).combinedClickable(
+                    role = Role.Button,
+                    onClick = openCatalog,
+                    onLongClickLabel = gymString(R.string.routine_list_menu),
+                    onLongClick = { if (widgets.isEmpty()) editOrder = true else showListMenu = true },
+                ), contentAlignment = Alignment.Center) {
                     HomeLayoutIcon(false, GymHomeSecondary, Modifier.size(25.dp)
                         .semantics { contentDescription = label })
                 }
@@ -485,7 +524,7 @@ private fun HomeScreen(
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (grid) 2 else 1),
-            modifier = Modifier.weight(1f).fillMaxWidth().fadeOnChange(grid, GymMotion.tab),
+            modifier = Modifier.weight(1f).fillMaxWidth().fadeOnChange(grid, GymMotion.expand),
             state = listState,
             contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 16.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -522,7 +561,14 @@ private fun HomeScreen(
                 val subtitle = if (sort == HomeRoutineSort.Recent) {
                     records.maxOfOrNull { it.date } ?: gymString(R.string.no_records)
                 } else gymString(R.string.routine_frequency_count, records.size)
-                RoutineTile(row.title, primaryMuscles, subtitle, grid, showSummary, { open(row) }, { more(row) })
+                val minutes = records.mapNotNull { it.elapsedMs.takeIf { ms -> ms > 0 } }
+                    .takeIf { it.isNotEmpty() }?.average()?.div(60_000)?.roundToInt()?.coerceAtLeast(1)
+                val kcal = records.mapNotNull(energy::estimate).takeIf { it.isNotEmpty() }?.average()
+                Box(Modifier.animateItem(placementSpec = tween(GymMotion.expand))) {
+                    RoutineTile(row.title, primaryMuscles, subtitle, grid, showSummary,
+                        routineExercises[row.id].orEmpty().size, records.size, minutes, kcal,
+                        { open(row) }, { more(row) })
+                }
             }
             if (showWidgets) for (widget in widgets) when (widget) {
                 "goals" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { GoalSummary(db, compact = true) }
@@ -531,36 +577,46 @@ private fun HomeScreen(
                 "recovery" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { HomeRecovery(history, exercises, sets, options) }
             }
         }
-        if (active == null || active.status == "DRAFT") Row(
-            Modifier.fillMaxWidth().padding(start = 13.dp, end = 13.dp, top = 4.dp, bottom = 15.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        if (active == null || active.status == "DRAFT") HomeWorkoutActions(start, add)
+    }
+}
+
+@Composable
+private fun HomeWorkoutActions(start: () -> Unit, add: () -> Unit) {
+    val type = MaterialTheme.typography
+    Row(
+        Modifier.fillMaxWidth().padding(start = 13.dp, end = 13.dp, top = 4.dp, bottom = 15.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        val shape = RoundedCornerShape(GymHomeActionCorner)
+        val button = Modifier.weight(1f).heightIn(min = GymHomeActionHeight)
+        val labelStyle = type.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        val startPress = remember { MutableInteractionSource() }
+        val addPress = remember { MutableInteractionSource() }
+        Button(
+            onClick = start, modifier = button.pressScale(startPress), shape = shape,
+            interactionSource = startPress,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = GymHomeAccent, contentColor = Color.Black)
         ) {
-            val shape = RoundedCornerShape(16.dp)
-            val button = Modifier.weight(1f).heightIn(min = 58.dp)
-            val labelStyle = type.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            Button(
-                onClick = { start(null) }, modifier = button, shape = shape,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GymHomeAccent, contentColor = Color.Black)
-            ) {
-                HomeLogo(Color.Black, Modifier.size(26.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(gymString(R.string.home_free_workout), style = labelStyle)
+            HomeLogo(Color.Black, Modifier.size(26.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(gymString(R.string.home_free_workout), style = labelStyle)
+        }
+        Button(
+            onClick = add, modifier = button.pressScale(addPress), shape = shape,
+            interactionSource = addPress,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+        ) {
+            Canvas(Modifier.size(23.dp)) {
+                val inset = 3.dp.toPx()
+                val width = 3.dp.toPx()
+                drawLine(Color.Black, Offset(inset, center.y), Offset(size.width - inset, center.y), width, cap = StrokeCap.Round)
+                drawLine(Color.Black, Offset(center.x, inset), Offset(center.x, size.height - inset), width, cap = StrokeCap.Round)
             }
-            Button(
-                onClick = add, modifier = button, shape = shape,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
-            ) {
-                Canvas(Modifier.size(23.dp)) {
-                    val inset = 3.dp.toPx()
-                    val width = 3.dp.toPx()
-                    drawLine(Color.Black, Offset(inset, center.y), Offset(size.width - inset, center.y), width, cap = StrokeCap.Round)
-                    drawLine(Color.Black, Offset(center.x, inset), Offset(center.x, size.height - inset), width, cap = StrokeCap.Round)
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(gymString(R.string.home_add), style = labelStyle)
-            }
+            Spacer(Modifier.width(10.dp))
+            Text(gymString(R.string.home_add), style = labelStyle)
         }
     }
 }
@@ -568,23 +624,31 @@ private fun HomeScreen(
 @Composable
 private fun RoutineTile(
     title: String, muscles: List<String>, subtitle: String, grid: Boolean, summary: Boolean,
-    open: () -> Unit, more: () -> Unit
+    exerciseCount: Int, completed: Int, minutes: Int?, kcal: Double?, open: () -> Unit, more: () -> Unit
 ) {
     val type = MaterialTheme.typography
     val menuLabel = gymString(R.string.routine_more, title)
     Surface(onClick = open, color = Color(0xFF171717), shape = RoundedCornerShape(18.dp)) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = if (summary || grid) 107.dp else 76.dp)
+            Modifier.fillMaxWidth().heightIn(min = if (grid && summary) 174.dp else if (summary || grid) 107.dp else 76.dp)
                 .padding(start = if (grid) 12.dp else 18.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
             verticalArrangement = Arrangement.Center
         ) {
             if (grid) {
+                Text(title, style = type.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (summary) {
+                    if (muscles.isNotEmpty()) Text(displayMuscles(muscles.joinToString(", ")), color = Color(0xFF32C979),
+                        style = type.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    RoutineMetric("dumbbell", gymString(R.string.routine_exercise_count, exerciseCount))
+                    RoutineMetric("clock", minutes?.let { gymString(R.string.routine_duration_estimate, it) } ?: "—")
+                    RoutineMetric("flame", workoutEnergyLabel(kcal))
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
-                    HomeLogo(GymHomeAccent, Modifier.size(27.dp))
+                    Text(gymString(R.string.routine_frequency_count, completed), color = GymHomeSecondary, style = type.bodyMedium)
                     RoutineMenu(menuLabel, more)
                 }
-                RoutineText(title, muscles, subtitle, summary, type.titleMedium)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HomeLogo(GymHomeAccent, Modifier.size(34.dp))
@@ -596,6 +660,15 @@ private fun RoutineTile(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RoutineMetric(icon: String, label: String) {
+    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        WorkoutActionIcon(icon, GymHomeSecondary, Modifier.size(15.dp))
+        Text(label, color = GymHomeSecondary, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -755,45 +828,87 @@ private fun HomeDropdownTrigger(label: Int, open: () -> Unit) {
 private fun OverviewScreen(
     row: Workout, items: List<WorkoutExercise>, sets: List<WorkoutSet>, back: () -> Unit,
     open: (WorkoutExercise) -> Unit, add: () -> Unit, primary: () -> Unit, stop: () -> Unit,
-    rename: (String) -> Unit, routine: Boolean, pause: () -> Unit,
+    db: GymDatabase, chooseReplacement: (WorkoutExercise, String) -> Unit,
+    rename: (String) -> Unit, routine: Boolean, editSets: (WorkoutExercise) -> Unit, pause: () -> Unit,
     place: String, choosePlace: (() -> Unit)?,
-    move: (WorkoutExercise, Int) -> Unit, link: (WorkoutExercise) -> Unit,
+    move: (WorkoutExercise, Int, (Boolean) -> Unit) -> Unit, link: (WorkoutExercise) -> Unit,
     remove: (WorkoutExercise) -> Unit, replace: (WorkoutExercise) -> Unit
 ) {
     var more by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
-    var ordering by rememberSaveable { mutableStateOf(false) }
+    var ordering by rememberSaveable(row.id) { mutableStateOf(false) }
     var itemOptions by remember { mutableStateOf<WorkoutExercise?>(null) }
     var visualItem by remember { mutableStateOf<WorkoutExercise?>(null) }
     val visuals = rememberExerciseVisuals()
+    val preparation = routine || row.status == "DRAFT"
+    var suggestedReplacement by remember { mutableStateOf<WorkoutExercise?>(null) }
     var confirmItem by remember { mutableStateOf<Pair<WorkoutExercise, Boolean>?>(null) }
     var revealed by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     val editable = row.status != "PAUSED"
-    val dismissSwipe = if (revealed == null) Modifier else Modifier.pointerInput(revealed) {
-        detectTapGestures { revealed = null }
+    val listState = rememberLazyListState()
+    val savedOrder = remember(items) { items.map { it.id } }
+    val itemsById = remember(items) { items.associateBy { it.id } }
+    var order by remember(row.id, savedOrder) { mutableStateOf(savedOrder) }
+    var draggedId by remember(row.id, savedOrder) { mutableStateOf<String?>(null) }
+    var dragCenter by remember { mutableFloatStateOf(0f) }
+    val edge = with(LocalDensity.current) { 48.dp.toPx() }
+
+    fun toggleOrdering() {
+        revealed = null
+        ordering = !ordering
     }
-    BackHandler(revealed != null) { revealed = null }
-    val freeWorkout = row.routineId == null && row.activeSlot == 1
+    fun reorderAtCenter() {
+        val id = draggedId ?: return
+        val current = order.indexOf(id)
+        val visible = listState.layoutInfo.visibleItemsInfo
+        val moving = visible.firstOrNull { it.key == id } ?: return
+        val center = moving.offset + moving.size / 2f
+        val target = if (dragCenter > center) {
+            visible.lastOrNull { it.key != id && it.offset + it.size / 2f < dragCenter && it.index > moving.index }
+        } else {
+            visible.firstOrNull { it.key != id && it.offset + it.size / 2f > dragCenter && it.index < moving.index }
+        }
+        val targetId = target?.key as? String ?: return
+        val destination = order.indexOf(targetId)
+        if (current >= 0 && destination >= 0 && current != destination &&
+            (destination > current) == (dragCenter > center)) {
+            order = order.toMutableList().apply { add(destination, removeAt(current)) }
+        }
+    }
+    LaunchedEffect(draggedId, savedOrder) {
+        if (draggedId == null) return@LaunchedEffect
+        while (draggedId != null) {
+            withFrameMillis { }
+            val layout = listState.layoutInfo
+            val top = layout.viewportStartOffset + edge
+            val bottom = layout.viewportEndOffset - edge
+            val speed = when {
+                dragCenter < top -> ((dragCenter - top) * .16f).coerceAtLeast(-edge * .3f)
+                dragCenter > bottom -> ((dragCenter - bottom) * .16f).coerceAtMost(edge * .3f)
+                else -> 0f
+            }
+            if (speed != 0f && listState.scrollBy(speed) != 0f) reorderAtCenter()
+        }
+    }
+    BackHandler(revealed != null || ordering) {
+        if (ordering) toggleOrdering() else revealed = null
+    }
     val setsByExercise = remember(sets) { sets.groupBy { it.instanceId } }
     val d = WorkoutDesign
-    Column(Modifier.fillMaxSize().then(dismissSwipe)
-        .then(if (freeWorkout) Modifier.background(d.background) else Modifier)) {
-        if (freeWorkout) FreeWorkoutHeader(row.title, back) { more = true }
-        else TitleBar(row.title, back) { TextButton(onClick = { more = true }) { Text("•••") } }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (freeWorkout) d.rowSpacing else 0.dp)) {
+    Column(Modifier.fillMaxSize().background(d.background)) {
+        FreeWorkoutHeader(row.title, back, closeOrdering = if (ordering) ::toggleOrdering else null) { more = true }
+        LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(d.rowSpacing)) {
             item {
                 val loads = remember(items, setsByExercise) { workoutMuscleLoads(items, setsByExercise) }
-                if (freeWorkout) WorkoutAnatomy(loads)
-                else WorkoutAnatomy(loads, height = d.compactBodyHeight, showNote = false)
-                val infoColor = if (freeWorkout) d.muted else LocalContentColor.current
+                WorkoutAnatomy(loads)
                 if (row.memo.isNotBlank()) Text(row.memo, Modifier.padding(horizontal = 16.dp),
-                    style = MaterialTheme.typography.bodySmall, color = infoColor)
+                    style = MaterialTheme.typography.bodySmall, color = d.muted)
                 if (choosePlace != null) TextButton(onClick = choosePlace, modifier = Modifier.padding(start = 8.dp)) {
-                    Text(place, color = if (freeWorkout) d.accent else LocalContentColor.current)
+                    Text(place, color = d.accent)
                 } else if (row.gymId != null) Text(place, Modifier.padding(horizontal = 16.dp),
-                    style = MaterialTheme.typography.bodySmall, color = infoColor)
+                    style = MaterialTheme.typography.bodySmall, color = d.muted)
             }
-            items(items, key = { it.id }) { item ->
+            items(order.mapNotNull(itemsById::get), key = { it.id }) { item ->
                 val itemSets = setsByExercise[item.id].orEmpty()
                 val setAccent = when (itemSets.size) {
                     in 1..2 -> d.setCountLow
@@ -801,21 +916,38 @@ private fun OverviewScreen(
                     0 -> d.muted
                     else -> d.accent
                 }
-                val swipeState = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
-                    if (target == SwipeToDismissBoxValue.EndToStart && editable && !ordering) revealed = item.id
-                    false
-                })
-                SwipeToDismissBox(swipeState, backgroundContent = {}, enableDismissFromStartToEnd = false,
-                    enableDismissFromEndToStart = editable && !ordering && revealed != item.id) {
+                val openReplacement = {
+                    revealed = null
+                    if (preparation) suggestedReplacement = item
+                    else if (itemSets.any { it.done }) confirmItem = item to true else replace(item)
+                }
+                val removeItem = {
+                    revealed = null
+                    if (preparation) remove(item) else confirmItem = item to false
+                }
+                OverviewExerciseSwipe(
+                    open = revealed == item.id,
+                    enabled = editable && !ordering,
+                    onReveal = { show -> revealed = if (show) item.id else null },
+                    onReplace = openReplacement, onRemove = removeItem,
+                    modifier = Modifier.animateItem(fadeInSpec = tween(GymMotion.sets),
+                        fadeOutSpec = tween(GymMotion.sets),
+                        placementSpec = if (draggedId == item.id) null else tween(GymMotion.sets))
+                        .zIndex(if (draggedId == item.id) 1f else 0f)
+                        .graphicsLayer {
+                            if (draggedId == item.id) {
+                                val cell = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.id }
+                                if (cell != null) translationY = dragCenter - cell.offset - cell.size / 2f
+                            }
+                        },
+                ) {
                     val card = RoundedCornerShape(d.rowCorner)
-                    val container = if (freeWorkout) Modifier.padding(horizontal = d.cardInset)
+                    val container = Modifier.padding(horizontal = d.cardInset)
                         .clip(card).background(d.cardBackground).border(d.cardBorderWidth, d.cardBorder, card)
-                    else Modifier.background(MaterialTheme.colorScheme.surface)
-                    Row(Modifier.fillMaxWidth().then(container).clickable {
+                    Row(Modifier.fillMaxWidth().then(container).clickable(enabled = !ordering) {
                         if (revealed != null) revealed = null else open(item)
-                    }.padding(horizontal = if (freeWorkout) d.cardContentInset else 16.dp,
-                        vertical = if (freeWorkout) d.cardVerticalPadding else 7.dp)
-                        .heightIn(min = if (freeWorkout) d.rowHeight else 48.dp),
+                    }.padding(horizontal = d.cardContentInset, vertical = d.cardVerticalPadding)
+                        .heightIn(min = d.rowHeight),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(d.countWidth), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(itemSets.size.toString(), color = setAccent, fontWeight = d.countWeight,
@@ -823,104 +955,125 @@ private fun OverviewScreen(
                             Text(gymString(R.string.set), color = d.muted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = d.countLabelSize))
                         }
-                        if (!freeWorkout && item.groupId != null) Box(
+                        if (item.groupId != null) Box(
                             Modifier.padding(end = 5.dp).width(3.dp).height(40.dp).background(MaterialTheme.colorScheme.primary)
                         )
-                        ExerciseThumbnail(visuals[item.exerciseId], if (freeWorkout) d.thumbnail else 40.dp,
-                            neutralizeBackdrop = freeWorkout)
+                        ExerciseThumbnail(visuals[item.exerciseId], d.thumbnail)
                         Box(Modifier.padding(start = d.dividerGap).width(d.dividerWidth)
                             .height(d.dividerHeight).background(setAccent))
-                        Column(Modifier.weight(1f).padding(start = if (freeWorkout) d.textGap else 10.dp)) {
-                            if (freeWorkout) {
-                                val type = MaterialTheme.typography
-                                Text(item.displayName(), color = d.text, fontWeight = d.exerciseWeight,
-                                    style = type.titleMedium.copy(fontSize = d.exerciseSize, lineHeight = d.exerciseSize * 1.25f))
-                                val target = (muscles(item.primaryMuscle) + muscles(item.secondaryMuscle)).distinct()
-                                if (target.isNotEmpty()) Text(displayMuscles(target.joinToString(", ")),
-                                    Modifier.padding(top = d.muscleLabelGap), color = d.muted,
-                                    style = type.bodySmall.copy(fontSize = d.muscleSize))
-                            } else {
-                                Text(item.displayName(), fontWeight = FontWeight.SemiBold)
-                                Text(displayMuscles(item.primaryMuscle), style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.weight(1f).padding(start = d.textGap)) {
+                            val type = MaterialTheme.typography
+                            Text(item.displayName(), color = d.text, fontWeight = d.exerciseWeight,
+                                style = type.titleMedium.copy(fontSize = d.exerciseSize, lineHeight = d.exerciseSize * 1.25f))
+                            val target = (muscles(item.primaryMuscle) + muscles(item.secondaryMuscle)).distinct()
+                            if (target.isNotEmpty()) Text(displayMuscles(target.joinToString(", ")),
+                                Modifier.padding(top = d.muscleLabelGap), color = d.muted,
+                                style = type.bodySmall.copy(fontSize = d.muscleSize))
+                        }
+                        if (ordering) {
+                            val label = gymString(R.string.reorder_done)
+                            val toggle by rememberUpdatedState(::toggleOrdering)
+                            val dragEnabled by rememberUpdatedState(order == savedOrder && draggedId == null)
+                            val onDragFinished by rememberUpdatedState {
+                                if (draggedId == item.id) {
+                                    draggedId = null
+                                    val step = order.indexOf(item.id) - savedOrder.indexOf(item.id)
+                                    if (step != 0) move(item, step) { saved ->
+                                        if (!saved) order = savedOrder
+                                    }
+                                }
                             }
-                        }
-                        if (!freeWorkout && (row.status == "ACTIVE" || row.status == "PAUSED")) {
-                            Badge("${itemSets.count { it.done }}/${itemSets.size}", itemSets.isNotEmpty() && itemSets.all { it.done })
-                        }
-                        if (revealed == item.id) {
-                            TextButton(onClick = {
-                                revealed = null
-                                if (itemSets.any { it.done }) confirmItem = item to true else replace(item)
-                            }) { Text(gymString(R.string.replace)) }
-                            TextButton(onClick = {
-                                revealed = null
-                                confirmItem = item to false
-                            }) { Text(gymString(R.string.remove), color = MaterialTheme.colorScheme.error) }
-                        } else if (ordering) {
-                            TextButton(onClick = { move(item, -1) }) { Text("↑") }
-                            TextButton(onClick = { move(item, 1) }) { Text("↓") }
-                            Box(Modifier.size(44.dp).pointerInput(item.id) {
-                                var drag = 0f
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { drag = 0f },
-                                    onDragEnd = {
-                                        val steps = (drag / 56.dp.toPx()).toInt()
-                                        if (steps != 0) move(item, steps)
-                                    },
-                                    onDrag = { change, amount -> change.consume(); drag += amount.y }
-                                )
-                            }, contentAlignment = Alignment.Center) { Text("≡") }
+                            Box(Modifier.size(d.touchSize)
+                                .semantics { contentDescription = label }
+                                .pointerInput(item.id) { detectTapGestures(onLongPress = { toggle() }) }
+                                .pointerInput(item.id, savedOrder) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            if (dragEnabled) listState.layoutInfo.visibleItemsInfo
+                                                .firstOrNull { it.key == item.id }?.let { cell ->
+                                                    dragCenter = cell.offset + cell.size / 2f
+                                                    draggedId = item.id
+                                                }
+                                        },
+                                        onDragCancel = {
+                                            if (draggedId == item.id) { draggedId = null; order = savedOrder }
+                                        },
+                                        onDragEnd = { onDragFinished() },
+                                    ) { change, delta ->
+                                        if (draggedId == item.id) {
+                                            change.consume()
+                                            dragCenter += delta
+                                            reorderAtCenter()
+                                        }
+                                    }
+                                }, contentAlignment = Alignment.Center) {
+                                EntryMark("reorder", d.muted, Modifier.size(d.iconSize))
+                            }
                         } else if (editable) {
-                            if (freeWorkout) FreeWorkoutMore { itemOptions = item }
-                            else TextButton(onClick = { itemOptions = item }) { Text("•••") }
+                            FreeWorkoutMore(onLongClick = ::toggleOrdering) { itemOptions = item }
                         }
                     }
                 }
             }
         }
-        if (freeWorkout) FreeWorkoutActions(items.isNotEmpty(), row.status != "DRAFT", add = add, primary = primary)
-        else Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (items.isNotEmpty()) Solid(
-                if (row.status in listOf("ACTIVE", "PAUSED")) gymString(R.string.finish_workout) else gymString(R.string.start_icon), primary, Modifier.weight(1f)
-            )
-            if (items.isEmpty()) Solid(gymString(R.string.add_exercises), add, Modifier.fillMaxWidth())
-            else OutlinedButton(onClick = add, modifier = Modifier.weight(1f), shape = RoundedCornerShape(7.dp)) {
-                Text(gymString(R.string.add_exercises))
-            }
+        FreeWorkoutActions(items.isNotEmpty(), row.status in listOf("ACTIVE", "PAUSED"),
+            add = add, primary = primary)
+    }
+    if (more) TrainingActionSheet(row.title, { more = false }) {
+        TrainingActionRow(gymString(R.string.rename), { more = false; naming = true }) {
+            EntryMark("pencil", Color.White, Modifier.size(21.dp))
+        }
+        if (editable) TrainingActionRow(if (ordering) gymString(R.string.reorder_done) else gymString(R.string.reorder), {
+            toggleOrdering()
+            more = false
+        }) { EntryMark("reorder", Color.White, Modifier.size(21.dp)) }
+        if (row.status in listOf("ACTIVE", "PAUSED")) TrainingActionRow(
+            gymString(if (row.status == "PAUSED") R.string.workout_resume_action else R.string.workout_pause_action),
+            { more = false; pause() }
+        ) { EntryMark(if (row.status == "PAUSED") "play" else "pause", Color.White, Modifier.size(21.dp)) }
+        if (!routine) TrainingActionRow(gymString(R.string.stop_workout), { more = false; stop() }) {
+            EntryMark("stop", Color.White, Modifier.size(21.dp))
         }
     }
-    if (more) Options(row.title, { more = false }) {
-        PickLine(gymString(R.string.rename), { more = false; naming = true })
-        if (editable) PickLine(if (ordering) gymString(R.string.reorder_done) else gymString(R.string.reorder), {
-            revealed = null
-            ordering = !ordering
-            more = false
-        })
-        if (row.status in listOf("ACTIVE", "PAUSED")) PickLine(
-            gymString(if (row.status == "PAUSED") R.string.workout_resume_action else R.string.workout_pause_action), { more = false; pause() }
-        )
-        if (!routine) PickLine(gymString(R.string.stop_workout), { more = false; stop() })
+    if (naming) {
+        if (routine) RoutineNameDialog(row.title, { naming = false }) { title -> rename(title); naming = false }
+        else EditText(gymString(R.string.rename), row.title, { naming = false }) { title -> rename(title); naming = false }
     }
-    if (naming) EditText(gymString(R.string.rename), row.title, { naming = false }) { title -> rename(title); naming = false }
     itemOptions?.let { item ->
-        Options(item.displayName(), { itemOptions = null }) {
-            PickLine(gymString(R.string.exercise_visual), { itemOptions = null; visualItem = item })
-            PickLine(gymString(if (item.groupId == null) R.string.link_next_superset else R.string.unlink_superset), {
+        TrainingActionSheet(item.displayName(), { itemOptions = null }) {
+            TrainingActionRow(gymString(R.string.edit_set), { itemOptions = null; editSets(item) }) {
+                MenuIcon("list", Color.White, Modifier.size(21.dp))
+            }
+            TrainingActionRow(gymString(R.string.exercise_visual), { itemOptions = null; visualItem = item }) {
+                EntryMark("play", Color.White, Modifier.size(21.dp))
+            }
+            TrainingActionRow(gymString(if (item.groupId == null) R.string.link_next_superset else R.string.unlink_superset), {
                 link(item)
                 itemOptions = null
-            })
-            PickLine(gymString(R.string.reorder), { itemOptions = null; ordering = true })
-            PickLine(gymString(R.string.replace_exercise), {
+            }) { EntryMark("link", Color.White, Modifier.size(21.dp)) }
+            TrainingActionRow(gymString(R.string.reorder), { itemOptions = null; toggleOrdering() }) {
+                EntryMark("reorder", Color.White, Modifier.size(21.dp))
+            }
+            TrainingActionRow(gymString(R.string.replace_exercise), {
                 itemOptions = null
-                if (sets.any { it.instanceId == item.id && it.done }) confirmItem = item to true else replace(item)
-            })
-            PickLine(gymString(R.string.remove_exercise), { itemOptions = null; confirmItem = item to false })
+                if (preparation) suggestedReplacement = item
+                else if (sets.any { it.instanceId == item.id && it.done }) confirmItem = item to true else replace(item)
+            }) { EntryMark("replace", Color.White, Modifier.size(21.dp)) }
+            TrainingActionRow(gymString(R.string.remove_exercise), {
+                itemOptions = null
+                if (preparation) remove(item) else confirmItem = item to false
+            }) { EntryMark("trash", Color.White, Modifier.size(21.dp)) }
         }
     }
     visualItem?.let { item ->
         Options(item.displayName(), { visualItem = null }) {
             ExerciseVisualPreview(visuals[item.exerciseId], item.exerciseId, item.displayName())
         }
+    }
+    suggestedReplacement?.let { item ->
+        ExerciseReplacementDialog(db, item, visuals, close = { suggestedReplacement = null },
+            more = { suggestedReplacement = null; replace(item) },
+            confirm = { id -> suggestedReplacement = null; chooseReplacement(item, id) })
     }
     confirmItem?.let { (item, replacement) ->
         val action = gymString(if (replacement) R.string.replace else R.string.remove)

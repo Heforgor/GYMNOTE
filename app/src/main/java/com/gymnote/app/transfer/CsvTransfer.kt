@@ -9,7 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 internal val csvTypes = listOf("운동", "세트", "신체", "루틴", "메모")
-private val setColumns = listOf("workout_id", "title", "date", "timezone", "elapsed_ms", "instance_id", "exercise_id", "exercise_name",
+internal val setColumns = listOf("workout_id", "title", "date", "timezone", "elapsed_ms", "instance_id", "exercise_id", "exercise_name",
     "exercise_position", "set_id", "set_position", "weight_mg", "reps", "completed", "type", "grip", "rpe", "body_weight_mode")
 
 internal class CsvTransfer(private val db: GymDatabase) {
@@ -73,7 +73,7 @@ internal class CsvTransfer(private val db: GymDatabase) {
             try {
                 require(cells.size == setColumns.size)
                 if (number == 1) {
-                    require(cells.mapIndexed { index, c -> if (index == 0) c.removePrefix("\uFEFF") else c } == setColumns)
+                    require(cells.map(String::trim) == setColumns)
                 } else {
                     require(output.size < 50_000 && usedIds.add(cells[9]))
                     val workout = Workout(id = csvId(cells[0]), title = cells[1].takeIf(String::isNotBlank) ?: error("운동 제목 누락"),
@@ -96,7 +96,70 @@ internal class CsvTransfer(private val db: GymDatabase) {
         return output
     }
 
-    suspend fun import(rows: List<Row>, mappings: Map<String, String>): Pair<Int, Int> = db.withTransaction {
+    suspend fun importFleek(file: FleekCsvFile, mappings: Map<String, String>, newExercises: List<Exercise>): FleekImportResult =
+        db.withTransaction {
+            val dao = db.dao()
+            check(dao.setting(file.importKey) == null && file.rows.distinctBy { it.workout.id }.none {
+                dao.workout(it.workout.id) != null
+            }) { "이미 가져온 CSV입니다." }
+            val resolved = mappings.toMutableMap()
+            val catalog = dao.exercises().first().filter { it.deletedAt == null }.toMutableList()
+            var created = 0
+            newExercises.filter { it.id in mappings.values }.forEach {
+                check(dao.exercise(it.id) == null) { "이미 등록된 커스텀 운동입니다. 다시 연결해 주세요." }
+                dao.save(it)
+                catalog.add(it)
+                created++
+            }
+            for (name in file.counts.keys) {
+                val explicit = resolved[name]
+                if (explicit != null) {
+                    require(catalog.any { it.id == explicit }) { "‘$name’에 연결된 운동을 찾을 수 없습니다." }
+                    continue
+                }
+                val remembered = dao.setting(fleekMappingKey(name))
+                val target = catalog.find { it.id == remembered }
+                    ?: catalog.find { it.custom && it.nameKo == name }
+                    ?: Exercise(nameKo = name, custom = true).also {
+                        dao.save(it)
+                        catalog.add(it)
+                        created++
+                    }
+                resolved[name] = target.id
+            }
+            val (workouts, _) = import(file.rows, resolved, fleek = true)
+            for ((name, id) in resolved) dao.save(Setting(fleekMappingKey(name), id))
+            dao.save(Setting(file.importKey, workouts.toString()))
+            FleekImportResult(workouts, file.rows.size, created)
+        }
+
+    suspend fun importGymnote(rows: List<Row>, mappings: Map<String, String>): GymnoteImportResult = db.withTransaction {
+        val dao = db.dao()
+        val newWorkoutIds = rows.map { it.workout.id }.distinct().filter { dao.workout(it) == null }.toSet()
+        val newRows = rows.filter { it.workout.id in newWorkoutIds }
+        val resolved = mappings.toMutableMap()
+        val available = dao.exercises().first().filter { it.deletedAt == null && !it.isCardio }.toMutableList()
+        var created = 0
+        for (item in newRows.map { it.item }.distinctBy { it.exerciseId }) {
+            val manual = mappings[item.exerciseId]
+            val remembered = dao.setting("csv:gymnote:exercise:${item.exerciseId}")
+            val target = if (manual != null) requireNotNull(available.find { it.id == manual }) {
+                "‘${item.nameKo}’에 연결된 운동을 찾을 수 없습니다."
+            } else available.find { it.id == remembered || it.id == item.exerciseId }
+                ?: available.find { it.custom && it.nameKo == item.nameKo && it.weightMode == item.weightMode }
+                ?: Exercise(nameKo = item.nameKo.ifBlank { item.exerciseId }, custom = true, weightMode = item.weightMode).also {
+                    dao.save(it)
+                    available.add(it)
+                    created++
+                }
+            resolved[item.exerciseId] = target.id
+            dao.save(Setting("csv:gymnote:exercise:${item.exerciseId}", target.id))
+        }
+        val (added, duplicates) = import(rows, resolved)
+        GymnoteImportResult(added, newRows.size, created, duplicates)
+    }
+
+    suspend fun import(rows: List<Row>, mappings: Map<String, String>, fleek: Boolean = false): Pair<Int, Int> = db.withTransaction {
         val dao = db.dao()
         var inserted = 0
         var skipped = 0
@@ -125,8 +188,9 @@ internal class CsvTransfer(private val db: GymDatabase) {
                 val item = sets.first().item
                 require(sets.all { it.item == item } && dao.instance(item.id) == null) { "종목 ID가 중복되었습니다." }
                 val mapped = requireNotNull(dao.exercise(mappings[item.exerciseId] ?: item.exerciseId)
-                    ?.takeIf { !it.isCardio }) { "근력 운동 종목을 연결하세요." }
-                dao.save(item.copy(exerciseId = mapped.id, nameKo = item.nameKo.ifBlank { mapped.nameKo },
+                    ?.takeIf { if (fleek) it.deletedAt == null else !it.isCardio }) { "가져올 운동 종목을 연결하세요." }
+                dao.save(item.copy(exerciseId = mapped.id, nameKo = if (fleek) mapped.nameKo else item.nameKo.ifBlank { mapped.nameKo },
+                    weightMode = if (fleek) mapped.weightMode else item.weightMode,
                     nameEn = mapped.nameEn, primaryMuscle = mapped.primaryMuscle,
                     secondaryMuscle = mapped.secondaryMuscle, equipment = mapped.equipment))
                 for (row in sets) {
@@ -138,6 +202,10 @@ internal class CsvTransfer(private val db: GymDatabase) {
         }
         inserted to skipped
     }
+
+    data class GymnoteImportResult(val workouts: Int, val sets: Int, val customExercises: Int, val duplicates: Int)
+
+    data class FleekImportResult(val workouts: Int, val sets: Int, val customExercises: Int)
 
     data class Row(val workout: Workout, val item: WorkoutExercise, val set: WorkoutSet)
     private fun nonnegative(value: String) = value.toInt().also { require(it >= 0) }

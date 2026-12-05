@@ -6,6 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.gymnote.app.ui.gymString
+import com.gymnote.app.R
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +32,10 @@ import kotlin.math.roundToInt
 
 private val d = StatsDesign
 
-internal data class Measurement(val date: LocalDate, val value: Double, val time: Double = date.toEpochDay().toDouble())
+internal data class Measurement(
+    val date: LocalDate, val value: Double, val time: Double = date.toEpochDay().toDouble(),
+    val workouts: Int? = null, val through: LocalDate? = null,
+)
 
 @Composable
 internal fun MeasurementChart(
@@ -55,10 +63,14 @@ private fun MeasurementPlot(
     val lower = if (bars) 0.0 else floor((from - if (from == to) span / 2 else 0.0) / step) * step
     val upper = ceil((to + if (from == to) span / 2 else 0.0) / step) * step
     val ticks = ((upper - lower) / step).roundToInt().coerceAtLeast(1)
+    val volumePeriods = points.first().workouts != null
     val minTime = points.minOf { it.time }
     val maxTime = points.maxOf { it.time }
     val fractions = remember(points, minTime, maxTime) {
-        points.map { if (maxTime == minTime) .5f else ((it.time - minTime) / (maxTime - minTime)).toFloat() }
+        points.mapIndexed { index, point ->
+            if (volumePeriods) (index + .5f) / points.size
+            else if (maxTime == minTime) .5f else ((point.time - minTime) / (maxTime - minTime)).toFloat()
+        }
     }
     val selectedByFraction = remember(points, fractions) {
         { fraction: Float -> selected = fractions.indices.minByOrNull { abs(fractions[it] - fraction) } ?: -1 }
@@ -72,10 +84,19 @@ private fun MeasurementPlot(
             if (points.last().date != points[first()].date) add(points.lastIndex)
         }
     }
+    val measurer = rememberTextMeasurer()
+    val axisStyle = LocalTextStyle.current.copy(fontSize = d.axis)
+    val density = LocalDensity.current
+    fun tickLabel(tick: Double) = if (abs(tick) >= 1000) "${(tick / 1000).fmt(1)}k" else tick.fmt(2)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxWidth
         val height = (width * d.measurementRatio).coerceIn(d.minChart, d.maxChart)
-        val xStart = d.measurementAxis
+        val xStart = if (volumePeriods) with(density) {
+            val widest = (0..ticks).maxOf { i ->
+                measurer.measure(tickLabel(lower + (upper - lower) * i / ticks), axisStyle).size.width
+            }
+            (widest.toDp() + 6.dp).coerceIn(d.measurementAxis, maxOf(d.measurementAxis, width / 3))
+        } else d.measurementAxis
         val xEnd = d.detailPadding
         val spanX = (width - xStart - xEnd).coerceAtLeast(1.dp)
         val xAt = { i: Int -> xStart + spanX * fractions[i] }
@@ -84,6 +105,11 @@ private fun MeasurementPlot(
             d.chartGap + height * (1f - ratio)
         }
         val bottom = yAt(lower)
+        val labelWidth = (d.measurementTipWidth / 2).coerceAtMost(width)
+        val visibleLabels = if (!volumePeriods) labelIndices else {
+            val count = (spanX / labelWidth).toInt().coerceIn(1, points.size)
+            if (count == 1) listOf(0) else List(count) { (it * points.lastIndex.toFloat() / (count - 1)).roundToInt() }
+        }
         Box(Modifier.fillMaxWidth().height(bottom + d.axisFooter)) {
             Canvas(Modifier.matchParentSize().chartScrub(xStart, xEnd, drag = true, onFraction = selectedByFraction)) {
                 for (i in 0..ticks) {
@@ -115,22 +141,23 @@ private fun MeasurementPlot(
             }
             for (i in 0..ticks) {
                 val tick = lower + (upper - lower) * i / ticks
-                val label = if (abs(tick) >= 1000) "${(tick / 1000).fmt(1)}k" else tick.fmt(2)
+                val label = tickLabel(tick)
                 Text(label, Modifier.offset(y = yAt(tick) - d.detailGap), color = d.muted, fontSize = d.axis)
             }
-            labelIndices.forEach { i ->
-                val labelWidth = d.measurementTipWidth / 2
+            visibleLabels.forEach { i ->
                 val x = (xAt(i) - labelWidth / 2).coerceIn(0.dp, (width - labelWidth).coerceAtLeast(0.dp))
                 Text(dateLabel(points[i].date), Modifier.offset(x, bottom + d.detailGap).width(labelWidth),
                     color = d.muted, fontSize = d.axis, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
             }
             if (bars) for (i in points.indices) {
                 val p = points[i]
-                if (p.value <= 0 || (points.size > 7 && i !in labelIndices)) continue
-                val labelWidth = d.measurementTipWidth / 2
-                Text(p.value.fmt(1), Modifier.offset((xAt(i) - labelWidth / 2)
-                    .coerceIn(0.dp, (width - labelWidth).coerceAtLeast(0.dp)), (yAt(p.value) - d.chartGap).coerceAtLeast(0.dp))
-                    .width(labelWidth), color = ink, fontSize = d.axis, textAlign = TextAlign.Center)
+                val label = p.value.fmt(1)
+                val valueWidth = if (volumePeriods) spanX / points.size else labelWidth
+                if (p.value <= 0 || (!volumePeriods && points.size > 7 && i !in labelIndices) ||
+                    (volumePeriods && with(density) { measurer.measure(label, axisStyle).size.width.toDp() } + 4.dp > valueWidth)) continue
+                Text(label, Modifier.offset((xAt(i) - valueWidth / 2)
+                    .coerceIn(0.dp, (width - valueWidth).coerceAtLeast(0.dp)), (yAt(p.value) - d.chartGap).coerceAtLeast(0.dp))
+                    .width(valueWidth), color = ink, fontSize = d.axis, textAlign = TextAlign.Center, maxLines = 1)
             }
             if (selected in points.indices) {
                 val p = points[selected]
@@ -140,8 +167,11 @@ private fun MeasurementPlot(
                     .width(d.measurementTipWidth).background(d.tooltip, RoundedCornerShape(d.corner))
                     .padding(d.detailGap),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(p.date.statsDate(true), color = d.text, fontSize = d.axis, fontWeight = FontWeight.SemiBold)
+                    val through = p.through?.takeIf { it != p.date }
+                    Text(if (through == null) p.date.statsDate(true) else "${p.date.statsDate(true)} ~ ${through.statsDate(through.year != p.date.year)}",
+                        color = d.text, fontSize = d.axis, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     Text("${p.value.fmt(6)} $unit", color = ink, fontSize = d.body, fontWeight = FontWeight.Bold)
+                    p.workouts?.let { Text("$it ${gymString(R.string.stats_count_workouts)}", color = d.text, fontSize = d.axis) }
                 }
             }
         }

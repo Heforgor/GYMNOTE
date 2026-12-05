@@ -199,6 +199,9 @@
     <string name="update_existing">기존 루틴 업데이트</string>
     <string name="save_new_routine">새 루틴으로 저장</string>
     <string name="keep_routine">그대로 유지</string>
+    <string name="routine_update_description">기존 루틴에 변경사항 반영</string>
+    <string name="routine_save_new_description">기존 루틴을 유지하고 새로 저장</string>
+    <string name="routine_keep_description">운동 기록만 저장하고 기존 루틴은 변경하지 않음</string>
     <string name="discard_prompt">현재 진행 중인 기록을 폐기하시겠습니까?</string>
     <string name="replace">대체</string>
     <string name="remove">제거</string>
@@ -231,6 +234,8 @@
     <string name="body_photo">신체 사진</string>
     <string name="close">닫기</string>
     <string name="lean_fat_mass">제지방량 · 체지방량</string>
+    <string name="body_detail_lean_mass">제지방량</string>
+    <string name="body_detail_fat_mass">체지방량</string>
     <string name="muscle_percent">골격근 비율</string>
     <string name="body_entry">신체 기록</string>
     <string name="remove_photo">사진 제거</string>
@@ -405,7 +410,7 @@
     <string name="drive_save_file">Drive에 파일 저장</string>
     <string name="drive_open_file">Drive 파일 열기</string>
     <string name="export_csv">CSV 내보내기</string>
-    <string name="import_gymnote_csv">GYMNOTE 세트 CSV 가져오기</string>
+    <string name="import_gymnote_csv">CSV 가져오기</string>
     <string name="export_logs">로그 내보내기</string>
     <string name="build_history">GitHub 빌드·변경 이력</string>
     <string name="restore_preview">복원 미리보기</string>
@@ -658,6 +663,14 @@
     <string name="calc_entry_weight">중량 (%1$s)</string>
     <string name="calc_target_1rm">목표 1RM (%1$s, 선택)</string>
     <string name="calc_reps_weight">반복 횟수별 중량</string>
+    <string name="calc_lift_squat">스쿼트</string>
+    <string name="calc_lift_bench">벤치프레스</string>
+    <string name="calc_lift_deadlift">데드리프트</string>
+    <string name="calc_lift_overhead">오버헤드프레스</string>
+    <string name="calc_lift_other">기타 운동 (Epley)</string>
+    <string name="calc_1rm_reps_range">반복 횟수는 1~12회로 입력하세요.</string>
+    <string name="calc_1rm_positive_reps">반복 횟수를 1 이상으로 입력하세요.</string>
+    <string name="calc_1rm_estimate">계산 결과는 추정값입니다.</string>
     <string name="calc_target_weights">목표 1RM에 필요한 중량</string>
     <string name="calc_plate_target">목표 총 중량 (%1$s)</string>
     <string name="calc_exact_plates">정확한 구성</string>

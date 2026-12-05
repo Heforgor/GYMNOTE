@@ -28,22 +28,24 @@ import kotlin.math.roundToInt
 
 // Compose의 시간 배율을 그대로 사용해 시스템의 애니메이션 끄기 설정을 따른다.
 internal object GymMotion {
-    const val tab = 150
-    const val detail = 220
-    const val press = 100
-    const val sheet = 250
-    const val expand = 200
-    const val pulse = 150
-    const val sets = 180
-    const val graph = 300
-    const val keypad = 200
+    const val tab = 225
+    const val detail = 300
+    const val press = 145
+    const val sheet = 325
+    const val popup = 250
+    const val expand = 275
+    const val pulse = 220
+    const val sets = 275
+    const val graph = 400
+    const val keypad = 275
+    const val clock = 325
 
     fun pulseIn(start: Float = .82f): EnterTransition = scaleIn(
         initialScale = start,
         animationSpec = keyframes {
             durationMillis = pulse
             start at 0
-            1.10f at 75
+            1.04f at 110
             1f at pulse
         },
     )

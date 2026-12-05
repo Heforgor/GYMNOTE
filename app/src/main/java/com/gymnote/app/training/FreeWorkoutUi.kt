@@ -3,6 +3,9 @@ package com.gymnote.app.training
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -28,7 +31,7 @@ import com.gymnote.app.R
 import com.gymnote.app.ui.gymString
 
 @Composable
-internal fun FreeWorkoutHeader(title: String, back: () -> Unit, more: () -> Unit) {
+internal fun FreeWorkoutHeader(title: String, back: () -> Unit, closeOrdering: (() -> Unit)? = null, more: () -> Unit) {
     val d = WorkoutDesign
     Row(
         Modifier.fillMaxWidth().heightIn(min = d.headerHeight),
@@ -46,20 +49,29 @@ internal fun FreeWorkoutHeader(title: String, back: () -> Unit, more: () -> Unit
         Text(title, Modifier.weight(1f), color = d.text, fontWeight = d.titleWeight,
             style = MaterialTheme.typography.titleLarge.copy(fontSize = d.titleSize, lineHeight = d.titleSize * 1.25f),
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        FreeWorkoutMore(more)
+        if (closeOrdering == null) FreeWorkoutMore(open = more)
+        else IconButton(onClick = closeOrdering, modifier = Modifier.size(d.touchSize)) {
+            val label = gymString(R.string.reorder_done)
+            EntryMark("close", d.muted, Modifier.size(d.iconSize).semantics { contentDescription = label })
+        }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun FreeWorkoutMore(open: () -> Unit) {
+internal fun FreeWorkoutMore(onLongClick: (() -> Unit)? = null, open: () -> Unit) {
     val d = WorkoutDesign
     val label = gymString(R.string.more)
-    IconButton(onClick = open, modifier = Modifier.size(d.touchSize)) {
+    val glyph: @Composable () -> Unit = {
         Canvas(Modifier.size(d.dotsSize).semantics { contentDescription = label }) {
             for (dot in 1..3) drawCircle(d.text, radius = size.width * .09f,
                 center = Offset(size.width * dot / 4, center.y))
         }
     }
+    if (onLongClick == null) IconButton(onClick = open, modifier = Modifier.size(d.touchSize)) { glyph() }
+    else Box(Modifier.size(d.touchSize).clip(CircleShape).combinedClickable(role = Role.Button,
+        onClick = open, onLongClick = onLongClick, onLongClickLabel = gymString(R.string.reorder)),
+        contentAlignment = Alignment.Center) { glyph() }
 }
 
 @Composable

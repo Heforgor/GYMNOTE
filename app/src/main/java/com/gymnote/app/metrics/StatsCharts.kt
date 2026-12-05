@@ -1,6 +1,11 @@
 package com.gymnote.app.metrics
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.unit.dp
+import com.gymnote.app.ui.GymMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -103,9 +108,11 @@ internal fun ChangePlot(values: List<Double>, labels: List<String>, formatK: (Do
     val levels = if (maxValue == 0.0) 3 else ceil(maxValue / step).toInt().coerceAtLeast(1)
     val ceiling = levels * step
     StatsPlot(d.barsRatio, left = d.barsAxis) { plot ->
+        val heights = values.map { animateFloatAsState((abs(it) / ceiling).toFloat(), tween(GymMotion.graph), label = "Muscle volume") }
+        val colors = values.map { animateColorAsState(if (it >= 0.0) d.green else d.red, tween(GymMotion.graph), label = "Muscle change") }
         Canvas(Modifier.matchParentSize()) {
-            values.forEachIndexed { index, value ->
-                bar(plot, index, values.size, abs(value), ceiling, d.deltaBar, if (value >= 0) d.green else d.red)
+            heights.forEachIndexed { index, height ->
+                bar(plot, index, values.size, height.value.toDouble(), 1.0, d.deltaBar, colors[index].value)
             }
         }
         for (tick in 0..levels) {
@@ -128,16 +135,16 @@ private fun DrawScope.bar(plot: Plot, index: Int, count: Int, value: Double, cei
     val y = plot.y(value, ceiling).toPx()
     val h = plot.baseline.toPx() - y
     drawRoundRect(color, Offset(plot.x(index, count, true).toPx() - w / 2, y), Size(w, h),
-        CornerRadius(minOf(w, h) / 2))
+        CornerRadius(minOf(3.5.dp.toPx(), w * .25f, h * .25f)))
 }
 
 private fun Plot.curve(draw: DrawScope, points: List<Double>, ceiling: Double): Path = with(draw) {
     val path = Path()
     points.forEachIndexed { i, value ->
-        val x = x(i, 7, false).toPx()
+        val x = x(i, 7, true).toPx()
         val y = y(value, ceiling).toPx()
         if (i == 0) path.moveTo(x, y) else {
-            val lastX = x(i - 1, 7, false).toPx()
+            val lastX = x(i - 1, 7, true).toPx()
             val lastY = y(points[i - 1], ceiling).toPx()
             // 제어점의 y는 끝점과 같아서 누적값이 감소하거나 양 끝값을 넘어가지 않는다.
             val middle = (lastX + x) / 2
@@ -154,14 +161,14 @@ internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Dou
     val onSelect = remember { { index: Int -> select(index) } }
     val ceiling = maxOf(1.0, data.current.lastOrNull() ?: 0.0, data.previous.lastOrNull() ?: 0.0) * 1.06
     StatsPlot(d.chartRatio) { plot ->
-        Canvas(Modifier.matchParentSize().chartTouch(7, plot.left, plot.right, false, true, onSelect)) {
+        Canvas(Modifier.matchParentSize().chartTouch(7, plot.left, plot.right, true, true, onSelect)) {
             listOf(data.previous to d.orange, data.current to d.lime).forEach { (series, color) ->
                 if (series.size == 1) {
-                    drawCircle(color, d.point.toPx() / 2, Offset(plot.x(0, 7, false).toPx(), plot.y(series[0], ceiling).toPx()))
+                    drawCircle(color, d.point.toPx() / 2, Offset(plot.x(0, 7, true).toPx(), plot.y(series[0], ceiling).toPx()))
                 } else drawPath(plot.curve(this, series, ceiling), color, style = Stroke(d.lineWidth.toPx(), cap = StrokeCap.Round))
             }
             if (selected in data.current.indices) {
-                val x = plot.x(selected, 7, false).toPx()
+                val x = plot.x(selected, 7, true).toPx()
                 val actual = plot.y(data.current[selected], ceiling).toPx()
                 val prior = plot.y(data.previous[selected], ceiling).toPx()
                 drawLine(d.muted, Offset(x, minOf(actual, prior)), Offset(x, plot.baseline.toPx()), d.lineWidth.toPx() / 2)
@@ -170,12 +177,12 @@ internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Dou
             }
         }
         labels.forEachIndexed { index, label ->
-            val slot = plot.width / 7
-            val center = plot.x(index, 7, false).coerceIn(slot / 2, plot.width - slot / 2)
+            val slot = plot.drawableWidth / 7
+            val center = plot.x(index, 7, true)
             PlotTick(label, center, plot.baseline + d.contentGap, slot)
         }
         if (selected in data.current.indices) {
-            val x = plot.x(selected, 7, false)
+            val x = plot.x(selected, 7, true)
             val y = plot.y(maxOf(data.current[selected], data.previous[selected]), ceiling)
             Box(Modifier.align(Alignment.TopStart)) {
                 ChartTooltip(plot, x, y, listOf(quantity(data.current[selected]) to d.lime, quantity(data.previous[selected]) to d.orange))
@@ -193,10 +200,12 @@ internal fun PeriodPlot(
     val average = periods.map { it.value }.average()
     val ceiling = (periods.maxOfOrNull { it.value } ?: 0.0).coerceAtLeast(1.0) * 1.06
     StatsPlot(d.periodRatio) { plot ->
-        val averageY = plot.y(average, ceiling)
+        val heights = periods.map { animateFloatAsState((it.value / ceiling).toFloat(), tween(GymMotion.graph), label = "Period volume") }
+        val averageFraction by animateFloatAsState((average / ceiling).toFloat(), tween(GymMotion.graph), label = "Average volume")
+        val averageY = plot.y(averageFraction.toDouble(), 1.0)
         Canvas(Modifier.matchParentSize().chartTouch(periods.size, plot.left, plot.right, true, false, select)) {
-            periods.forEachIndexed { index, period ->
-                bar(plot, index, periods.size, period.value, ceiling, d.trendBar, d.orange)
+            heights.forEachIndexed { index, height ->
+                bar(plot, index, periods.size, height.value.toDouble(), 1.0, d.trendBar, d.orange)
             }
             drawLine(d.red, Offset(0f, averageY.toPx()), Offset(size.width, averageY.toPx()),
                 strokeWidth = d.lineWidth.toPx() / 2,

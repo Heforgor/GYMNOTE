@@ -8,7 +8,30 @@ import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
+import com.gymnote.app.ui.GymMotion
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,9 +61,12 @@ private val noteDate = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note>, showHelp: Boolean, close: () -> Unit) {
+internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, exerciseName: String, notes: List<Note>, showHelp: Boolean, close: () -> Unit) {
     val context = LocalContext.current
     val write = rememberWrite()
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var revealed by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var text by rememberSaveable { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -78,54 +104,65 @@ internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note
             }
         }
     }
-    ModalBottomSheet(onDismissRequest = { if (!saving) close() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 580.dp).padding(horizontal = 12.dp)) {
-            Text(gymString(R.string.workout_note), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
-            if (showHelp) Row(Modifier.fillMaxWidth()) {
-                Text(gymString(R.string.note_gestures),
-                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+    val d = WorkoutEntryDesign
+    ModalBottomSheet(
+        onDismissRequest = { if (!saving) close() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = d.background,
+        contentColor = d.text,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = d.muted) },
+    ) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding()) {
+            Box(Modifier.fillMaxWidth().background(d.cell).padding(bottom = 16.dp)) {
+                Column(Modifier.align(Alignment.Center).padding(horizontal = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(gymString(R.string.workout_note), style = MaterialTheme.typography.titleLarge)
+                    Text(exerciseName, color = d.muted, style = MaterialTheme.typography.bodyMedium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+                val addLabel = gymString(R.string.exercise_note_add)
+                IconButton(onClick = { focus.requestFocus(); keyboard?.show() }, modifier = Modifier.align(Alignment.CenterEnd)) {
+                    EntryMark("note", d.muted, Modifier.size(22.dp).semantics { contentDescription = addLabel })
+                }
+            }
+            HorizontalDivider(color = d.cell)
+            if (showHelp) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(gymString(R.string.exercise_note_swipe),
+                    Modifier.weight(1f), color = d.muted, style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { write { db.dao().save(Setting("noteHelpClosed", "true")) } }) { Text(gymString(R.string.close)) }
             }
-            LazyColumn(Modifier.weight(1f, fill = false).heightIn(min = 56.dp)) {
+            LazyColumn(Modifier.weight(1f)) {
                 if (notes.isEmpty()) item {
-                    Text(gymString(R.string.notes_empty_for_exercise), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+                    Text(gymString(R.string.notes_empty_for_exercise), color = d.muted,
+                        modifier = Modifier.padding(16.dp))
                 }
                 items(notes, key = { it.id }) { note ->
-                    val state = rememberSwipeToDismissBoxState(confirmValueChange = {
-                        when (it) {
-                            SwipeToDismissBoxValue.StartToEnd -> write { db.dao().save(note.copy(pinned = !note.pinned)) }
-                            SwipeToDismissBoxValue.EndToStart -> deleting = note
-                            SwipeToDismissBoxValue.Settled -> Unit
-                        }
-                        false
-                    })
-                    SwipeToDismissBox(state, backgroundContent = {}) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                            Text((if (note.pinned) "고정  " else "") + Instant.ofEpochMilli(note.createdAt)
-                                .atZone(ZoneId.systemDefault()).format(noteDate), style = MaterialTheme.typography.labelSmall)
-                            if (note.text.isNotBlank()) Text(note.text)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                note.attachment?.let { path ->
-                                    TextButton(onClick = { media = path }) { Text(gymString(R.string.attachment)) }
-                                }
-                                TextButton(onClick = { write { db.dao().save(note.copy(pinned = !note.pinned)) } }) {
-                                    Text(if (note.pinned) "고정 해제" else "고정")
-                                }
-                                TextButton(onClick = { text = note.text; editingId = note.id; pendingUri = null }) { Text(gymString(R.string.edit)) }
-                                TextButton(onClick = { deleting = note }) { Text(gymString(R.string.delete)) }
+                    val side = revealed?.takeIf { it.first == note.id }?.second ?: 0
+                    NoteSwipeRow(note, side, { next -> revealed = if (next == 0) null else note.id to next },
+                        onPin = { revealed = null; write { db.dao().save(note.copy(pinned = !note.pinned)) } },
+                        onDelete = { revealed = null; deleting = note },
+                        onEdit = {
+                            if (revealed != null) revealed = null else {
+                                text = note.text
+                                editingId = note.id
+                                pendingUri = null
+                                focus.requestFocus()
+                                keyboard?.show()
                             }
-                            HorizontalDivider()
-                        }
-                    }
+                        }, onMedia = { revealed = null; media = it },
+                        modifier = Modifier.animateItem(placementSpec = tween(GymMotion.sets)))
                 }
             }
-            if (pendingUri != null) Text(gymString(R.string.attachment_selected), style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(gymString(R.string.note)) }, maxLines = 3, enabled = !saving)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { picker.launch(arrayOf("image/*", "video/*")) }, enabled = !saving) { Text(gymString(R.string.photo_video)) }
-                if (editingId != null) TextButton(onClick = { editingId = null; pendingUri = null; text = "" }) { Text(gymString(R.string.cancel)) }
-                TextButton(onClick = ::submit, enabled = !saving && (text.isNotBlank() || pendingUri != null || editingId != null)) {
-                    Text(if (editingId == null) "추가" else "저장")
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                if (pendingUri != null) Text(gymString(R.string.attachment_selected), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                    placeholder = { Text(gymString(if (editingId == null) R.string.exercise_note_add else R.string.edit), color = d.muted) },
+                    shape = RoundedCornerShape(12.dp), maxLines = 4, enabled = !saving)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { picker.launch(arrayOf("image/*", "video/*")) }, enabled = !saving) { Text(gymString(R.string.photo_video)) }
+                    if (editingId != null) TextButton(onClick = { editingId = null; pendingUri = null; text = "" }) { Text(gymString(R.string.cancel)) }
+                    TextButton(onClick = ::submit, enabled = !saving && (text.isNotBlank() || pendingUri != null || editingId != null)) {
+                        Text(gymString(if (editingId == null) R.string.home_add else R.string.save))
+                    }
                 }
             }
         }
@@ -139,6 +176,79 @@ internal fun ExerciseNotes(db: GymDatabase, exerciseId: String, notes: List<Note
         AlertDialog(onDismissRequest = { media = null }, title = { Text(gymString(R.string.attachment)) },
             text = { NoteAttachment(path) },
             confirmButton = { TextButton(onClick = { media = null }) { Text(gymString(R.string.close)) } })
+    }
+}
+
+@Composable
+private fun NoteSwipeRow(
+    note: Note, side: Int, reveal: (Int) -> Unit, onPin: () -> Unit, onDelete: () -> Unit,
+    onEdit: () -> Unit, onMedia: (String) -> Unit, modifier: Modifier = Modifier,
+) {
+    val d = WorkoutEntryDesign
+    val yellow = Color(0xFFF4CD45)
+    val width = with(LocalDensity.current) { 72.dp.toPx() }
+    var dragged by remember(note.id) { mutableStateOf<Float?>(null) }
+    var dragging by remember(note.id) { mutableStateOf(false) }
+    val offset = remember(note.id) { Animatable(side * width) }
+    LaunchedEffect(side, dragging, width) {
+        if (!dragging) {
+            dragged?.let { offset.snapTo(it) }
+            dragged = null
+            offset.animateTo(side * width, tween(GymMotion.expand))
+        }
+    }
+    val x = dragged ?: offset.value
+    val pinLabel = gymString(if (note.pinned) R.string.exercise_note_unpin else R.string.exercise_note_pin)
+    val deleteLabel = gymString(R.string.delete)
+    val updateReveal by rememberUpdatedState(reveal)
+    Box(modifier.fillMaxWidth().clipToBounds()) {
+        if (x != 0f) {
+            val pin = x > 0f
+            val background = if (!pin) Color(0xFFE42939) else if (note.pinned) Color(0xFF555555) else yellow
+            val label = if (pin) pinLabel else deleteLabel
+            Box(Modifier.matchParentSize(), contentAlignment = if (pin) Alignment.CenterStart else Alignment.CenterEnd) {
+                Box(Modifier.width(72.dp).fillMaxHeight().background(background)
+                    .clickable(enabled = side != 0, onClick = if (pin) onPin else onDelete),
+                    contentAlignment = Alignment.Center) {
+                    WorkoutActionIcon(if (!pin) "delete" else if (note.pinned) "unpin" else "pin",
+                        if (pin && !note.pinned) Color.Black else Color.White,
+                        Modifier.size(23.dp).semantics { contentDescription = label }, background)
+                }
+            }
+        }
+        Column(Modifier.offset { IntOffset(x.roundToInt(), 0) }.fillMaxWidth().background(d.background)
+            .pointerInput(note.id, side, width) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f; dragging = true; dragged = offset.value },
+                    onDragCancel = { dragging = false },
+                    onDragEnd = {
+                        if (abs(total) >= width * .33f) {
+                            val direction = if (total > 0f) 1 else -1
+                            updateReveal(if (side == -direction) 0 else direction)
+                        }
+                        dragging = false
+                    },
+                ) { change, delta ->
+                    change.consume()
+                    total += delta
+                    dragged = (side * width + total).coerceIn(-width, width)
+                }
+            }.clickable(onClick = onEdit).semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(pinLabel) { updateReveal(1); true },
+                    CustomAccessibilityAction(deleteLabel) { updateReveal(-1); true },
+                )
+            }.padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(Instant.ofEpochMilli(note.createdAt).atZone(ZoneId.systemDefault()).format(noteDate),
+                    color = d.muted, style = MaterialTheme.typography.labelMedium)
+                if (note.pinned) WorkoutActionIcon("pin", yellow, Modifier.size(14.dp))
+            }
+            if (note.text.isNotBlank()) Text(note.text, Modifier.padding(top = 5.dp), color = d.text, fontSize = 16.sp)
+            note.attachment?.let { path -> TextButton(onClick = { onMedia(path) }) { Text(gymString(R.string.attachment)) } }
+        }
+        HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = d.cell)
     }
 }
 

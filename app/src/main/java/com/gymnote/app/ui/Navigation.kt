@@ -49,11 +49,11 @@ fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
                 }
                 val ink by animateColorAsState(targetInk, tween(GymMotion.tab), label = "Tab color")
                 Column(
-                    Modifier.weight(1f).heightIn(min = 72.dp).testTag("tab-$index")
+                    Modifier.weight(1f).heightIn(min = 54.dp).testTag("tab-$index")
                         .selectable(active, role = Role.Tab) { onSelect(index) }
-                        .padding(top = 12.dp, bottom = 8.dp),
+                        .padding(vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
                 ) {
                     TabIcon(index, active, ink)
                     Text(gymString(resource), color = ink, style = MaterialTheme.typography.labelLarge,

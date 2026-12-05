@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -84,18 +83,13 @@ class HomeWidgetsTest {
         compose.onNodeWithText("95 kg").assertDoesNotExist()
         compose.onNodeWithTag("tab-4").performClick()
         compose.onNodeWithText("설정").performClick()
-        compose.onNodeWithText("홈 화면").performClick()
-        compose.onNodeWithText("기본 구성 복원").performScrollTo().performClick()
-        compose.waitUntil(5_000) {
-            runBlocking {
-                listOf("body", "pr", "recovery").all { dao.setting("home:$it") == "false" }
-            }
+        compose.onNodeWithText("홈 화면").assertDoesNotExist()
+        compose.onNodeWithText("기본 구성 복원").assertDoesNotExist()
+        val savedWidgets = runBlocking {
+            listOf("body", "pr", "recovery").map { dao.setting("home:$it") }
         }
-        repeat(2) { compose.onNodeWithText("‹ 뒤로").performClick() }
-        compose.onNodeWithTag("tab-0").performClick()
-        compose.onNodeWithText("최고기록").assertDoesNotExist()
-        compose.onNodeWithText("신체 요약").assertDoesNotExist()
-        compose.onNodeWithText("근육별 회복 참고").assertDoesNotExist()
+        org.junit.Assert.assertEquals(listOf("true", "true", "true"), savedWidgets)
+        org.junit.Assert.assertEquals("recovery,weekly,body,pr,routines,recent", runBlocking { dao.setting("homeOrder") })
     }
 
     private fun exists(text: String): Boolean = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

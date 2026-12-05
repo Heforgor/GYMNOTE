@@ -71,7 +71,7 @@ class WorkoutSessionService : Service() {
                     // 화면이 꺼져도 마지막 3초 음성과 종료 시점을 놓치지 않도록 휴식 중에만 유지한다.
                     val lock = getSystemService(PowerManager::class.java)
                         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gymnote:rest")
-                    lock.acquire((remaining + 8_000L).coerceIn(8_000L, 610_000L))
+                    lock.acquire((remaining + 12_000L).coerceIn(12_000L, 612_000L))
                     try {
                         val voice = launch voice@{
                             if (remaining < 760L) return@voice

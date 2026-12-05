@@ -1,6 +1,5 @@
 package com.gymnote.app.preferences
 
-import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -19,7 +18,7 @@ import java.io.File
 import kotlin.coroutines.resume
 
 internal object RestAudio {
-    private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+    private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
     private val playback = Any()
@@ -64,8 +63,7 @@ internal object RestAudio {
 
     suspend fun play(context: Context, option: String, volume: Float, duck: Boolean, preview: Boolean = false) {
         if (option == "silent" || volume <= 0f) return
-        val mode = context.getSystemService(NotificationManager::class.java).currentInterruptionFilter
-        if (!preview && mode != NotificationManager.INTERRUPTION_FILTER_ALL && mode != NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return
+
         val manager = context.getSystemService(AudioManager::class.java)
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attributes).build()
         if (!preview) beginAlert()
@@ -82,12 +80,10 @@ internal object RestAudio {
     }
 
     suspend fun countdown(context: Context, voice: CountdownVoice, volume: Float, duck: Boolean, deadline: Long? = null): Boolean {
-        if (voice == CountdownVoice.Silent || (deadline != null && volume <= 0f)) return true
-        val mode = context.getSystemService(NotificationManager::class.java).currentInterruptionFilter
-        if (deadline != null && mode != NotificationManager.INTERRUPTION_FILTER_ALL &&
-            mode != NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return true
+        if (voice == CountdownVoice.Silent || volume <= 0f) return true
         val manager = context.getSystemService(AudioManager::class.java)
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attributes).build()
+
         var speechStarted = false
         var focused = false
         return try {
@@ -107,7 +103,7 @@ internal object RestAudio {
     suspend fun deepCountdown(
         context: Context, start: Int, volume: Float, duck: Boolean, deadline: Long? = null,
     ) {
-        if (volume <= 0f || (deadline != null && !canInterrupt(context))) return
+        if (volume <= 0f) return
         val end = deadline ?: SystemClock.elapsedRealtime() + start * 1_000L
         val manager = context.getSystemService(AudioManager::class.java)
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -135,8 +131,8 @@ internal object RestAudio {
         }
     }
 
-    suspend fun deepZero(context: Context, volume: Float, duck: Boolean) {
-        if (volume <= 0f || !canInterrupt(context)) return
+    suspend fun deepFinish(context: Context, option: String, volume: Float, duck: Boolean) {
+        if (volume <= 0f) return
         val manager = context.getSystemService(AudioManager::class.java)
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(attributes).build()
@@ -144,16 +140,12 @@ internal object RestAudio {
         var focused = false
         try {
             focused = duck && manager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-            playRaw(context, deepDigits[0], volume, 3_000L)
+            val zeroCompleted = playRaw(context, deepDigits[0], volume, 3_000L)
+            if (zeroCompleted) endSounds[option]?.let { playRaw(context, it, volume, 8_000L) }
         } finally {
             try { if (focused) manager.abandonAudioFocusRequest(focus) }
             finally { endAlert() }
         }
-    }
-
-    private fun canInterrupt(context: Context): Boolean {
-        val mode = context.getSystemService(NotificationManager::class.java).currentInterruptionFilter
-        return mode == NotificationManager.INTERRUPTION_FILTER_ALL || mode == NotificationManager.INTERRUPTION_FILTER_UNKNOWN
     }
 
     // 원본 파형에서 숫자 사이의 무음 경계를 찾아 분리한 클립. 인덱스가 숫자와 같다.
@@ -169,22 +161,27 @@ internal object RestAudio {
             }
         }
 
-    private suspend fun media(volume: Float, timeout: Long?, configure: (MediaPlayer) -> Unit) {
+    private suspend fun media(volume: Float, timeout: Long?, configure: (MediaPlayer) -> Unit): Boolean {
         val player = MediaPlayer()
         try {
             player.setAudioAttributes(attributes)
             configure(player)
             player.setVolume(volume, volume)
-            if (timeout == null) awaitPlayback(player)
-            else withTimeoutOrNull(timeout) { awaitPlayback(player) }
+            return if (timeout == null) awaitPlayback(player)
+            else withTimeoutOrNull(timeout) { awaitPlayback(player) } ?: false
         } finally { player.release() }
     }
 
-    private suspend fun awaitPlayback(player: MediaPlayer): Unit = suspendCancellableCoroutine { result ->
-        player.setOnPreparedListener { if (result.isActive) it.start() }
-        player.setOnCompletionListener { if (result.isActive) result.resume(Unit) }
+    private suspend fun awaitPlayback(player: MediaPlayer): Boolean = suspendCancellableCoroutine { result ->
+        player.setOnPreparedListener { prepared ->
+            if (result.isActive) {
+                try { prepared.start() }
+                catch (_: IllegalStateException) { result.resume(false) }
+            }
+        }
+        player.setOnCompletionListener { if (result.isActive) result.resume(true) }
         player.setOnErrorListener { _, _, _ ->
-            if (result.isActive) result.resume(Unit)
+            if (result.isActive) result.resume(false)
             true
         }
         player.prepareAsync()

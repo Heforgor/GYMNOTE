@@ -1,5 +1,33 @@
 # GYMNOTE 개발 상태
 
+## 현재 상태 — v1.0.1 출시 후보
+
+- 작업 브랜치 `codex/gymnote-android`. 버전명 `1.0.1`, versionCode `23`, 패키지 `com.heforgor.gymnote`, Room 스키마 `5`.
+- GitHub Releases에서 v1.0.0이 최신이며 v1.0.1 태그와 게시물이 없음을 재확인했다. v1.0.0 APK는 versionCode 22다.
+- 지금 작업 트리에서 이어서 개발한다. 사용자의 변경을 보존하며 출시 준비 작업은 커밋·푸시·게시 전 상태다.
+
+### 완료
+
+- 홈 위젯 표시·숨김, 순서 편집 및 구성 복원 설정을 제거했다. 기존 저장 설정이 홈 화면에 계속 적용된다.
+- 루틴과 자유운동의 공통 흐름, 운동 메모와 과거 기록 편집, 세트 스와이프 삭제, 휴식 타이머, CSV 통합 가져오기와 종목 관리, 통계·신체 기록 표시, 독립 1RM 계산기 및 메뉴 정리를 반영했다. [v1.0.1 출시 노트](release-notes/v1.0.1.md)
+- 출시 후보에서 JDK 21의 `:app:compileDebugKotlin`과 미서명 `:app:assembleRelease`가 통과했다. 미서명 APK에서 패키지명·버전명·versionCode를 확인했다. 산출물은 `app/build/outputs/apk/release/app-release-unsigned.apk`다. [검증 체크리스트](TEST_CHECKLIST.md)
+
+- 사용자가 Android Studio에서 기존 키로 서명한 APK를 검증했다. `apksigner`로 GitHub v1.0.0 APK와 인증서 SHA-256 일치를 확인했고, APK에서 버전명 `1.0.1`, versionCode `23`, 패키지 `com.heforgor.gymnote`를 확인했다. 재빌드 없이 `app/release/GYMNOTE-v1.0.1.apk`로 이름을 정리했다. APK 파일 SHA-256은 `b40c61e4bf15c707877ac0b9ef0f05f63779f13cf31b31c4f16b54e291453b07`다.
+
+### 미완료
+
+- 자동 테스트, 실기기 덮어쓰기 설치와 기존 운동·루틴·신체 기록·메모·설정·미디어 보존은 이번 출시 준비에서 확인하지 않았다.
+
+### 다음 작업
+
+1. `app/release/GYMNOTE-v1.0.1.apk`를 기존 v1.0.0 위에 덮어쓰기 설치하고 운동·루틴·신체 기록·메모·설정·미디어가 유지되는지 사용자 기기에서 확인한다.
+2. 사용자의 실기기 확인과 게시 승인을 받은 뒤 배포한다. 결과를 이 문서와 체크리스트에 갱신한다.
+
+### 출시 자동화 검토
+
+- 이번 출시는 승인된 작업 트리에서 기존 키로 로컬 서명하는 방식이 적합하다. 반복 작업을 줄일 때는 로컬 `release.ps1`에서 빌드, 기존 APK와 인증서 비교, 패키지·버전 확인, 체크섬 생성을 자동화한다. 게시 단계는 사용자 승인 후 별도로 실행한다.
+- 기존 `publish.yml`은 `main`의 승인된 커밋을 대상으로 실기기 확인 입력, 회귀 테스트, `production-release` 서명 설정을 요구하며 실행 결과로 GitHub Release를 생성한다. 이전 태그의 패키지와 인증서를 비교할 때 `release-info.json`을 내려받는데, v1.0.0에는 APK만 올라 있다. 이 경로를 사용하기 전 기존 APK에서 검증한 정보를 기준으로 해당 호환성 검사를 처리해야 한다.
+
 ## v1.0.0 출시 준비
 
 - 1~10차 수정 내용을 반영하여 버전명을 `1.0.0`, versionCode를 `22`로 설정했다. 주요 기능은 [정식 출시 노트](release-notes/v1.0.0.md)에 정리했다.

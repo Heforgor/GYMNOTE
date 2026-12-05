@@ -199,6 +199,9 @@
     <string name="update_existing">Update existing routine</string>
     <string name="save_new_routine">Save as a new routine</string>
     <string name="keep_routine">Keep current routine</string>
+    <string name="routine_update_description">Apply the changes to the existing routine</string>
+    <string name="routine_save_new_description">Save a new routine and keep the existing one</string>
+    <string name="routine_keep_description">Keep the workout record and leave the routine as it is</string>
     <string name="discard_prompt">Discard the current workout?</string>
     <string name="replace">Replace</string>
     <string name="remove">Remove</string>
@@ -231,6 +234,8 @@
     <string name="body_photo">Measurement photo</string>
     <string name="close">Close</string>
     <string name="lean_fat_mass">Lean mass · Fat mass</string>
+    <string name="body_detail_lean_mass">Lean mass</string>
+    <string name="body_detail_fat_mass">Fat mass</string>
     <string name="muscle_percent">Skeletal muscle percentage</string>
     <string name="body_entry">Body measurement</string>
     <string name="remove_photo">Remove photo</string>
@@ -405,7 +410,7 @@
     <string name="drive_save_file">Save file to Drive</string>
     <string name="drive_open_file">Open file from Drive</string>
     <string name="export_csv">Export CSV</string>
-    <string name="import_gymnote_csv">Import GYMNOTE sets CSV</string>
+    <string name="import_gymnote_csv">Import workout CSV</string>
     <string name="export_logs">Export logs</string>
     <string name="build_history">GitHub builds and changelog</string>
     <string name="restore_preview">Restore preview</string>
@@ -658,6 +663,14 @@
     <string name="calc_entry_weight">Weight (%1$s)</string>
     <string name="calc_target_1rm">Target 1RM (%1$s, optional)</string>
     <string name="calc_reps_weight">Weight by repetitions</string>
+    <string name="calc_lift_squat">Squat</string>
+    <string name="calc_lift_bench">Bench press</string>
+    <string name="calc_lift_deadlift">Deadlift</string>
+    <string name="calc_lift_overhead">Overhead press</string>
+    <string name="calc_lift_other">Other exercise (Epley)</string>
+    <string name="calc_1rm_reps_range">Enter between 1 and 12 reps.</string>
+    <string name="calc_1rm_positive_reps">Enter at least one rep.</string>
+    <string name="calc_1rm_estimate">Calculated weights are estimates.</string>
     <string name="calc_target_weights">Weight for your target 1RM</string>
     <string name="calc_plate_target">Target total weight (%1$s)</string>
     <string name="calc_exact_plates">Exact configuration</string>

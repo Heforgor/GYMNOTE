@@ -164,14 +164,15 @@ internal class WorkoutGifFrames private constructor(
     }
 
     companion object {
-        fun read(source: ByteArray): WorkoutGifFrames {
+        fun read(source: ByteArray, customSize: Boolean = false): WorkoutGifFrames {
             val reader = GifReader(source)
             val version = reader.bytes(6).decodeToString()
             require(version == "GIF87a" || version == "GIF89a")
             val width = reader.word()
             val height = reader.word()
             // ZIP 가져오기 단계에서 검증한 원본 논리 화면을 그대로 사용한다.
-            require(width == 180 && height == 180)
+            require(if (customSize) width in 1..1024 && height in 1..1024 && width * height <= 512 * 512
+                else width == 180 && height == 180)
             val flags = reader.byte()
             val backgroundIndex = reader.byte()
             reader.byte()

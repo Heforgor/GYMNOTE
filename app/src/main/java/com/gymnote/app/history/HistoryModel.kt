@@ -134,20 +134,26 @@ internal data class HistoryDraft(
         val local = runCatching { LocalDate.parse(date) }.getOrNull()
         require(local != null && local.year in 1900..2100) { "날짜를 확인하세요 (YYYY-MM-DD)." }
         val clock = runCatching { LocalTime.parse(time, timeDisplay) }.getOrNull()
-        require(clock != null) { "시작 시간을 확인하세요 (HH:mm)." }
+        require(clock != null || time.isBlank() && base != null && base.row.startedAt == null) {
+            "시작 시간을 확인하세요 (HH:mm)."
+        }
         val durationMinutes = minutes.toLongOrNull()
         require(durationMinutes != null && durationMinutes in 0..60L * 24 * 365) { "운동 시간(분)을 확인하세요." }
         val source = base?.row
         val zone = ZoneId.of(row.zoneId)
         val existingStart = source?.startedAt?.let { Instant.ofEpochMilli(it).atZone(zone) }
-        val changedTime = existingStart == null || source.date != date || existingStart.format(timeDisplay) != time
-        val resolved = LocalDateTime.of(local, clock)
-        require(!changedTime || zone.rules.getValidOffsets(resolved).isNotEmpty()) { "해당 날짜에 존재하지 않는 현지 시각입니다." }
-        val start = if (changedTime) resolved.atZone(zone).toInstant().toEpochMilli() else requireNotNull(source?.startedAt)
-        require(start <= now || start == source?.startedAt) { "미래 운동은 기록할 수 없습니다." }
+        val resolved = clock?.let { LocalDateTime.of(local, it) }
+        val changedTime = resolved != null && (existingStart == null || source.date != date ||
+            existingStart.format(timeDisplay) != time)
+        require(!changedTime || zone.rules.getValidOffsets(requireNotNull(resolved)).isNotEmpty()) {
+            "해당 날짜에 존재하지 않는 현지 시각입니다."
+        }
+        val start = if (changedTime) requireNotNull(resolved).atZone(zone).toInstant().toEpochMilli() else source?.startedAt
+        require(start == null || start <= now || start == source?.startedAt) { "미래 운동은 기록할 수 없습니다." }
         val durationChanged = source == null || source.elapsedMs / 60_000 != durationMinutes
         val elapsed = if (durationChanged) durationMinutes * 60_000 else requireNotNull(source).elapsedMs
         val end = when {
+            start == null -> source?.endedAt
             source == null || durationChanged -> start + elapsed
             !changedTime -> source.endedAt
             source.endedAt == null || source.startedAt == null -> start + elapsed
@@ -179,11 +185,11 @@ internal fun editDraft(source: LoggedWorkout?, unit: String, defaultDate: String
         date = defaultDate, zoneId = now.zone.id).let {
         it.copy(title = "${it.date} ${if (now.hour < 12) "오전" else "오후"} 운동")
     }
-    val start = row.startedAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.of(row.zoneId)) } ?: now
+    val start = row.startedAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.of(row.zoneId)) } ?: now.takeIf { source == null }
     val exercises = source?.exercises.orEmpty().map { e ->
         ExerciseInput(e.item, e.sets.map { SetInput(it, weightText(it.weightMg, unit), it.reps?.toString().orEmpty(), unit) })
     }
-    return HistoryDraft(source, row, row.date, start.format(timeDisplay), (row.elapsedMs / 60_000).toString(), exercises, unit)
+    return HistoryDraft(source, row, row.date, start?.format(timeDisplay).orEmpty(), (row.elapsedMs / 60_000).toString(), exercises, unit)
 }
 
 internal suspend fun saveHistory(db: GymDatabase, draft: HistoryDraft): String {

@@ -2,6 +2,8 @@ package com.gymnote.app.training
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
@@ -34,7 +36,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,7 +78,6 @@ internal object CatalogDesign {
     val titleSize = 17.sp
     val subtitleSize = 14.sp
     val filterSize = 15.sp
-    val bottomHeight = 54.dp
 
     val collectionFilters = listOf("전체", "좋아하는", "자주하는", "최근", "커스텀")
     val muscleFilters = listOf("전체", "가슴", "등", "어깨", "삼두", "이두", "전완", "복근",
@@ -115,35 +118,43 @@ internal fun Exercise.matchesPickerEquipment(filter: String): Boolean = when (fi
 }
 
 @Composable
-internal fun CatalogSearchBar(query: String, change: (String) -> Unit, back: (() -> Unit)?, add: () -> Unit) {
+internal fun CatalogSearchBar(query: String, change: (String) -> Unit, back: (() -> Unit)?, add: (() -> Unit)?) {
     val d = CatalogDesign
-    val searchLabel = gymString(R.string.exercise_search)
     Row(Modifier.fillMaxWidth().heightIn(min = d.headerHeight).padding(end = d.controlGap),
         verticalAlignment = Alignment.CenterVertically) {
         if (back != null) IconButton(onClick = back, modifier = Modifier.size(d.touch)) {
             CatalogMark("back", Color.White, gymString(R.string.back).removePrefix("‹ "))
         } else Spacer(Modifier.width(d.controlGap))
-        BasicTextField(query, change, Modifier.weight(1f).testTag("exercise-query")
-            .semantics { contentDescription = searchLabel },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
-            cursorBrush = SolidColor(d.accent), singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            decorationBox = { editor ->
-                Row(Modifier.fillMaxWidth().heightIn(min = d.searchHeight)
-                    .background(d.search, RoundedCornerShape(d.corner)).padding(horizontal = d.controlGap),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    CatalogMark("search", d.muted)
-                    Spacer(Modifier.width(d.controlGap))
-                    Box(Modifier.weight(1f)) {
-                        if (query.isBlank()) Text(searchLabel, color = d.muted, style = MaterialTheme.typography.bodyMedium)
-                        editor()
-                    }
-                }
-            })
-        IconButton(onClick = add, modifier = Modifier.size(d.touch)) {
+        CatalogSearchField(query, change, gymString(R.string.exercise_search),
+            Modifier.weight(1f).testTag("exercise-query"))
+        if (add != null) IconButton(onClick = add, modifier = Modifier.size(d.touch)) {
             CatalogMark("addBox", d.muted, gymString(R.string.add_custom_exercise))
         }
     }
+}
+
+@Composable
+internal fun CatalogSearchField(query: String, change: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
+    val d = CatalogDesign
+    val searchStyle = MaterialTheme.typography.bodyLarge.copy(
+        lineHeight = TextUnit.Unspecified, platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
+    BasicTextField(query, change, modifier
+        .semantics { contentDescription = label },
+        textStyle = searchStyle.copy(color = Color.White),
+        cursorBrush = SolidColor(d.accent), singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        decorationBox = { editor ->
+            Box(Modifier.fillMaxWidth().heightIn(min = d.searchHeight)
+                .background(d.search, RoundedCornerShape(d.corner)).padding(horizontal = d.controlGap),
+                contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    CatalogMark("search", d.muted)
+                    Spacer(Modifier.width(d.controlGap))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { editor() }
+                }
+            }
+        })
 }
 
 @Composable
@@ -153,11 +164,15 @@ internal fun CatalogFilterStrip(values: List<String>, selected: String, accent: 
         .padding(horizontal = d.controlGap), verticalAlignment = Alignment.CenterVertically) {
         for (value in values) {
             val active = value == selected
+            val background by animateColorAsState(if (active) accent.copy(alpha = .11f) else Color.Transparent,
+                tween(GymMotion.tab), label = "Filter background")
+            val ink by animateColorAsState(if (active) accent else d.muted,
+                tween(GymMotion.tab), label = "Filter color")
             Box(Modifier.heightIn(min = d.stripHeight).clip(CircleShape)
-                .background(if (active) accent.copy(alpha = .11f) else Color.Transparent)
+                .background(background)
                 .selectable(active, role = Role.Tab) { choose(value) }.padding(horizontal = d.stripPadding),
                 contentAlignment = Alignment.Center) {
-                Text(optionLabel(value), color = if (active) accent else d.muted,
+                Text(optionLabel(value), color = ink,
                     fontSize = d.filterSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
@@ -167,14 +182,14 @@ internal fun CatalogFilterStrip(values: List<String>, selected: String, accent: 
 @Composable
 internal fun CatalogPickerRow(
     row: Exercise, title: String, subtitle: String, count: Int, asset: ExerciseVisualAsset?,
-    open: () -> Unit, favorite: () -> Unit, more: () -> Unit
+    open: () -> Unit, favorite: () -> Unit, more: () -> Unit, favoriteEnabled: Boolean = true, sessionCount: Int? = null
 ) {
     val d = CatalogDesign
     Row(Modifier.fillMaxWidth().heightIn(min = d.rowHeight).clickable(onClick = open)
         .padding(start = d.thumbnailInset, end = d.controlGap), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(d.thumbnail)) {
             ExerciseThumbnail(asset, d.thumbnail, neutralizeBackdrop = true)
-            IconButton(onClick = favorite, modifier = Modifier.align(Alignment.TopStart).size(d.touch)
+            IconButton(onClick = favorite, enabled = favoriteEnabled, modifier = Modifier.align(Alignment.TopStart).size(d.touch)
                 .testTag("catalog-favorite:${row.id}")) {
                 AnimatedContent(row.favorite, transitionSpec = {
                     ContentTransform(GymMotion.pulseIn(.88f), fadeOut(tween(GymMotion.pulse / 2)), sizeTransform = null)
@@ -197,29 +212,43 @@ internal fun CatalogPickerRow(
             if (subtitle.isNotBlank()) Text(subtitle, Modifier.padding(top = d.subtitleGap),
                 color = d.muted, fontSize = d.subtitleSize, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        sessionCount?.let {
+            Text("$it ${gymString(R.string.stats_count_workouts)}", Modifier.padding(start = d.subtitleGap),
+                color = d.muted, fontSize = d.subtitleSize)
+        }
         IconButton(onClick = more) { CatalogMark("more", d.muted, gymString(R.string.more)) }
     }
 }
 
+internal val GymHomeActionHeight = 58.dp
+internal val GymHomeActionCorner = 16.dp
+
 @Composable
 internal fun CatalogSelectionBar(count: Int, top: () -> Unit, add: () -> Unit, reset: () -> Unit) {
-    val d = CatalogDesign
-    val shape = RoundedCornerShape(d.corner)
-    Row(Modifier.fillMaxWidth().padding(d.controlGap), horizontalArrangement = Arrangement.spacedBy(d.controlGap)) {
-        FilledIconButton(onClick = top, shape = shape, modifier = Modifier.size(d.bottomHeight),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = d.search, contentColor = Color.White)) {
-            val label = gymString(R.string.scroll_to_top).removePrefix("↑ ")
-            Text("↑", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = label })
+    val shape = RoundedCornerShape(GymHomeActionCorner)
+    val height = GymHomeActionHeight
+    Row(Modifier.widthIn(max = height * 5.9f + 20.dp).fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        val topLabel = gymString(R.string.scroll_to_top).removePrefix("↑ ")
+        FilledIconButton(onClick = top, shape = shape, modifier = Modifier.size(height),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = CatalogDesign.accent)) {
+            EntryMark("up", Color.Black, Modifier.size(23.dp).semantics { contentDescription = topLabel })
         }
         if (count > 0) {
-            Button(onClick = add, modifier = Modifier.weight(1f).heightIn(min = d.bottomHeight),
-                shape = shape, colors = ButtonDefaults.buttonColors(containerColor = d.accent, contentColor = Color.Black)) {
-                Text(gymString(R.string.read_exercise_count, count), fontWeight = FontWeight.Bold)
+            Button(onClick = add, modifier = Modifier.weight(1f).height(height), shape = shape,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                EntryMark("plus", Color.Black, Modifier.size(23.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(gymString(R.string.read_exercise_count, count).trimStart('＋', '+', ' '),
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false), lineHeight = TextUnit.Unspecified),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            FilledIconButton(onClick = reset, shape = shape, modifier = Modifier.size(d.bottomHeight),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = d.search, contentColor = Color.White)) {
-                val label = gymString(R.string.catalog_clear_selection)
-                Text("↶", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = label })
+            val label = gymString(R.string.catalog_clear_selection)
+            FilledIconButton(onClick = reset, shape = shape, modifier = Modifier.size(height),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF806000))) {
+                EntryMark("reset", Color.White, Modifier.size(36.dp).semantics { contentDescription = label })
             }
         }
     }

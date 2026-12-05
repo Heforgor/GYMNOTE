@@ -22,5 +22,38 @@
 9. 다운로드·설치·설정·실기기 검증·서명키 생성·Google Cloud 인증은 사용자 직접 작업을 우선한다. 정확한 메뉴, 링크, 명령과 순서를 문서로 제공하고 승인된 인증 정보가 필요한 작업은 사용자 환경에서 수행한다.
 10. 개인 기록, Room, 루틴, 설정, 기기 미디어를 보존한다. 설치 가능한 정식 APK는 필수 테스트와 실기기 확인, 승인된 동일 패키지명·인증서·증가한 versionCode를 확인한 뒤 게시한다. 사용자 지정 디자인 변경은 기능 검증 후 별도 작업으로 다룬다.
 
+11. 작업을 마칠 때마다 `DEVELOPMENT_STATUS.md`의 현재 버전, 완료·미완료 항목과 다음 작업을 갱신한다. 검증 결과는 `TEST_CHECKLIST.md`에 실제 실행 결과와 미검증 범위를 기록한다. 사용자에게 보이는 변경이나 출시 상태가 달라졌으면 `CHANGELOG.md`, `README.md`, 해당 `release-notes/` 문서도 함께 갱신한다.
+
+## 새 채팅에서 개발·출시 이어가기
+
+1. `DEVELOPMENT_STATUS.md`의 최신 상태와 `TEST_CHECKLIST.md`를 먼저 읽는다. 현재 작업 트리와 `app/build.gradle.kts`의 버전 설정을 확인하고 사용자가 수정한 파일을 보존한다.
+2. 출시 작업에 들어가기 전 [GitHub Releases](https://github.com/Heforgor/GYMNOTE/releases)에서 대상 버전의 게시 여부와 이전 APK의 versionCode를 확인한다. 대상 버전이 이미 게시되어 있으면 기존 게시물을 덮어쓰지 말고 사용자에게 알린다.
+3. 정식 APK는 이전 출시 APK와 같은 applicationId 및 서명 인증서를 사용하며 versionCode는 이전보다 높아야 한다. 실행 절차와 실기기 확인 항목은 [RELEASE_GUIDE.md](RELEASE_GUIDE.md)를 따른다.
+
+### Windows 로컬 빌드와 기존 서명 설정
+
+1. 프로젝트 루트에서 저장소의 Gradle Wrapper를 사용한다. Android Studio의 Gradle JDK와 명령을 실행하는 환경의 `JAVA_HOME`은 JDK 21을 가리켜야 한다. Android SDK Build-Tools 35.0.0을 사용한다.
+2. 사용자가 기존 정식 키스토어를 저장소 밖에 보관하고, 서명 명령을 실행할 터미널 또는 IDE 프로세스에서 다음 환경변수를 설정한다. 설정 후에는 변수 존재 여부만 확인한다.
+
+   | 환경변수 | 값의 종류 |
+   | --- | --- |
+   | `GYMNOTE_SIGNING_STORE` | 기존 키스토어의 절대 경로 |
+   | `GYMNOTE_SIGNING_STORE_PASSWORD` | 키스토어 암호 |
+   | `GYMNOTE_SIGNING_ALIAS` | 기존 키 별칭 |
+   | `GYMNOTE_SIGNING_KEY_PASSWORD` | 기존 키 암호 |
+
+   실제 값은 문서·채팅·로그·Git에 남기지 않는다. 서명 환경이 비어 있으면 사용자가 로컬에 설정할 때까지 미서명 산출물과 정식 APK를 구분한다. 기존 키가 필요한 업데이트에 새 키나 디버그 키를 사용하지 않는다.
+3. 요청된 범위에서 아래 명령을 개별 실행한다. 정식 서명 빌드는 `app/build.gradle.kts`의 기존 `approvedRelease` 설정을 사용한다.
+
+   ```powershell
+   .\gradlew.bat :app:compileDebugKotlin --console=plain
+   .\gradlew.bat :app:assembleRelease -PgymnoteSignRelease=false --console=plain
+   .\gradlew.bat :app:assembleRelease -PgymnoteSignRelease=true --console=plain
+   ```
+
+   미서명 출력은 `app/build/outputs/apk/release/app-release-unsigned.apk`, 기존 키로 서명한 출력은 `app/build/outputs/apk/release/app-release.apk`다.
+4. 같은 SDK의 `apksigner verify --verbose --print-certs`로 신규 APK와 GitHub에서 받은 기존 정식 APK를 검사하고 인증서 SHA-256이 일치하는지 확인한다. `aapt dump badging`으로 신규 APK의 패키지명·버전명·versionCode를 확인한다. 검증을 통과하면 정식 APK를 `app/release/GYMNOTE-v<버전>.apk`로 복사하고 파일의 SHA-256을 기록한다. 인증서 지문과 APK 파일 해시는 서로 구분한다.
+5. 로컬 출시 준비는 사용자의 APK 확인에서 멈춘다. 커밋·푸시·게시 승인은 각각 현재 요청을 확인한다. `.github/workflows/publish.yml`은 승인된 릴리스 게시 단계에서만 사용한다. 이 워크플로는 APK 빌드 후 GitHub Release까지 생성한다.
+
 ## 충돌 해소
 명세와 원본 이미지 충돌 시 명시적으로 승인된 최신 요구사항 우선. 작은 레이아웃 세부는 원본을 참고해 구현하되 되돌릴 수 있는 선택으로 처리한다. 계산 공식, 데이터 손실, 라이선스, 보안, 앱 서명 등 중요한 결정은 임의 확정하지 않는다.

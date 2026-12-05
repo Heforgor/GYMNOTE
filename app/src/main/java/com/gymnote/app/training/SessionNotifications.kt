@@ -35,6 +35,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.cancelAndJoin
 
 internal object SessionNotifications {
     private const val SESSION_CHANNEL = "workout-progress"
@@ -121,30 +126,63 @@ internal object SessionNotifications {
 
     fun clearRestNotice(context: Context) = notifications(context).cancel(REST_NOTICE)
 
+    private val finishingTokens = mutableSetOf<String>()
+
     suspend fun ring(context: Context, db: GymDatabase, token: String) {
-        val ready = db.withTransaction {
-            val dao = db.dao()
+        if (!synchronized(finishingTokens) { finishingTokens.add(token) }) return
+        try {
+            finishTimer(context, db, token)
+        } finally {
+            synchronized(finishingTokens) { finishingTokens.remove(token) }
+        }
+    }
+
+    private suspend fun finishTimer(context: Context, db: GymDatabase, token: String) {
+        val dao = db.dao()
+        val deep = CountdownVoice.from(dao.setting("countVoice"), dao.setting("count3") != "false") == CountdownVoice.Deep
+        val claimed = db.withTransaction {
             val row = dao.active() ?: return@withTransaction false
             val remaining = row.restRemaining(System.currentTimeMillis(), SystemClock.elapsedRealtime(), deviceBootCount(context))
-            if (row.status != "ACTIVE" || token(row) != token || remaining == null || remaining > 0) return@withTransaction false
-            dao.save(row.copy(timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, resumeRest = false))
+            if (row.status != "ACTIVE" || token(row) != token || remaining == null || remaining > 0) {
+                return@withTransaction false
+            }
+            val recent = remaining >= -60_000L
+            if (!deep || !recent) {
+                dao.save(row.copy(timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, resumeRest = false))
+            }
             dao.save(Setting(REST_NOTICE_MARKER, token))
-            remaining >= -60_000L
+            recent
         }
-        if (ready) {
-            val dao = db.dao()
+        if (!claimed) return
+        try {
             if (dao.setting("timerVibration") != "false" &&
                 notifications(context).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
             ) vibrateEnd(context)
-            val deep = CountdownVoice.from(dao.setting("countVoice"), dao.setting("count3") != "false") == CountdownVoice.Deep
-            if (deep || dao.setting("timerEndSound") != "false") {
-                try {
-                    val volume = dao.setting("voiceVolume")?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
-                    val duck = dao.setting("duckAudio") != "false"
-                    if (deep) RestAudio.deepZero(context, volume, duck)
-                    else RestAudio.play(context, RestAudio.endOption(dao.setting("endVoice")), volume, duck)
-                } catch (cancel: CancellationException) { throw cancel }
-                catch (_: RuntimeException) { return }
+            val option = if (dao.setting("timerEndSound") != "false") RestAudio.endOption(dao.setting("endVoice")) else "silent"
+            val volume = dao.setting("voiceVolume")?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
+            val duck = dao.setting("duckAudio") != "false"
+            if (deep) coroutineScope {
+                val playback = launch {
+                    if (token(dao.active()) == token) RestAudio.deepFinish(context, option, volume, duck)
+                }
+                val invalidated = launch {
+                    dao.activeWorkout().first { it?.status != "ACTIVE" || token(it) != token }
+                    playback.cancel()
+                }
+                try { playback.join() } finally { invalidated.cancelAndJoin() }
+            } else RestAudio.play(context, option, volume, duck)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: RuntimeException) {
+            // An unavailable clip must not leave the timer at zero.
+        } finally {
+            if (deep) withContext(NonCancellable) {
+                db.withTransaction {
+                    val row = dao.active()
+                    if (row != null && token(row) == token) {
+                        dao.save(row.copy(timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, resumeRest = false))
+                    }
+                }
             }
         }
     }

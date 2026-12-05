@@ -37,4 +37,8 @@
     <string name="stats_choose_no_records">선택한 기간에 유효한 운동 기록이 없습니다.</string>
     <string name="stats_workout_delta">%1$s %2$s %3$s</string>
     <string name="stats_no_growth">변화 없음</string>
+    <string name="trend_weekly_volume">주별 볼륨</string>
+    <string name="trend_monthly_volume">월별 볼륨</string>
+    <string name="trend_yearly_volume">연도별 볼륨</string>
+    <string name="pr_lower_body">하체</string>
 </resources>

@@ -104,9 +104,15 @@ fun GymTheme(options: Map<String, String>, content: @Composable () -> Unit) {
     val ink = if (primary.luminance() > .18f) Color.Black else Color.White
     val scheme = if (dark) darkColorScheme(primary = primary, onPrimary = ink, secondary = primary,
         background = Color(0xff121212), surface = Color(0xff121212), surfaceContainer = Color(0xff202020),
+        surfaceContainerLow = Color(0xff191919), surfaceContainerHigh = Color(0xff252525),
+        surfaceContainerHighest = Color(0xff303030), surfaceTint = Color.Transparent,
+        primaryContainer = Color(0xff2b381c), onPrimaryContainer = Color(0xffd9f6b6),
         surfaceVariant = Color(0xff272727), onSurfaceVariant = Color(0xffbbbbbb))
     else lightColorScheme(primary = primary, onPrimary = ink, secondary = primary,
-        background = Color(0xfffafafa), surface = Color(0xfffafafa), surfaceVariant = Color(0xffeeeeea))
+        background = Color(0xfffafafa), surface = Color(0xfffafafa),
+        surfaceContainer = Color(0xffefefed), surfaceContainerLow = Color(0xfff5f5f3),
+        surfaceContainerHigh = Color(0xffe8e8e6), surfaceContainerHighest = Color(0xffe1e1df),
+        surfaceTint = Color.Transparent, surfaceVariant = Color(0xffeeeeea))
     val context = LocalContext.current
     val appContext = context.applicationContext
     var jua by remember(appContext) { mutableStateOf<FontFamily?>(null) }

@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         if (savedInstanceState == null && intent.action == SessionNotifications.OPEN_WORKOUT) openWorkout.value = true
         val db = GymDatabase.open(applicationContext)
         setContent {
@@ -175,33 +176,29 @@ internal fun GymRoot(
                         "notes" -> AllNotesScreen(db) { route = "" }
                         "catalog" -> CatalogScreen(db) { route = "" }
                         "trash" -> TrashScreen(db) { route = "" }
-                        "transfer" -> {
-                            PageTitle(gymString(R.string.backup_restore)) { route = "" }
+                        "transfer" -> MenuDetailPage(gymString(R.string.backup_restore), { route = "" }) {
                             TransferScreen(db)
                         }
-                        "update" -> {
-                            PageTitle(gymString(R.string.updates)) { route = "" }
+                        "update" -> MenuDetailPage(gymString(R.string.updates), { route = "" }) {
                             UpdateScreen(db)
                         }
-                        "goals" -> {
-                            PageTitle(gymString(R.string.goals)) { route = "" }
+                        "goals" -> MenuDetailPage(gymString(R.string.goals), { route = "" }) {
                             GoalsScreen(db)
                         }
-                        "places" -> {
-                            PageTitle(gymString(R.string.gyms)) { route = "" }
+                        "places" -> MenuDetailPage(gymString(R.string.gyms), { route = "" }) {
                             PlacesScreen(db)
                         }
                         else -> {
-                            if (screenRoute.startsWith("calc/")) {
+                            if (screenRoute in setOf("calc/1RM", "calc/칼로리", "calc/매크로")) {
                                 val kind = screenRoute.substringAfter('/')
                                 val name = when (kind) {
-                                    "원판" -> gymString(R.string.plates)
                                     "칼로리" -> gymString(R.string.calories)
                                     "매크로" -> gymString(R.string.macros)
                                     else -> kind
                                 }
-                                PageTitle(gymString(R.string.menu_calculator_title, name)) { route = "" }
-                                CalculatorScreen(db, kind)
+                                MenuDetailPage(gymString(R.string.menu_calculator_title, name), { route = "" }) {
+                                    CalculatorScreen(db, kind)
+                                }
                             } else when (tab) {
                                 0 -> TrainingScreen(db, resumeSignal, onResumeHandled = {
                                     resumeSignal = 0
@@ -240,4 +237,9 @@ internal fun GymRoot(
 }
 
 @Composable
-internal fun PageTitle(title: String, onBack: (() -> Unit)? = null) = MenuHeader(title, onBack)
+private fun MenuDetailPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        MenuHeader(title, onBack)
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+    }
+}

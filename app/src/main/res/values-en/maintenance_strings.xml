@@ -1,0 +1,25 @@
+<resources>
+    <string name="exercise_note_add">Add a note</string>
+    <string name="exercise_note_swipe">Swipe right for pin options or left for delete.</string>
+    <string name="exercise_note_pin">Pin</string>
+    <string name="exercise_note_unpin">Unpin</string>
+    <string name="routine_new_name">New name</string>
+    <string name="routine_exercise_count">%1$d exercises</string>
+    <string name="routine_duration_estimate">%1$d min</string>
+    <string name="history_finish_edit">Save changes</string>
+    <string name="history_remove_set">Remove set</string>
+    <string name="history_set_help_title">Edit sets</string>
+    <string name="history_set_help_text">Enter the weight and reps, then mark the set complete. Use the set menu to change the set type and settings.</string>
+    <string name="history_editor_help">Help</string>
+    <string name="history_previous_set">%1$d.  %2$s %3$s · %4$d reps</string>
+    <string name="entry_record_1rm">1RM max</string>
+    <string name="entry_record_max_weight">Max weight</string>
+    <string name="entry_record_total_volume">Total volume</string>
+    <string name="entry_record_total_reps">Total reps</string>
+    <string name="entry_record_rep_unit">reps</string>
+    <string name="csv_match_this_exercise">Match this exercise</string>
+    <string name="csv_source_exercise">CSV source: %1$s</string>
+    <string name="csv_primary_muscle">Primary</string>
+    <string name="csv_secondary_muscle">Secondary</string>
+    <string name="csv_exercise_equipment">Equipment</string>
+</resources>

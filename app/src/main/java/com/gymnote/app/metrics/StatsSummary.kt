@@ -19,18 +19,75 @@ import com.gymnote.app.data.Setting
 import com.gymnote.app.data.Workout
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.ui.optionLabel
+import com.gymnote.app.training.exerciseUsage
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
 private val d = StatsDesign
 
+private enum class VolumeBucket(val title: Int) {
+    Day(R.string.trend_daily_volume), Week(R.string.trend_weekly_volume),
+    Month(R.string.trend_monthly_volume), Year(R.string.trend_yearly_volume);
+
+    fun start(date: LocalDate, weekStart: DayOfWeek): LocalDate = when (this) {
+        Day -> date
+        Week -> date.with(TemporalAdjusters.previousOrSame(weekStart))
+        Month -> date.withDayOfMonth(1)
+        Year -> date.withDayOfYear(1)
+    }
+
+    fun next(date: LocalDate): LocalDate = when (this) {
+        Day -> date.plusDays(1)
+        Week -> date.plusWeeks(1)
+        Month -> date.plusMonths(1)
+        Year -> date.plusYears(1)
+    }
+}
+
+private data class DetailVolumeTrend(val unit: VolumeBucket, val points: List<Measurement>)
+
+private fun detailVolumeTrend(
+    name: String, range: Dates, sessions: List<Workout>, rows: List<Lift>, data: DetailData, weekStart: DayOfWeek,
+): DetailVolumeTrend {
+    val dates = sessions.mapNotNull { dateOrNull(it.date) }
+    val first = range.start ?: dates.minOrNull()
+    val last = range.end ?: dates.maxOrNull()
+    if (first == null || last == null) return DetailVolumeTrend(VolumeBucket.Month, emptyList())
+    val days = ChronoUnit.DAYS.between(first, last) + 1
+    val bucket = when (name) {
+        "이번 주", "이번 달", "최근 7일", "최근 30일" -> VolumeBucket.Day
+        "최근 90일" -> VolumeBucket.Week
+        "6개월", "1년" -> VolumeBucket.Month
+        "전체" -> if (days <= 730) VolumeBucket.Month else VolumeBucket.Year
+        else -> when {
+            days <= 31 -> VolumeBucket.Day
+            days <= 90 -> VolumeBucket.Week
+            days <= 730 -> VolumeBucket.Month
+            else -> VolumeBucket.Year
+        }
+    }
+    val totals = rows.groupBy { dateOrNull(it.workout.date)?.let { date -> bucket.start(date, weekStart) } }
+        .mapValues { (_, values) -> data.mass(values.sumOf { it.volume }) }
+    val counts = dates.groupingBy { bucket.start(it, weekStart) }.eachCount()
+    val lastBucket = bucket.start(last, weekStart)
+    val points = generateSequence(bucket.start(first, weekStart)) { current ->
+        if (current < lastBucket) bucket.next(current) else null
+    }.map { date ->
+        val through = if (date == lastBucket) last else bucket.next(date).minusDays(1)
+        Measurement(maxOf(first, date), totals[date] ?: 0.0, workouts = counts[date] ?: 0, through = through)
+    }.toList()
+    return DetailVolumeTrend(bucket, points)
+}
+
 internal data class DetailData(
     val records: List<Lift>, val sessions: List<Workout>, val gyms: List<Gym>, val prefs: Map<String, String>,
+    val usage: Map<String, Pair<Int, Long>> = emptyMap(),
 ) {
     val place get() = prefs["statsPlace"].orEmpty()
     val unit get() = prefs["unit"].takeIf { it == "lb" } ?: "kg"
@@ -39,7 +96,7 @@ internal data class DetailData(
 }
 
 @Composable
-internal fun rememberDetailData(db: GymDatabase): DetailData {
+internal fun rememberDetailData(db: GymDatabase, includeUsage: Boolean = false): DetailData {
     val dao = db.dao()
     val workouts by remember(db) { dao.workouts() }.collectAsStateWithLifecycle(emptyList())
     val exercises by remember(db) { dao.instances() }.collectAsStateWithLifecycle(emptyList())
@@ -53,7 +110,8 @@ internal fun rememberDetailData(db: GymDatabase): DetailData {
         workouts.filter { it.status == "FINISHED" && it.deletedAt == null && (place.isEmpty() || it.gymId == place) }
     }
     val rows = remember(sessions, exercises, sets, warmup, drops) { lifts(sessions, exercises, sets, warmup, drops) }
-    return DetailData(rows, sessions, gyms, prefs)
+    val usage = if (includeUsage) remember(workouts, exercises, sets) { exerciseUsage(workouts, exercises, sets) } else emptyMap()
+    return DetailData(rows, sessions, gyms, prefs, usage)
 }
 
 internal fun detailNumber(number: Double): String = NumberFormat.getNumberInstance().apply {
@@ -178,21 +236,22 @@ internal fun DetailedStats(db: GymDatabase, back: () -> Unit) {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(d.detailGap)) {
-            DetailHeading(gymString(R.string.trend_daily_volume))
-            val totals = rows.groupBy { it.workout.date }.mapValues { (_, lifts) -> data.mass(lifts.sumOf { it.volume }) }
-            val start = period.start
-            val end = period.end ?: LocalDate.now()
-            val dayCount = start?.let { ChronoUnit.DAYS.between(it, end) + 1 }
-            val points = if (start != null && dayCount != null && dayCount in 1L..90L) {
-                List(dayCount.toInt()) { offset ->
-                    val day = start.plusDays(offset.toLong())
-                    Measurement(day, totals[day.toString()] ?: 0.0)
-                }
-            } else totals.mapNotNull { (date, value) -> dateOrNull(date)?.let { Measurement(it, value) } }.sortedBy { it.date }
+            val periodName = data.prefs["statsPeriod"] ?: "이번 주"
+            val sunday = data.prefs["weekStart"] == "Sunday"
+            val trend = remember(period, periodName, sessions, rows, data.unit, sunday) {
+                detailVolumeTrend(periodName, period, sessions, rows, data,
+                    if (sunday) DayOfWeek.SUNDAY else DayOfWeek.MONDAY)
+            }
+            DetailHeading(gymString(trend.unit.title))
             val locale = if (data.prefs["language"] == "en") Locale.ENGLISH else Locale.KOREAN
-            MeasurementChart(points, d.lime, data.unit, bars = true) { date ->
-                if (dayCount != null && dayCount <= 7) date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
-                else date.statsDate()
+            MeasurementChart(trend.points, d.lime, data.unit, bars = true) { date ->
+                when (trend.unit) {
+                    VolumeBucket.Day -> if (trend.points.size <= 7) date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+                        else date.statsDate()
+                    VolumeBucket.Week -> date.statsDate()
+                    VolumeBucket.Month -> "${date.year}.${date.monthValue}"
+                    VolumeBucket.Year -> date.year.toString()
+                }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(d.detailGap)) { GoalSummary(db, compact = false, statsLayout = true) }

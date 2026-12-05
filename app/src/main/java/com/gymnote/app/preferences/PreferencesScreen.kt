@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,9 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import com.gymnote.app.R
@@ -35,6 +31,10 @@ import com.gymnote.app.ui.MenuSwitch
 import com.gymnote.app.ui.LocalMenuRowIcon
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
+import com.gymnote.app.metrics.DetailChoices
+import com.gymnote.app.metrics.SimpleChoiceRows
+import androidx.compose.ui.graphics.Color
+import com.gymnote.app.ui.MenuIcon
 import com.gymnote.app.metrics.SHOW_WORKOUT_ENERGY
 import com.gymnote.app.metrics.SHOW_MUSCLE_RECOVERY
 import com.gymnote.app.metrics.RECOVERY_REFERENCE_HOURS
@@ -70,7 +70,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     val dashboard = mapOf(
         "일반" to R.string.general, "알림" to R.string.notifications, "운동·루틴" to R.string.workout_routines,
         "휴식 타이머" to R.string.rest_timer, "키보드" to R.string.keypad, "테마" to R.string.theme,
-        "홈 화면" to R.string.home_screen, "운동 화면" to R.string.workout_screen,
+        "운동 화면" to R.string.workout_screen,
         "운동 미디어" to R.string.exercise_media_settings, "통계" to R.string.statistics,
         "백업·복원" to R.string.backup_restore, "앱 정보" to R.string.app_info,
         "라이선스" to R.string.open_source_image_licenses
@@ -106,7 +106,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             val groups = listOf(
                 R.string.general to listOf("일반" to "settings", "알림" to "bell", "테마" to "pie"),
                 R.string.menu_manage_training to listOf("운동·루틴" to "dumbbell", "휴식 타이머" to "time",
-                    "키보드" to "calculator", "홈 화면" to "profile", "운동 화면" to "dumbbell",
+                    "키보드" to "calculator", "운동 화면" to "dumbbell",
                     "운동 미디어" to "upload", "통계" to "goal"),
                 R.string.menu_manage_data to listOf("백업·복원" to "cloud", "앱 정보" to "info", "라이선스" to "note")
             )
@@ -123,17 +123,25 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             } else MenuCard(icon = groups.flatMap { it.second }.toMap()[page] ?: "settings") {
             when (page) {
                 "일반" -> {
-                    PrefAction(gymString(R.string.language), if (options["language"] == "en") "English" else "한국어") {
-                        picker = "language"
-                    }
+                    MenuAction(gymString(R.string.language), "globe",
+                        value = if (options["language"] == "en") "English" else "한국어", separator = true) { picker = "language" }
                     if (options["language"] == "en") {
                         Text(gymString(R.string.language_incomplete), style = MaterialTheme.typography.bodySmall)
                     }
-                    PrefAction(gymString(R.string.weight_unit), options["unit"] ?: "kg") { picker = "unit" }
-                    PrefAction(gymString(R.string.week_start), gymString(if (options["weekStart"] == "Sunday") R.string.sunday else R.string.monday)) { picker = "weekStart" }
-                    PrefToggle(gymString(R.string.clock_format), enabled(options, "clock24"), { save("clock24", it.toString()) })
-                    PrefToggle(gymString(R.string.button_vibration), enabled(options, "haptics"), { save("haptics", it.toString()) })
-                    PrefToggle(gymString(R.string.keep_screen_on), enabled(options, "keepScreen"), { save("keepScreen", it.toString()) })
+                    MenuAction(gymString(R.string.weight_unit), "scale", value = options["unit"] ?: "kg",
+                        separator = true) { picker = "unit" }
+                    MenuAction(gymString(R.string.week_start), "calendar",
+                        value = gymString(if (options["weekStart"] == "Sunday") R.string.sunday else R.string.monday),
+                        separator = true) { picker = "weekStart" }
+                    MenuSwitch(gymString(R.string.clock_format), "time", enabled(options, "clock24"), separator = true) {
+                        save("clock24", it.toString())
+                    }
+                    MenuSwitch(gymString(R.string.button_vibration), "vibration", enabled(options, "haptics"), separator = true) {
+                        save("haptics", it.toString())
+                    }
+                    MenuSwitch(gymString(R.string.keep_screen_on), "phone", enabled(options, "keepScreen"), separator = true) {
+                        save("keepScreen", it.toString())
+                    }
                 }
                 "알림" -> {
                     PrefToggle(gymString(R.string.pr_notifications), enabled(options, "prNotice"), { save("prNotice", it.toString()) })
@@ -162,7 +170,6 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                 }
                 "운동·루틴" -> {
                     PrefToggle(gymString(R.string.allow_duplicates), enabled(options, "duplicates"), { save("duplicates", it.toString()) })
-                    PrefToggle(gymString(R.string.swipe_set_delete), options["swipeDelete"] == "true", { save("swipeDelete", it.toString()) })
                     PrefToggle(gymString(R.string.show_rir), options["useRir"] == "true", { save("useRir", it.toString()) })
                     PrefToggle(gymString(R.string.auto_next), enabled(options, "autoNext"), { save("autoNext", it.toString()) })
                     PrefToggle(gymString(R.string.confirm_routine_update), enabled(options, "confirmRoutineUpdate"), { save("confirmRoutineUpdate", it.toString()) })
@@ -198,16 +205,6 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                             mapOf("theme" to "dark", "accent" to GymDesign.defaultAccent, "font" to "pretendard", "fontScale" to "1.0", "bold" to "false")
                                 .forEach { (key, value) -> dao.save(Setting(key, value)) }
                         } }
-                    }
-                }
-                "홈 화면" -> HomePreferences(options, ::save) {
-                    write {
-                        db.withTransaction {
-                            dao.save(Setting("homeOrder", homeLabels.keys.joinToString(",")))
-                            for (widget in homeLabels.keys) {
-                                dao.save(Setting("home:$widget", homeVisible(widget, emptyMap()).toString()))
-                            }
-                        }
                     }
                 }
                 "운동 화면" -> listOf(R.string.show_muscles to "showMedia", R.string.show_workout_demo to "showWorkoutDemo",
@@ -276,6 +273,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         }
         val title = when (picker) {
             "language" -> gymString(R.string.language)
+            "unit" -> gymString(R.string.weight_unit)
+            "weekStart" -> gymString(R.string.week_start)
             "restSettingStep" -> gymString(R.string.rest_setting_step)
             "restLiveStep" -> gymString(R.string.rest_live_step)
             "theme" -> gymString(R.string.theme)
@@ -289,24 +288,47 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             BODY_REMINDER_INTERVAL -> reminderInterval(options[picker]).toString()
             RECOVERY_REFERENCE_HOURS -> recoveryReferenceHours(options[picker]).toString()
             "language" -> options[picker] ?: "ko"
+            "unit" -> options[picker] ?: "kg"
+            "weekStart" -> options[picker] ?: "Monday"
+            "theme" -> options[picker] ?: "dark"
+            "accent" -> options[picker] ?: GymDesign.defaultAccent
+            "formula" -> options[picker] ?: "Epley"
             "font" -> options[picker] ?: "jua"
             "restSettingStep" -> restAdjustment(options[picker], 10).toString()
             "restLiveStep" -> restAdjustment(options[picker], 5).toString()
             else -> options[picker]
         }
-        Options(title, { picker = "" }) {
-            choices.forEach { (value, label) ->
-                PrefAction(label, if (selected == value) gymString(R.string.selected) else "") {
-                    when (value) {
-                        "file" -> font.launch(arrayOf("font/*", "application/octet-stream"))
-                        "hex" -> textEdit = "accent"
-                        "rgb" -> textEdit = "accentRgb"
-                        else -> save(picker, value)
-                    }
-                    picker = ""
+        val choose: (String) -> Unit = { value ->
+            when (value) {
+                "file" -> font.launch(arrayOf("font/*", "application/octet-stream"))
+                "hex" -> textEdit = "accent"
+                "rgb" -> textEdit = "accentRgb"
+                else -> save(picker, value)
+            }
+            picker = ""
+        }
+        if (picker == BODY_REMINDER_INTERVAL) {
+            Options(title, { picker = "" }) {
+                choices.forEach { (value, label) ->
+                    PrefAction(label, if (selected == value) gymString(R.string.selected) else "") { choose(value) }
                 }
             }
-        }
+        } else if (picker in listOf("font", "accent")) {
+            val actions = setOf("file", "hex", "rgb")
+            val optionsOnly = choices.filterNot { it.first in actions }
+            EntryOptionSheet(title, { picker = "" }) {
+                SimpleChoiceRows(optionsOnly.map { it.second }, optionsOnly.indexOfFirst { it.first == selected }) {
+                    choose(optionsOnly[it].first)
+                }
+                choices.filter { it.first in actions }.forEach { (value, label) ->
+                    TrainingActionRow(label, { choose(value) }) {
+                        if (value == "file") MenuIcon("upload", Color.White, Modifier.size(21.dp))
+                        else EntryMark("pencil", Color.White, Modifier.size(21.dp))
+                    }
+                }
+            }
+        } else DetailChoices(title, choices.map { it.second }, choices.indexOfFirst { it.first == selected },
+            { picker = "" }) { choose(choices[it].first) }
     }
     if (textEdit.isNotBlank()) {
         val key = textEdit
@@ -431,39 +453,6 @@ internal fun homeOrder(options: Map<String, String>) =
 
 internal fun homeVisible(widget: String, options: Map<String, String>): Boolean =
     options["home:$widget"]?.toBooleanStrictOrNull() ?: (widget == "recent")
-
-@Composable
-private fun HomePreferences(options: Map<String, String>, save: (String, String) -> Unit, reset: () -> Unit) {
-    val order = homeOrder(options)
-    order.forEachIndexed { position, key ->
-        fun reorder(step: Int) {
-            val destination = (position + step).coerceIn(order.indices)
-            if (destination == position) return
-            val copy = order.toMutableList()
-            copy.add(destination, copy.removeAt(position))
-            save("homeOrder", copy.joinToString(","))
-        }
-        val label = gymString(homeLabels.getValue(key))
-        val moveLabel = gymString(R.string.move_widget, label)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f))
-            Switch(homeVisible(key, options), { save("home:$key", it.toString()) })
-            for ((step, icon) in listOf(-1 to "↑", 1 to "↓")) {
-                TextButton(enabled = position + step in order.indices, onClick = { reorder(step) }) { Text(icon) }
-            }
-            Box(Modifier.size(44.dp).semantics { contentDescription = moveLabel }
-                .pointerInput(order, key) {
-                    var offset = 0f
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { offset = 0f },
-                        onDragEnd = { reorder((offset / 48.dp.toPx()).toInt()) },
-                        onDrag = { change, amount -> change.consume(); offset += amount.y }
-                    )
-                }, contentAlignment = Alignment.Center) { Text("≡") }
-        }
-    }
-    TextButton(onClick = reset) { Text(gymString(R.string.reset_home)) }
-}
 
 @Composable
 private fun KeyboardPreferences(options: Map<String, String>, save: (String, String) -> Unit, change: (String) -> Unit) {

@@ -178,16 +178,7 @@ internal fun VoiceScreen(db: GymDatabase) {
     }
     MenuPage {
         MenuCard(icon = "bell") {
-            if (deep) {
-                MenuAction(gymString(R.string.end_sound), "bell", value = gymString(R.string.deep_alarm_off),
-                    separator = true, locked = true)
-                Row(Modifier.padding(horizontal = GymDesign.menuInset, vertical = GymDesign.menuTitleGap),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(GymDesign.menuTitleGap)) {
-                    MenuIcon("info", MaterialTheme.colorScheme.primary, Modifier.size(GymDesign.menuIcon))
-                    Text(gymString(R.string.deep_alarm_info), style = MaterialTheme.typography.bodyMedium)
-                }
-            } else PrefAction(gymString(R.string.end_sound), soundOptions.getValue(alarm)) { chooser = "endVoice" }
+            PrefAction(gymString(R.string.end_sound), soundOptions.getValue(alarm)) { chooser = "endVoice" }
             PrefAction(gymString(R.string.countdown), countdownLabels[countdown.ordinal]) { chooser = "countVoice" }
             AnimatedVisibility(deep) {
                 DeepStartChoices(deepStart) { seconds ->
@@ -204,7 +195,7 @@ internal fun VoiceScreen(db: GymDatabase) {
             PrefToggle(gymString(R.string.duck_music), options["duckAudio"] != "false") {
                 write { dao.save(Setting("duckAudio", it.toString())) }
             }
-            TextButton(onClick = { if (deep) preview(countdown.key, countdown) else preview(alarm) }) {
+            TextButton(onClick = { preview(alarm) }) {
                 Text(gymString(R.string.preview_sound))
             }
         }
@@ -244,7 +235,7 @@ internal fun VoiceScreen(db: GymDatabase) {
     val entries = soundOptions.entries.toList()
     DetailChoices(gymString(R.string.end_sound), entries.map { it.value },
         entries.indexOfFirst { it.key == alarm }, close = { chooser = "" },
-        highlightSelectedLabel = true, visible = chooser == "endVoice" && !deep) { index ->
+        highlightSelectedLabel = true, visible = chooser == "endVoice") { index ->
         val value = entries[index].key
         chooser = ""
         write { dao.save(Setting("endVoice", value)) }

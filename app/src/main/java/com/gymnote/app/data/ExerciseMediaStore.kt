@@ -123,6 +123,45 @@ internal class ExerciseMediaStore(
         }
     }
 
+    suspend fun changeCustomMedia(id: String, gif: Boolean, open: (() -> InputStream)? = null) = withContext(Dispatchers.IO) {
+        require(id.matches(CUSTOM_ID)) { "커스텀 운동 ID를 확인해 주세요." }
+        update.withLock {
+            loadIndex()
+            check(loaded) { "로컬 운동 미디어 목록을 읽을 수 없습니다." }
+            val previous = installed.value
+            val asset = previous[id] ?: ExerciseVisualAsset()
+            val replacement = if (open == null) null else {
+                if (!root.isDirectory && !root.mkdirs()) throw IOException("미디어 저장 폴더를 만들 수 없습니다.")
+                val batch = File(root, "media-${UUID.randomUUID()}")
+                val staging = Files.createTempDirectory(root.toPath(), "staging-").toFile()
+                try {
+                    val name = if (gif) "custom.gif" else "custom.jpg"
+                    val file = File(staging, name)
+                    open().use { copy(it, file, MAX_FILE_BYTES) }
+                    val info = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.path, info)
+                    val pixels = info.outWidth.toLong() * info.outHeight
+                    val valid = if (gif) info.outMimeType == "image/gif" && pixels <= 512L * 512 &&
+                        info.outWidth in 1..1024 && info.outHeight in 1..1024
+                    else info.outMimeType in listOf("image/jpeg", "image/png", "image/webp") &&
+                        info.outWidth in 1..4096 && info.outHeight in 1..4096
+                    require(valid) { if (gif) "가로·세로 1024px 이하, 총 262,144픽셀 이하의 GIF를 선택하세요."
+                        else "가로·세로 4096px 이하의 JPG, PNG 또는 WebP를 선택하세요." }
+                    ensureActive()
+                    Files.move(staging.toPath(), batch.toPath(), ATOMIC_MOVE)
+                    File(batch, name)
+                } finally {
+                    staging.deleteRecursively()
+                }
+            }
+            val nextAsset = if (gif) asset.copy(gif = replacement) else asset.copy(image = replacement)
+            val next = if (nextAsset.image == null && nextAsset.gif == null) previous - id else previous + (id to nextAsset)
+            publish(next)
+            installed.value = next
+            prune(paths(previous) + paths(next))
+        }
+    }
+
     private fun loadIndex() {
         if (loaded) return
         val json = try {
@@ -173,7 +212,10 @@ internal class ExerciseMediaStore(
         val sourceId = id.removePrefix("exercises-dataset:")
         val validId = id == "exercises-dataset:$sourceId" && sourceId.matches(SOURCE_ID)
         val parts = path.split('/')
-        if (!validId || parts.size != 2 || !parts[0].matches(BATCH_NAME) || parts[1] != "$sourceId.$extension") return null
+        if (parts.size != 2 || !parts[0].matches(BATCH_NAME)) return null
+        val datasetFile = validId && parts[1] == "$sourceId.$extension"
+        val customFile = id.matches(CUSTOM_ID) && parts[1] == "custom.$extension"
+        if (!datasetFile && !customFile) return null
         return File(root, path).takeIf(File::isFile)
     }
 
@@ -241,6 +283,7 @@ internal class ExerciseMediaStore(
         private const val MAX_ENTRIES = 20_000
         private val BATCH_NAME = Regex("media-[0-9a-f-]{36}")
         private val SOURCE_ID = Regex("[0-9]{4}")
+        private val CUSTOM_ID = Regex("[a-zA-Z0-9_-]{1,128}")
         private var instance: ExerciseMediaStore? = null
 
         @Synchronized

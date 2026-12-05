@@ -215,9 +215,7 @@ private fun ComparisonSection(records: List<StatsRecord>, now: ZonedDateTime, fo
             Text(gymString(R.string.stats_no_change), color = d.muted, fontSize = d.body)
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { PeriodToggle(monthly) { monthly = it } }
-        GraphMotion(deltas) { values ->
-            ChangePlot(values, labels, formatK = { value -> if (value == 0.0) "0.0k" else kFormat.format(value / 1000) + "k" })
-        }
+        ChangePlot(deltas, labels, formatK = { value -> if (value == 0.0) "0.0k" else kFormat.format(value / 1000) + "k" })
         ChartLegend(listOf(gymString(R.string.stats_increase) to d.green, gymString(R.string.stats_decrease) to d.red))
     }
 }
@@ -285,7 +283,7 @@ private fun PeriodSection(records: List<StatsRecord>, now: ZonedDateTime, format
             StatsSegments(counts.map(Int::toString), counts.indexOf(count)) { count = counts[it] }
             PeriodToggle(monthly) { monthly = it }
         }
-        GraphMotion(periods to labels) { (values, dates) -> PeriodPlot(values, dates, format::format, ::quantity) }
+        PeriodPlot(periods, labels, format::format, ::quantity)
         ChartLegend(listOf(gymString(R.string.stats_average) to d.red), dashed = true)
     }
 }

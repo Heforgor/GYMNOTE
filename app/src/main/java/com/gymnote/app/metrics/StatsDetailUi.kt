@@ -151,17 +151,25 @@ internal fun DetailChoices(
     highlightSelectedLabel: Boolean = false, visible: Boolean = true, choose: (Int) -> Unit,
 ) {
     EntryOptionSheet(title, close, visible = visible) {
-        Column(Modifier.selectableGroup()) {
-            options.forEachIndexed { i, label ->
-                Row(Modifier.fillMaxWidth().heightIn(min = d.sheetRow)
-                    .selectable(current == i, enabled = visible, role = Role.RadioButton) { choose(i) }.padding(horizontal = d.inset),
-                    horizontalArrangement = Arrangement.spacedBy(d.detailPadding),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(current == i, onClick = null, colors = RadioButtonDefaults.colors(
-                        selectedColor = d.lime, unselectedColor = d.text))
-                    Text(label, color = if (highlightSelectedLabel && current == i) d.lime else d.text,
-                        fontSize = d.body, fontWeight = FontWeight.Medium)
-                }
+        SimpleChoiceRows(options, current, highlightSelectedLabel, visible, choose)
+    }
+}
+
+@Composable
+internal fun SimpleChoiceRows(
+    options: List<String>, current: Int, highlightSelectedLabel: Boolean = false,
+    visible: Boolean = true, choose: (Int) -> Unit,
+) {
+    Column(Modifier.selectableGroup()) {
+        options.forEachIndexed { i, label ->
+            Row(Modifier.fillMaxWidth().heightIn(min = d.sheetRow)
+                .selectable(current == i, enabled = visible, role = Role.RadioButton) { choose(i) }.padding(horizontal = d.inset),
+                horizontalArrangement = Arrangement.spacedBy(d.detailPadding),
+                verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(current == i, onClick = null, colors = RadioButtonDefaults.colors(
+                    selectedColor = d.lime, unselectedColor = d.text))
+                Text(label, color = if (highlightSelectedLabel && current == i) d.lime else d.text,
+                    fontSize = d.body, fontWeight = FontWeight.Medium)
             }
         }
     }

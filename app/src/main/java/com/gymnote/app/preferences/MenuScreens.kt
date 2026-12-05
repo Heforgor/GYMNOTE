@@ -39,15 +39,12 @@ internal fun MenuScreen(open: (String) -> Unit) {
             MenuCard { MenuAction(gymString(R.string.menu_profile), "profile", detail = profileDetail, featured = true) { open("profile") } }
             MenuCard(gymString(R.string.menu_manage_training)) {
                 MenuAction(gymString(R.string.exercise_catalog), "dumbbell", separator = true) { open("catalog") }
-                MenuAction(gymString(R.string.all_notes), "note", separator = true) { open("notes") }
-                MenuAction(gymString(R.string.goals), "goal", separator = true) { open("goals") }
-                MenuAction(gymString(R.string.gyms), "gym") { open("places") }
+                MenuAction(gymString(R.string.all_notes), "note") { open("notes") }
             }
             MenuCard(gymString(R.string.calculators)) {
                 MenuAction(gymString(R.string.menu_calculator_title, "1RM"), "calculator", separator = true) { open("calc/1RM") }
-                MenuAction(gymString(R.string.menu_calculator_title, gymString(R.string.plates)), "plate", separator = true) { open("calc/원판") }
-                MenuAction(gymString(R.string.menu_calculator_title, gymString(R.string.calories)), "fire", separator = true) { open("calc/칼로리") }
-                MenuAction(gymString(R.string.menu_calculator_title, gymString(R.string.macros)), "pie") { open("calc/매크로") }
+                MenuAction(gymString(R.string.menu_calculator_title, gymString(R.string.calories)), "fire", separator = true, labelSuffix = "(Beta)") { open("calc/칼로리") }
+                MenuAction(gymString(R.string.menu_calculator_title, gymString(R.string.macros)), "pie", labelSuffix = "(Beta)") { open("calc/매크로") }
             }
             MenuCard(gymString(R.string.menu_manage_data)) {
                 MenuAction(gymString(R.string.data_transfer), "cloud", separator = true) { open("transfer") }
@@ -141,6 +138,6 @@ internal fun AllNotesScreen(db: GymDatabase, close: () -> Unit) {
         }
     }
     exerciseId?.let { id ->
-        ExerciseNotes(db, id, grouped[id].orEmpty(), LocalOptions.current["noteHelpClosed"] != "true") { exerciseId = null }
+        ExerciseNotes(db, id, catalog.find { it.id == id }?.displayName().orEmpty(), grouped[id].orEmpty(), LocalOptions.current["noteHelpClosed"] != "true") { exerciseId = null }
     }
 }

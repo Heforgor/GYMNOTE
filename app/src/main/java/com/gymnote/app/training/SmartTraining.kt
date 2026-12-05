@@ -19,12 +19,19 @@ internal class SmartTraining(private val db: GymDatabase) {
         PriorExercise(record, matched, dao.rows(matched.id).filter { it.done })
     }
 
-    suspend fun recentSetGroups(item: WorkoutExercise): List<RecentSetGroup> = db.withTransaction {
+    suspend fun recentSetGroups(item: WorkoutExercise, includeIncomplete: Boolean = false): List<RecentSetGroup> = db.withTransaction {
         val groups = dao.completedMovementSets(item.exerciseId, item.weightMode, null, false)
             .groupBy { it.parentWorkoutId }
         groups.mapNotNull { (id, rows) ->
             val workout = dao.workout(id) ?: return@mapNotNull null
-            val sets = rows.map { it.set }.sortedWith(compareBy<WorkoutSet> { it.instanceId }.thenBy { it.position })
+            val exercises = dao.items(id)
+            val sets = if (includeIncomplete) {
+                exercises.filter { it.exerciseId == item.exerciseId && it.weightMode == item.weightMode }
+                    .flatMap { dao.rows(it.id) }
+            } else {
+                val completed = rows.map { it.set }.groupBy { it.instanceId }
+                exercises.flatMap { completed[it.id].orEmpty().sortedBy { set -> set.position } }
+            }
             RecentSetGroup(id, workout.date, workout.endedAt ?: workout.createdAt, sets)
         }.sortedWith(compareByDescending<RecentSetGroup> { it.date }.thenByDescending { it.completedAt }.thenBy { it.workoutId })
     }
@@ -33,7 +40,7 @@ internal class SmartTraining(private val db: GymDatabase) {
         val current = requireNotNull(dao.instance(item.id))
         val workout = requireNotNull(dao.workout(current.workoutId))
         check(workout.status == "ACTIVE" && current.exerciseId == item.exerciseId && current.weightMode == item.weightMode)
-        val source = recentSetGroups(current).firstOrNull { it.workoutId == record.workoutId }
+        val source = recentSetGroups(current, includeIncomplete = true).firstOrNull { it.workoutId == record.workoutId }
         check(source?.sets == record.sets && record.sets.isNotEmpty()) { "과거 기록이 변경되었습니다." }
         val oldSets = dao.rows(current.id)
         if (oldSets.any { it.id == workout.timerSetId }) {

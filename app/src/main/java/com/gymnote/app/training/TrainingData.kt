@@ -23,8 +23,30 @@ internal fun weightMg(text: String, unit: String): Long? = text.toBigDecimalOrNu
     val kg = if (unit == "lb") it * BigDecimal("0.45359237") else it
     try { kg.movePointRight(6).setScale(0, RoundingMode.HALF_UP).longValueExact() } catch (_: ArithmeticException) { null }
 }
+internal fun copySetForInsertion(source: WorkoutSet, position: Int): WorkoutSet =
+    source.copy(id = UUID.randomUUID().toString(), position = position, done = false, completedAt = null,
+        completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = null)
+
 internal class TrainingEdits(private val db: GymDatabase) {
     private val dao = db.dao()
+    suspend fun mergeCustomExercise(sourceId: String, targetId: String): Int = db.withTransaction {
+        val source = requireNotNull(dao.exercise(sourceId)?.takeIf { it.custom && it.deletedAt == null }) {
+            "병합할 커스텀 운동을 찾을 수 없습니다."
+        }
+        val target = requireNotNull(dao.exercise(targetId)?.takeIf { !it.custom && it.deletedAt == null }) {
+            "연결할 기존 운동을 찾을 수 없습니다."
+        }
+        val count = dao.countMergeWorkouts(sourceId)
+        val now = System.currentTimeMillis()
+        dao.mergeExerciseInstances(source.id, target.id, target.nameKo, target.nameEn,
+            target.primaryMuscle, target.secondaryMuscle, target.equipment, target.weightMode)
+        dao.mergeExerciseNotes(source.id, target.id)
+        dao.mergeExerciseGoals(source.id, target.id)
+        dao.mergeCsvExerciseMappings(source.id, target.id)
+        if (source.favorite && !target.favorite) dao.toggleFavorite(target.id, now)
+        dao.archiveCustomExercise(source.id, now)
+        count
+    }
     suspend fun changeWorkout(id: String, change: (Workout) -> Workout) = db.withTransaction {
         val old = requireNotNull(dao.workout(id))
         val changed = change(old)
@@ -49,8 +71,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
         val p = if (before == null) rows.size else rows.indexOfFirst { it.id == before }.takeIf { it >= 0 } ?: rows.size
         val source = rows.getOrNull(p) ?: rows.lastOrNull() ?: WorkoutSet(instanceId = itemId)
         for ((index, row) in rows.withIndex()) if (index >= p) dao.save(row.copy(position = index + 1))
-        dao.save(source.copy(id = UUID.randomUUID().toString(), position = p, done = false, completedAt = null,
-            completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = null))
+        dao.save(copySetForInsertion(source, p))
         dao.instance(itemId)?.let { dao.reviseRoutine(it.workoutId, System.currentTimeMillis()) }
     }
     suspend fun deleteSet(id: String): WorkoutSet? = db.withTransaction {
@@ -189,7 +210,7 @@ internal class TrainingEdits(private val db: GymDatabase) {
             }
             "pause" -> w.copy(timerEndsAt = null, timerRemainingMs = left.coerceAtLeast(0), timerMonotonicMs = null)
             "adjustRest" -> {
-                val duration = ((w.restRemaining(now, mono, currentBoot) ?: fallbackMs) + value)
+                val duration = ((w.restRemaining(now, mono, currentBoot)?.coerceAtLeast(0L) ?: fallbackMs) + value)
                     .coerceIn(0L, 600_000L)
                 if (w.timerEndsAt == null) {
                     if (w.timerRemainingMs == null) {

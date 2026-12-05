@@ -57,6 +57,7 @@ fun TransferScreen(db: GymDatabase) {
     var importing by remember { mutableStateOf<Snapshot?>(null) }
     var merging by remember { mutableStateOf(false) }
     var confirmReplace by remember { mutableStateOf(false) }
+    var fleekFile by remember { mutableStateOf<FleekCsvFile?>(null) }
     var csvRows by remember { mutableStateOf<List<CsvTransfer.Row>>(emptyList()) }
     var csvType by rememberSaveable { mutableStateOf("세트") }
     var start by rememberSaveable { mutableStateOf("") }
@@ -74,9 +75,14 @@ fun TransferScreen(db: GymDatabase) {
             catch (cancel: CancellationException) { throw cancel }
             catch (e: Exception) {
                 LocalTransferLog.add(context, action, e.javaClass.simpleName)
-                problem = if (e is IllegalArgumentException || e is IllegalStateException) e.message ?: "작업 실패"
-                else if (e is SecurityException) "파일 권한이 없거나 만료되었습니다."
-                else "작업을 완료하지 못했습니다. 저장 공간과 파일을 확인하세요."
+                problem = when (e) {
+                    is IllegalArgumentException, is IllegalStateException -> e.message ?: "작업 실패"
+                    is SecurityException -> "파일 권한이 없거나 만료되었습니다."
+                    is android.database.sqlite.SQLiteFullException -> "기기 저장 공간이 부족합니다."
+                    is android.database.sqlite.SQLiteConstraintException -> "기존 데이터와 식별자가 충돌해 저장을 취소했습니다."
+                    is java.io.FileNotFoundException -> "선택한 파일을 찾거나 열 수 없습니다."
+                    else -> "작업을 완료하지 못했습니다. 저장 공간과 파일을 확인하세요."
+                }
             } finally { busy = false }
         }
     }
@@ -114,8 +120,21 @@ fun TransferScreen(db: GymDatabase) {
     }
     val csvImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) run("csv-read") {
-            ExerciseDataset.install(context, db)
-            csvRows = withContext(Dispatchers.IO) { requireNotNull(resolver.openInputStream(uri)).bufferedReader().use(csv::parse) }
+            val header = withContext(Dispatchers.IO) {
+                requireNotNull(resolver.openInputStream(uri)).bufferedReader().use(Csv::header)
+            }
+            when (header) {
+                fleekColumns -> fleekFile = withContext(Dispatchers.IO) {
+                    requireNotNull(resolver.openInputStream(uri)).use(FleekCsvFile::read)
+                }
+                setColumns -> {
+                    ExerciseDataset.install(context, db)
+                    csvRows = withContext(Dispatchers.IO) {
+                        requireNotNull(resolver.openInputStream(uri)).bufferedReader().use(csv::parse)
+                    }
+                }
+                else -> error("지원하지 않는 CSV 헤더입니다. 플릭 운동 기록 CSV 또는 GYMNOTE 세트 CSV를 선택하세요.")
+            }
         }
     }
     val logExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -256,10 +275,19 @@ fun TransferScreen(db: GymDatabase) {
             Text(gymString(R.string.save))
         }
     }
+    fleekFile?.let { file ->
+        FleekImportScreen(db, file, exercises, options, busy, close = { fleekFile = null }) { mapping, staged ->
+            run("fleek-csv-import") {
+                val result = csv.importFleek(file, mapping, staged)
+                status = "운동 기록 ${result.workouts}개 · ${result.sets}세트 가져오기 완료 · 신규 커스텀 운동 ${result.customExercises}개"
+                fleekFile = null
+            }
+        }
+    }
     if (csvRows.isNotEmpty()) CsvPreview(csvRows, exercises, busy, { csvRows = emptyList() }) { mappings ->
         run("csv-import") {
-            val (added, duplicates) = csv.import(csvRows, mappings)
-            status = "${added}개 운동 추가 · 동일 기록 ${duplicates}개 확인"
+            val result = csv.importGymnote(csvRows, mappings)
+            status = "운동 기록 ${result.workouts}개 · ${result.sets}세트 · 신규 커스텀 운동 ${result.customExercises}개 · 동일 기록 ${result.duplicates}개"
             csvRows = emptyList()
         }
     }
@@ -280,6 +308,7 @@ private fun CsvPreview(rows: List<CsvTransfer.Row>, exercises: List<Exercise>, b
     AlertDialog(onDismissRequest = { if (!busy) close() }, title = { Text(gymString(R.string.csv_import_preview)) }, text = {
         Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
             Text("${rows.map { it.workout.id }.distinct().size}개 운동 · ${rows.size}세트")
+            if (missing.isNotEmpty()) Text("미매칭 종목은 원본 이름으로 자동 등록됩니다.")
             missing.forEach { source ->
                 PrefAction(source.nameKo, known[mapping[source.exerciseId]]?.nameKo ?: "종목 연결") {
                     choosing = source.exerciseId
@@ -287,7 +316,7 @@ private fun CsvPreview(rows: List<CsvTransfer.Row>, exercises: List<Exercise>, b
             }
         }
     }, dismissButton = { TextButton(onClick = close, enabled = !busy) { Text(gymString(R.string.cancel)) } },
-        confirmButton = { TextButton(enabled = !busy && missing.all { it.exerciseId in mapping }, onClick = { confirm(mapping.toMap()) }) {
+        confirmButton = { TextButton(enabled = !busy, onClick = { confirm(mapping.toMap()) }) {
             Text(gymString(R.string.confirm_import))
         } })
     choosing?.let { id ->

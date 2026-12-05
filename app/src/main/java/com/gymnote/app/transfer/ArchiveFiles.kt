@@ -97,8 +97,18 @@ internal object Csv {
     fun unprotect(input: String): String = if (input.startsWith("'") &&
         field(input.drop(1)) == "\"" + input.replace("\"", "\"\"") + "\"") input.drop(1) else input
 
-    fun read(reader: java.io.Reader, onRow: (List<String>) -> Unit) {
+    fun header(reader: java.io.Reader): List<String> {
+        var header = emptyList<String>()
+        read(reader, firstOnly = true) { header = it.map(String::trim) }
+        return header
+    }
+
+    fun read(reader: java.io.Reader, onRow: (List<String>) -> Unit) = read(reader, firstOnly = false, onRow)
+
+    private fun read(reader: java.io.Reader, firstOnly: Boolean, onRow: (List<String>) -> Unit) {
         val source = java.io.PushbackReader(reader.buffered(), 1)
+        val first = source.read()
+        if (first >= 0 && first != 0xFEFF) source.unread(first)
         val cells = mutableListOf<String>()
         var cell = StringBuilder()
         var quoted = false
@@ -131,6 +141,7 @@ internal object Csv {
                 '\n', '\r' -> {
                     if (ch == '\r') { val next = source.read(); if (next >= 0 && next != 10) source.unread(next) }
                     flushRow()
+                    if (firstOnly) return
                 }
                 else -> { require(!endedQuote); cell.append(ch) }
             }

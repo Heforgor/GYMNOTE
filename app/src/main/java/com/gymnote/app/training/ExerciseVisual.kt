@@ -7,7 +7,6 @@ import android.graphics.drawable.Drawable
 import android.util.LruCache
 import android.widget.ImageView
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -61,13 +60,23 @@ private object VisualAssets {
         }
     }
 
-    private fun transparentBackdrop(bitmap: Bitmap): Bitmap {
+    fun transparentBackdrop(bitmap: Bitmap): Bitmap {
         val d = WorkoutDesign
         val width = bitmap.width
         val height = bitmap.height
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
         if (pixels.any { android.graphics.Color.alpha(it) < 255 }) return bitmap
+        val corners = listOf(0, width - 1, pixels.size - width, pixels.lastIndex)
+        val lightCorners = corners.count {
+            val pixel = pixels[it]
+            val red = android.graphics.Color.red(pixel)
+            val green = android.graphics.Color.green(pixel)
+            val blue = android.graphics.Color.blue(pixel)
+            val low = minOf(red, green, blue)
+            low >= d.backdropSolid && maxOf(red, green, blue) - low <= d.backdropMaxChroma
+        }
+        if (lightCorners < 3) return bitmap
         val visited = BooleanArray(pixels.size)
         val queue = IntArray(pixels.size)
         var read = 0
@@ -113,11 +122,11 @@ private object VisualAssets {
     suspend fun workoutAnimation(file: File, loop: Boolean): Drawable? = withContext(decoding) {
         val key = "${file.absolutePath}:${file.length()}:${file.lastModified()}"
         try {
-            val frames = animations.get(key) ?: WorkoutGifFrames.read(file.readBytes()).also {
+            val frames = animations.get(key) ?: WorkoutGifFrames.read(file.readBytes(), customSize = file.name == "custom.gif").also {
                 it.bitmap(0)
                 animations.put(key, it)
             }
-            WorkoutGifDrawable(frames, frames.bitmap(0), loop)
+            WorkoutGifDrawable(frames, transparentBackdrop(frames.bitmap(0)), loop, ::transparentBackdrop)
         } catch (_: IOException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -136,12 +145,10 @@ internal fun rememberExerciseVisuals(): Map<String, ExerciseVisualAsset> {
 
 @Composable
 internal fun ExerciseThumbnail(
-    asset: ExerciseVisualAsset?, size: Dp, modifier: Modifier = Modifier, neutralizeBackdrop: Boolean = false
+    asset: ExerciseVisualAsset?, size: Dp, modifier: Modifier = Modifier, neutralizeBackdrop: Boolean = true
 ) {
     val pixels = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
-    val backdrop = if (neutralizeBackdrop) Modifier
-        else Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-    Box(modifier.size(size).then(backdrop), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
         ExerciseStill(asset?.thumbnail, pixels, cache = true, fallback = asset?.image,
             neutralizeBackdrop = neutralizeBackdrop)
     }
@@ -197,7 +204,10 @@ private fun ExerciseAnimationFrame(frame: Drawable, title: String) {
 }
 
 @Composable
-internal fun ExerciseVisualPreview(asset: ExerciseVisualAsset?, exerciseId: String, title: String) {
+internal fun ExerciseVisualPreview(
+    asset: ExerciseVisualAsset?, exerciseId: String, title: String,
+    playbackControl: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
+) {
     var playing by rememberSaveable(exerciseId) { mutableStateOf(false) }
     key(exerciseId, asset?.gif, playing) {
         var playbackFailed by remember { mutableStateOf(false) }
@@ -223,8 +233,12 @@ internal fun ExerciseVisualPreview(asset: ExerciseVisualAsset?, exerciseId: Stri
         if (playbackFailed) Text(gymString(R.string.exercise_play_failed), style = MaterialTheme.typography.bodySmall)
     }
     when {
-        asset?.gif != null -> TextButton(onClick = { playing = !playing }) {
-            Text(gymString(if (playing) R.string.exercise_stop_animation else R.string.exercise_play_animation))
+        asset?.gif != null -> {
+            val toggle = { playing = !playing }
+            if (playbackControl != null) playbackControl(playing, toggle)
+            else TextButton(onClick = toggle) {
+                Text(gymString(if (playing) R.string.exercise_stop_animation else R.string.exercise_play_animation))
+            }
         }
         asset == null -> Text(gymString(R.string.exercise_no_visual), style = MaterialTheme.typography.bodySmall)
     }

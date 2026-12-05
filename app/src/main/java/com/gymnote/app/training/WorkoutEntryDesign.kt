@@ -1,7 +1,31 @@
 package com.gymnote.app.training
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.MotionDurationScale
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import android.os.SystemClock
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -43,6 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gymnote.app.R
@@ -208,14 +233,14 @@ internal fun EntryHeader(
                 }
             }
         }
-        Box(Modifier.align(Alignment.CenterEnd)) { FreeWorkoutMore(menu) }
+        Box(Modifier.align(Alignment.CenterEnd)) { FreeWorkoutMore(open = menu) }
     }
 }
 
 @Composable
 internal fun EntrySection(
     label: String, expanded: Boolean, toggle: () -> Unit, icon: String, iconLabel: String,
-    action: () -> Unit
+    fontScale: Float = 1f, action: () -> Unit
 ) {
     val d = WorkoutEntryDesign
     Row(Modifier.fillMaxWidth().heightIn(min = d.sectionHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -231,7 +256,8 @@ internal fun EntrySection(
                 drawLine(d.muted, a, middle, d.chevronStroke.toPx(), cap = StrokeCap.Round)
                 drawLine(d.muted, middle, b, d.chevronStroke.toPx(), cap = StrokeCap.Round)
             }
-            Text(label, Modifier.padding(start = d.headingGap), color = d.text, fontWeight = FontWeight.SemiBold)
+            Text(label, Modifier.padding(start = d.headingGap), color = d.text, fontWeight = FontWeight.SemiBold,
+                fontSize = if (fontScale == 1f) TextUnit.Unspecified else LocalTextStyle.current.fontSize * fontScale)
         }
         IconButton(onClick = action) {
             val description = Modifier.semantics { contentDescription = iconLabel }
@@ -252,7 +278,7 @@ internal class EntryTimerActions(
 )
 
 @Composable
-internal fun EntryRestBar(remaining: String, expand: () -> Unit, actions: EntryTimerActions) {
+internal fun EntryRestBar(remaining: Int, expand: () -> Unit, actions: EntryTimerActions) {
     val d = WorkoutEntryDesign
     Column(Modifier.fillMaxWidth().heightIn(min = d.timerHeight)
         .clip(RoundedCornerShape(topStart = d.timerCorner, topEnd = d.timerCorner)).background(d.background)
@@ -268,9 +294,15 @@ internal fun EntryRestBar(remaining: String, expand: () -> Unit, actions: EntryT
         Text(gymString(R.string.rest_time), Modifier.clickable(onClick = expand),
             color = d.accent, style = MaterialTheme.typography.labelMedium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(remaining, Modifier.weight(1f).clickable(onClick = expand), color = d.text,
-                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = d.timerClock, lineHeight = d.timerClock * 1.2f))
+            val clockStyle = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = d.timerClock, lineHeight = d.timerClock * 1.2f, fontWeight = FontWeight.Bold)
+            val unit = gymString(R.string.seconds)
+            Row(Modifier.weight(1f).clickable(onClick = expand).clearAndSetSemantics {
+                contentDescription = "$remaining $unit"
+            }, verticalAlignment = Alignment.CenterVertically) {
+                RollingRestDigits(remaining, clockStyle, d.text)
+                Text(unit, Modifier.padding(start = 5.dp), color = d.text, style = clockStyle)
+            }
             EntryTimerButtons(actions, expanded = false)
         }
     }
@@ -285,7 +317,8 @@ private fun EntryTimerHandle(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun ExpandedEntryRestTimer(
-    visible: Boolean, seconds: String, fraction: Float, selectedPreset: Int?, actions: EntryTimerActions,
+    visible: Boolean, seconds: Int, remainingMs: Long, budgetMs: Long,
+    wallDeadline: Long?, monotonicDeadline: Long?, selectedPreset: Int?, actions: EntryTimerActions,
     close: () -> Unit, settings: () -> Unit, preset: (Int?) -> Unit
 ) {
     val d = WorkoutEntryDesign
@@ -312,19 +345,23 @@ internal fun ExpandedEntryRestTimer(
                 Box(Modifier.padding(top = d.expandedRingTop).fillMaxWidth(d.ringWidthFraction)
                     .aspectRatio(1f).collapseTimerOnSwipe(close),
                     contentAlignment = Alignment.Center) {
+                    val progress = rememberRestProgress(
+                        remainingMs, budgetMs, wallDeadline, monotonicDeadline, actions.running,
+                    )
                     Canvas(Modifier.fillMaxSize()) {
                         val stroke = size.width * d.ringStrokeFraction
                         val inset = Offset(stroke / 2, stroke / 2)
                         val ring = Size(size.width - stroke, size.height - stroke)
                         val style = Stroke(stroke, cap = StrokeCap.Round)
                         drawArc(d.cell, 0f, 360f, false, inset, ring, style = style)
+                        val fraction = progress()
                         if (fraction > 0f) rotate(-90f) {
                             drawArc(Brush.sweepGradient(listOf(d.yellow, d.accent), center),
-                                0f, 360f * fraction.coerceIn(0f, 1f), false, inset, ring, style = style)
+                                0f, 360f * fraction, false, inset, ring, style = style)
                         }
                     }
-                    Text(seconds, color = d.text, style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = d.ringClock, lineHeight = d.ringClock * 1.05f, fontWeight = FontWeight.SemiBold))
+                    RollingRestDigits(seconds, centerDigits = true, style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = d.ringClock, lineHeight = d.ringClock * 1.05f, fontWeight = FontWeight.SemiBold), ink = d.text)
                 }
                 Spacer(Modifier.height(d.expandedButtonsTop))
                 EntryTimerButtons(actions, expanded = true)
@@ -347,6 +384,73 @@ internal fun ExpandedEntryRestTimer(
         }
     }
 }
+}
+
+@Composable
+private fun rememberRestProgress(
+    remainingMs: Long, budgetMs: Long, wallDeadline: Long?, monotonicDeadline: Long?, running: Boolean,
+): () -> Float {
+    val owner = LocalLifecycleOwner.current
+    val target = (remainingMs.toFloat() / budgetMs).coerceIn(0f, 1f)
+    val displayed = remember { mutableFloatStateOf(target) }
+    val correction = remember { Animatable(0f) }
+    val wasRunning = remember { mutableStateOf(running) }
+    val waitingAtZero = !running && wallDeadline != null && remainingMs == 0L
+    LaunchedEffect(owner, running, wallDeadline, monotonicDeadline, budgetMs, if (running) null else target) {
+        val pausing = wasRunning.value && !running && wallDeadline == null && remainingMs > 0 && target < 1f
+        wasRunning.value = running
+        if (waitingAtZero) {
+            displayed.floatValue = 0f
+        } else if (!running || wallDeadline == null) {
+            val motion = Animatable(displayed.floatValue)
+            motion.animateTo(target, if (pausing) snap() else tween(GymMotion.clock)) { displayed.floatValue = value }
+        } else owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            fun remaining(): Long = monotonicDeadline?.minus(SystemClock.elapsedRealtime())
+                ?: (wallDeadline - System.currentTimeMillis())
+            val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            val initial = (remaining().toFloat() / budgetMs).coerceIn(0f, 1f)
+            correction.snapTo(if (scale > 0f) displayed.floatValue - initial else 0f)
+            val settle = launch { correction.animateTo(0f, tween(GymMotion.clock)) }
+            try {
+                while (true) {
+                    val left = remaining()
+                    displayed.floatValue = if (left <= 0L) 0f
+                        else (left.toFloat() / budgetMs + correction.value).coerceIn(0f, 1f)
+                    if (left <= 0L) break
+                    if (scale > 0f) withFrameMillis { } else delay(minOf(left, 250L))
+                }
+            } finally {
+                settle.cancel()
+            }
+        }
+    }
+    return { displayed.floatValue }
+}
+
+@Composable
+private fun RollingRestDigits(seconds: Int, style: TextStyle, ink: Color, centerDigits: Boolean = false) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val digitWidth = with(density) {
+        (0..9).maxOf { measurer.measure(it.toString(), style).size.width }.toDp()
+    }
+    val paddingSlots = 3 - seconds.toString().length
+    Row(Modifier.offset(x = if (centerDigits) digitWidth * (-paddingSlots / 2f) else 0.dp)
+        .clearAndSetSemantics { contentDescription = seconds.toString() }) {
+        repeat(3) { place ->
+            AnimatedContent(seconds, Modifier.width(digitWidth).clipToBounds(),
+                contentAlignment = Alignment.Center, contentKey = { it.toString().padStart(3)[place] },
+                transitionSpec = {
+                    val sign = if (targetState > initialState) -1 else 1
+                    (slideInVertically(tween(GymMotion.clock)) { sign * it } + fadeIn(tween(GymMotion.clock)))
+                        .togetherWith(slideOutVertically(tween(GymMotion.clock)) { -sign * it } + fadeOut(tween(GymMotion.clock)))
+                        .using(SizeTransform(clip = true))
+                }, label = "Rest digit",
+            ) { value ->
+                Text(value.toString().padStart(3)[place].toString(), color = ink, style = style, maxLines = 1)
+            }
+        }
+    }
 }
 
 private fun Modifier.collapseTimerOnSwipe(close: () -> Unit): Modifier = pointerInput(close) {
@@ -391,14 +495,16 @@ private fun EntryTimerControl(
 }
 
 @Composable
-internal fun EntryAction(label: String, mark: String, color: Color, enabled: Boolean, click: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EntryAction(label: String, mark: String, color: Color, enabled: Boolean, click: () -> Unit, modifier: Modifier = Modifier,
+    fontSize: TextUnit = WorkoutEntryDesign.actionText,
+) {
     val d = WorkoutEntryDesign
     val ink = if (enabled) color else d.muted
     Row(modifier.heightIn(min = d.actionHeight).motionClick(enabled, click),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         EntryMark(mark, ink, Modifier.size(d.actionIcon))
         Text(label, Modifier.padding(start = d.headingGap), color = ink,
-            fontWeight = FontWeight.SemiBold, fontSize = d.actionText)
+            fontWeight = FontWeight.SemiBold, fontSize = fontSize)
     }
 }
 
@@ -451,6 +557,19 @@ internal fun EntryMark(mark: String, ink: Color, modifier: Modifier = Modifier) 
                 line(.63f, .50f, .36f, .50f)
                 line(.45f, .50f, .66f, .71f)
             }
+            "reorder" -> {
+                for (height in listOf(.27f, .50f, .73f)) line(.15f, height, .85f, height)
+            }
+            "link" -> {
+                rotate(-45f) {
+                    val outline = Stroke(stroke, cap = StrokeCap.Round)
+                    for (left in listOf(.08f, .51f)) {
+                        drawRoundRect(ink, point(left, .34f), Size(size.width * .41f, size.height * .32f),
+                            CornerRadius(size.height * .16f), style = outline)
+                    }
+                    line(.37f, .50f, .63f, .50f)
+                }
+            }
             "replace" -> {
                 line(.15f, .34f, .85f, .34f); line(.68f, .17f, .85f, .34f); line(.85f, .34f, .68f, .51f)
                 line(.85f, .69f, .15f, .69f); line(.15f, .69f, .32f, .52f); line(.15f, .69f, .32f, .86f)
@@ -461,6 +580,20 @@ internal fun EntryMark(mark: String, ink: Color, modifier: Modifier = Modifier) 
                     moveTo(size.width * .27f, size.height * .38f); lineTo(size.width * .73f, size.height * .38f)
                     lineTo(size.width * .92f, size.height * .86f); lineTo(size.width * .08f, size.height * .86f); close()
                 }, ink)
+            }
+            "up" -> {
+                line(.50f, .22f, .50f, .78f)
+                line(.50f, .22f, .25f, .49f)
+                line(.50f, .22f, .75f, .49f)
+            }
+            "reset" -> {
+                val resetStroke = size.minDimension * .105f
+                val tip = point(.172f, .412f)
+                drawArc(ink, 195f, 300f, false, topLeft = point(.16f, .16f),
+                    size = Size(size.width * .68f, size.height * .68f),
+                    style = Stroke(resetStroke, cap = StrokeCap.Round))
+                drawLine(ink, point(.172f, .20f), tip, resetStroke, StrokeCap.Round)
+                drawLine(ink, tip, point(.385f, .412f), resetStroke, StrokeCap.Round)
             }
             "back", "next" -> {
                 val from = if (mark == "back") .65f else .35f

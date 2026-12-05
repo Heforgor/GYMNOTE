@@ -1,6 +1,12 @@
 package com.gymnote.app.history
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import com.gymnote.app.training.WorkoutDesign
+import com.gymnote.app.ui.GymMotion
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,13 +27,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 @Composable
-internal fun RatingRow(rating: Int?, enabled: Boolean = true, choose: (Int?) -> Unit) {
+internal fun RatingRow(rating: Int?, enabled: Boolean = true, compact: Boolean = false, choose: (Int?) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         for (value in 1..5) {
             TextButton(onClick = { choose(value.takeUnless { it == rating }) }, enabled = enabled,
-                modifier = Modifier.size(48.dp).semantics { contentDescription = "평가 ${value}점" },
+                modifier = Modifier.size(if (compact) 44.dp else 48.dp).semantics { contentDescription = "평가 ${value}점" },
                 contentPadding = PaddingValues(0.dp)) {
-                Text(if (value <= (rating ?: 0)) "★" else "☆", style = MaterialTheme.typography.titleLarge)
+                val filled = value <= (rating ?: 0)
+                val color by animateColorAsState(if (filled) WorkoutDesign.accent else WorkoutDesign.muted,
+                    tween(GymMotion.pulse), label = "Rating color")
+                val scale by animateFloatAsState(if (value == rating) 1.08f else 1f,
+                    tween(GymMotion.pulse), label = "Rating scale")
+                CompletionIcon(CompletionGlyph.Star, color, Modifier.size(if (compact) 27.dp else 31.dp).graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                })
             }
         }
     }

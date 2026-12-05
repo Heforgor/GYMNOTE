@@ -6,8 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -104,28 +102,9 @@ internal fun WorkoutCompletionContent(
                     }
                 }
                 HorizontalDivider(color = design.completionBorder)
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = design.completionRatingGap).selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(design.completionRatingSpacing, Alignment.CenterHorizontally),
-                ) {
-                    for (value in 1..5) {
-                        val selected = value == workout.rating
-                        val label = gymString(R.string.completion_rating_label, value)
-                        Box(
-                            Modifier.weight(1f, fill = false).size(design.completionStarTouch).clip(shape)
-                                .selectable(selected, role = Role.RadioButton) { onRate(value.takeUnless { selected }) }
-                                .semantics { contentDescription = label },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CompletionIcon(CompletionGlyph.Star,
-                                if (value <= (workout.rating ?: 0)) design.accent else design.muted,
-                                Modifier.fillMaxSize().padding(design.completionStarPadding))
-                        }
-                    }
+                Box(Modifier.padding(vertical = design.completionRatingGap)) {
+                    RatingRow(workout.rating, choose = onRate)
                 }
-                Text(noteLabel, Modifier.align(Alignment.Start).padding(bottom = design.completionGap),
-                    color = design.muted, fontSize = design.completionMemoText, fontWeight = FontWeight.Medium,
-                    lineHeight = design.completionMemoText * 1.3f)
                 BasicTextField(
                     value = memo, onValueChange = onMemo,
                     modifier = Modifier.fillMaxWidth().heightIn(min = noteHeight)
@@ -137,6 +116,12 @@ internal fun WorkoutCompletionContent(
                         color = Color.White, fontSize = design.completionMemoText, lineHeight = design.completionMemoText * 1.4f,
                     ),
                     cursorBrush = SolidColor(design.accent),
+                    decorationBox = { field ->
+                        Box {
+                            if (memo.isEmpty()) CompletionMemoHint()
+                            field()
+                        }
+                    },
                 )
             }
             Row(
@@ -148,6 +133,13 @@ internal fun WorkoutCompletionContent(
             }
         }
     }
+}
+
+@Composable
+internal fun CompletionMemoHint() {
+    Text(gymString(R.string.completion_memo_hint), color = design.muted,
+        fontSize = design.completionMemoText, fontWeight = FontWeight.Medium,
+        lineHeight = design.completionMemoText * 1.3f)
 }
 
 @Composable
@@ -165,19 +157,19 @@ private fun CompletionButton(text: String, filled: Boolean, modifier: Modifier, 
     val shape = RoundedCornerShape(design.completionCorner)
     Box(
         modifier.heightIn(min = design.completionButtonHeight).clip(shape)
-            .then(if (filled) Modifier.background(design.accent) else Modifier.border(1.5.dp, Color.White, shape))
+            .background(if (filled) design.accent else Color.White)
             .clickable(role = Role.Button, onClick = action).padding(design.completionGap),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (filled) Color.Black else Color.White, fontSize = design.completionButtonText,
+        Text(text, color = Color.Black, fontSize = design.completionButtonText,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
 
-private enum class CompletionGlyph { Calendar, Clock, Pencil, Star }
+internal enum class CompletionGlyph { Calendar, Clock, Pencil, Star }
 
 @Composable
-private fun CompletionIcon(glyph: CompletionGlyph, color: Color, modifier: Modifier) {
+internal fun CompletionIcon(glyph: CompletionGlyph, color: Color, modifier: Modifier) {
     Canvas(modifier) {
         fun point(x: Float, y: Float) = Offset(size.width * x, size.height * y)
         val stroke = size.minDimension * .085f

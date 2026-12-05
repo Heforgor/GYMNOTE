@@ -1,6 +1,13 @@
 package com.gymnote.app.metrics
 
-import com.gymnote.app.ui.displayName
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -18,11 +25,7 @@ import com.gymnote.app.ui.MenuPage
 import com.gymnote.app.ui.GymDesign
 import com.gymnote.app.R
 import com.gymnote.app.data.*
-import com.gymnote.app.training.Confirm
-import com.gymnote.app.training.Options
 import org.json.JSONObject
-
-private val defaultPlates = "20:2,15:2,10:2,5:4,2.5:4,1.25:2"
 
 @Composable
 fun CalculatorScreen(db: GymDatabase, kind: String) {
@@ -33,26 +36,19 @@ fun CalculatorScreen(db: GymDatabase, kind: String) {
     val bodies by remember(db) { dao.bodies() }.collectAsStateWithLifecycle(emptyList())
     val body = bodies.firstOrNull { it.deletedAt == null }
     var showHistory by rememberSaveable(kind) { mutableStateOf(false) }
-    var plateTarget by rememberSaveable { mutableStateOf<String?>(null) }
-    var plateUnit by rememberSaveable { mutableStateOf("kg") }
-    fun recordFor(type: String, inputs: Map<String, Any>, outputs: Map<String, Any>) {
+    fun record(inputs: Map<String, Any>, outputs: Map<String, Any>) {
         write {
-            dao.save(CalcResult(type = type, inputs = JSONObject(inputs).toString(), outputs = JSONObject(outputs).toString(),
+            dao.save(CalcResult(type = kind, inputs = JSONObject(inputs).toString(), outputs = JSONObject(outputs).toString(),
                 formulaVersion = FitnessMath.VERSION.toInt()))
-            if (type == "칼로리") (outputs["목표 kcal"] as? Number)?.let { dao.save(Setting("calorieTarget", it.toString())) }
+            if (kind == "칼로리") (outputs["목표 kcal"] as? Number)?.let { dao.save(Setting("calorieTarget", it.toString())) }
         }
     }
-    fun record(inputs: Map<String, Any>, outputs: Map<String, Any>) = recordFor(kind, inputs, outputs)
     MenuPage {
         MenuCard(icon = "calculator") {
             Column(Modifier.fillMaxWidth().padding(GymDesign.menuInset),
                 verticalArrangement = Arrangement.spacedBy(GymDesign.menuTitleGap)) {
                 when (kind) {
-                    "1RM" -> OneRm(db, prefs, ::record) { target, unit ->
-                        plateTarget = target.fmt(5)
-                        plateUnit = unit
-                    }
-                    "원판" -> Plates(db, prefs, record = ::record)
+                    "1RM" -> OneRm(prefs, ::record)
                     "칼로리" -> Calories(body, prefs, ::record)
                     "매크로" -> Macros(body, prefs, ::record)
                 }
@@ -67,6 +63,14 @@ fun CalculatorScreen(db: GymDatabase, kind: String) {
                 rows.take(25).forEach { result ->
                     Label(java.time.Instant.ofEpochMilli(result.createdAt).atZone(java.time.ZoneId.systemDefault())
                         .toLocalDateTime().withSecond(0).withNano(0).toString().replace('T', ' '))
+                    if (result.type == "1RM") {
+                        val inputs = runCatching { JSONObject(result.inputs) }.getOrNull()
+                        val exercise = CalculatorLift.entries.find { it.name == inputs?.optString("종목") }
+                        if (exercise != null) {
+                            LineItem(gymString(R.string.exercise), gymString(exercise.label))
+                            LineItem(gymString(R.string.formula), inputs?.optString("공식").orEmpty())
+                        }
+                    }
                     runCatching { JSONObject(result.outputs) }.getOrNull()?.let { json ->
                         json.keys().forEach { key -> LineItem(key, json.get(key).toString()) }
                     }
@@ -74,127 +78,118 @@ fun CalculatorScreen(db: GymDatabase, kind: String) {
             }
         }
     }
-    plateTarget?.let { target ->
-        Options(gymString(R.string.plate_setup), { plateTarget = null }) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Plates(db, prefs + ("unit" to plateUnit), initialTarget = target) { input, result ->
-                    recordFor("원판", input, result)
+
+}
+
+@Composable
+private fun OneRm(prefs: Map<String, String>, record: (Map<String, Any>, Map<String, Any>) -> Unit) {
+    val d = StatsDesign
+    var unit by rememberSaveable { mutableStateOf(prefs["unit"] ?: "kg") }
+    var exercise by rememberSaveable { mutableStateOf(CalculatorLift.Squat) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var weight by rememberSaveable { mutableStateOf("") }
+    var enteredMass by rememberSaveable { mutableStateOf<Double?>(null) }
+    var enteredUnit by rememberSaveable { mutableStateOf(unit) }
+    var times by rememberSaveable { mutableStateOf("") }
+    val count = times.trim().toIntOrNull()
+    val factor = count?.let(exercise::factor)
+    val exactWeight = enteredMass?.let {
+        if (unit == enteredUnit) it else FitnessMath.display(FitnessMath.kg(it, enteredUnit), unit)
+    }
+    val value = if (factor != null) exactWeight?.times(factor)?.takeIf { it.isFinite() } else null
+
+    val selectorLabel = gymString(R.string.exercise)
+    LineItem(selectorLabel, gymString(exercise.label) + " ▾") { picking = true }
+    if (picking) DetailChoices(selectorLabel, CalculatorLift.entries.map { gymString(it.label) }, exercise.ordinal,
+        close = { picking = false }) { index ->
+        exercise = CalculatorLift.entries[index]
+        picking = false
+    }
+    Choices(listOf("kg", "lb"), unit) { next ->
+        if (unit != next) {
+            weight = enteredMass?.let {
+                if (enteredUnit == next) it.fmt(10) else FitnessMath.display(FitnessMath.kg(it, enteredUnit), next).fmt(5)
+            }.orEmpty()
+            unit = next
+        }
+    }
+    Field(gymString(R.string.calc_entry_weight, unit), weight, {
+        weight = it
+        enteredMass = it.positive()
+        enteredUnit = unit
+    }, true)
+    val invalidReps = times.isNotBlank() && factor == null
+    OutlinedTextField(times, { times = it }, Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        singleLine = true, label = { Text(gymString(R.string.reps)) }, isError = invalidReps,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+        supportingText = if (invalidReps) {
+            { Text(gymString(if (exercise == CalculatorLift.Other) R.string.calc_1rm_positive_reps else R.string.calc_1rm_reps_range)) }
+        } else null)
+    val shape = RoundedCornerShape(d.detailCorner)
+    Surface(shape = shape, color = d.detailNested) {
+        Column(Modifier.fillMaxWidth().padding(d.detailPadding), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(gymString(R.string.estimated_1rm), color = d.muted, style = MaterialTheme.typography.bodyMedium)
+            CalculatorMass(value, unit, d.detailNumber, FontWeight.Bold)
+        }
+    }
+    Hint(gymString(R.string.calc_1rm_estimate))
+    if (value != null) {
+        Label(gymString(R.string.calc_reps_weight))
+        Surface(shape = shape, color = d.detailNested) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = d.detailPadding)) {
+                for (repetition in 1..12) {
+                    if (repetition > 1) HorizontalDivider(color = d.divider)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${repetition}RM", color = d.muted, style = MaterialTheme.typography.bodyMedium)
+                        CalculatorMass(value / requireNotNull(exercise.factor(repetition)), unit, d.axis, FontWeight.SemiBold)
+                    }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun OneRm(db: GymDatabase, prefs: Map<String, String>, record: (Map<String, Any>, Map<String, Any>) -> Unit,
-    openPlates: (Double, String) -> Unit) {
-    val dao = db.dao()
-    val work by remember(db) { dao.workouts() }.collectAsStateWithLifecycle(emptyList())
-    val moves by remember(db) { dao.instances() }.collectAsStateWithLifecycle(emptyList())
-    val sets by remember(db) { dao.sets() }.collectAsStateWithLifecycle(emptyList())
-    val write = WriteAction()
-    var unit by rememberSaveable { mutableStateOf(prefs["unit"] ?: "kg") }
-    var weight by rememberSaveable { mutableStateOf("") }
-    var times by rememberSaveable { mutableStateOf("") }
-    var goal by rememberSaveable { mutableStateOf("") }
-    val formula = prefs["formula"] ?: "Epley"
-    val count = times.trim().toIntOrNull()
-    val value = if (count != null) weight.positive()?.let { FitnessMath.oneRm(it, count, formula) } else null
-    Selector(gymString(R.string.formula), formula, listOf("Epley" to "Epley", "Brzycki" to "Brzycki")) {
-        write { dao.save(Setting("formula", it)) }
-    }
-    Choices(listOf("kg", "lb"), unit) { next ->
-        if (unit != next) {
-            weight = weight.number()?.let { FitnessMath.display(FitnessMath.kg(it, unit), next).fmt(5) }.orEmpty()
-            goal = goal.number()?.let { FitnessMath.display(FitnessMath.kg(it, unit), next).fmt(5) }.orEmpty()
-            unit = next
-        }
-    }
-    val rows = remember(work, moves, sets, prefs["includeWarmup"], prefs["includeDrop"]) {
-        lifts(work, moves, sets, prefs["includeWarmup"] == "true", prefs["includeDrop"] != "false")
-            .filter { (it.kg ?: 0.0) > 0 && (it.set.reps ?: 0) > 0 }
-    }
-    val recent = rows.maxByOrNull { it.set.completedAt ?: it.workout.endedAt ?: it.workout.createdAt }
-    if (recent != null) TextButton(onClick = {
-        weight = FitnessMath.display(recent.kg ?: 0.0, unit).fmt(5)
-        times = recent.set.reps?.toString().orEmpty()
-    }) { Text(gymString(R.string.load_latest_movement, recent.movement.displayName())) }
-    Field(gymString(R.string.calc_entry_weight, unit), weight, { weight = it }, true)
-    Field(gymString(R.string.reps), times, { times = it }, true)
-    Field(gymString(R.string.calc_target_1rm, unit), goal, { goal = it }, true)
-    LineItem(gymString(R.string.estimated_1rm), value?.let { "${it.fmt(2)} $unit" } ?: "—")
-    if ((count ?: 0) > 10) Hint(gymString(R.string.estimate_accuracy))
-    if (formula == "Brzycki" && (count ?: 0) >= 37) Hint(gymString(R.string.brzycki_limit))
-    if (recent != null) {
-        val pr = rows.filter { it.key == recent.key }.maxOfOrNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, formula) ?: 0.0 }
-        if (pr != null && pr > 0) LineItem(gymString(R.string.movement_1rm_record, recent.movement.displayName()), "${FitnessMath.display(pr, unit).fmt(2)} $unit")
-    }
-    if (value != null) {
-        Label(gymString(R.string.one_rm_percent))
-        (50..100 step 5).forEach { LineItem("$it%", "${(value * it / 100).fmt(2)} $unit") }
-    }
-    val target = goal.positive() ?: value
-    if (target != null) {
-        TextButton(onClick = { openPlates(target, unit) }) { Text(gymString(R.string.plate_setup)) }
-        Label(if (goal.positive() == null) gymString(R.string.calc_reps_weight) else gymString(R.string.calc_target_weights))
-        (1..10).forEach { reps ->
-            val factor = FitnessMath.oneRm(1.0, reps, formula) ?: 1.0
-            LineItem(gymString(R.string.completed_rep_count, reps), "${(target / factor).fmt(2)} $unit")
-        }
-    }
     Button(onClick = {
         val n = requireNotNull(value)
-        record(mapOf("중량" to weight, "반복" to times, "단위" to unit, "공식" to formula),
+        record(mapOf("중량" to requireNotNull(exactWeight), "반복" to requireNotNull(count), "단위" to unit,
+                "종목" to exercise.name, "공식" to exercise.method),
             mapOf("예상 1RM" to "${n.fmt(2)} $unit"))
     }, enabled = value != null) { Text(gymString(R.string.save_calculation)) }
 }
 
 @Composable
-private fun Plates(db: GymDatabase, prefs: Map<String, String>, initialTarget: String = "",
-    record: (Map<String, Any>, Map<String, Any>) -> Unit) {
-    val gyms by remember(db) { db.dao().gyms() }.collectAsStateWithLifecycle(emptyList())
-    val unit = prefs["unit"] ?: "kg"
-    var target by rememberSaveable(initialTarget) { mutableStateOf(initialTarget) }
-    var bar by rememberSaveable { mutableStateOf("20") }
-    var inventory by rememberSaveable { mutableStateOf(defaultPlates) }
-    var gym by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(gyms) {
-        if (gym.isEmpty()) gyms.find { it.isDefault }?.let {
-            gym = it.id
-            bar = (it.barMg / 1_000_000.0).fmt(3)
-            inventory = it.plates
+private fun CalculatorMass(value: Double?, unit: String, size: TextUnit, weight: FontWeight) {
+    Text(buildAnnotatedString {
+        append(value?.fmt(2) ?: "—")
+        if (value != null) {
+            append('\u00A0')
+            withStyle(SpanStyle(color = StatsDesign.lime, fontSize = size * .7f)) { append(unit) }
         }
-    }
-    if (gyms.isNotEmpty()) Selector(gymString(R.string.gym), gym, listOf("" to "직접 입력") + gyms.map { it.id to it.name }) { id ->
-        gym = id
-        gyms.find { it.id == id }?.let {
-            bar = (it.barMg / 1_000_000.0).fmt(3)
-            inventory = it.plates
+    }, color = Color.White, fontSize = size, fontWeight = weight)
+}
+
+// Only the standalone calculator uses these reference coefficients.
+private enum class CalculatorLift(val label: Int) {
+    Squat(R.string.calc_lift_squat), Bench(R.string.calc_lift_bench), Deadlift(R.string.calc_lift_deadlift),
+    Overhead(R.string.calc_lift_overhead), Other(R.string.calc_lift_other);
+
+    val method get() = if (this == Other) "Epley" else "NSCA"
+
+    fun factor(reps: Int): Double? {
+        if (reps < 1) return null
+        if (this == Other) return if (reps == 1) 1.0 else 1 + reps / 30.0
+        val factors = when (this) {
+            Squat -> squatFactors
+            Deadlift -> deadliftFactors
+            else -> pressFactors
         }
-    }
-    Field(gymString(R.string.calc_plate_target, unit), target, { target = it }, true)
-    Field(gymString(R.string.barbell_mass), bar, { bar = it }, true)
-    Field(gymString(R.string.plate_input), inventory, { inventory = it })
-    val weights = FitnessMath.inventory(inventory)
-    val n = target.positive()?.let { (FitnessMath.kg(it, unit) * 1000).toInt() }
-    val base = FitnessMath.grams(bar)
-    val result = remember(n, base, weights) {
-        if (n != null && base != null && weights != null) FitnessMath.plates(n, base, weights) else null
-    }
-    if (weights == null) Hint(gymString(R.string.plate_input_error))
-    if (n != null && base != null && n < base) Hint(gymString(R.string.under_barbell))
-    if (result != null) {
-        Label(if (result.total == n) gymString(R.string.calc_exact_plates) else gymString(R.string.calc_closest_plates))
-        val display = FitnessMath.display(result.total / 1000.0, unit)
-        LineItem(gymString(R.string.actual_total), "${display.fmt(3)} $unit")
-        if (result.eachSide.isEmpty()) Hint(gymString(R.string.no_plates))
-        result.eachSide.forEach { (grams, count) -> LineItem(gymString(R.string.plates_per_side), "${(grams / 1000.0).fmt(3)} kg × $count") }
-        Button(onClick = {
-            record(mapOf("목표 중량" to target, "단위" to unit, "바벨 kg" to bar, "원판" to inventory),
-                mapOf("실제 중량" to "${display.fmt(3)} $unit", "한쪽 원판" to result.eachSide.toString()))
-        }) { Text(gymString(R.string.save_calculation)) }
+        return factors.getOrNull(reps - 1)
     }
 }
+
+private val squatFactors = doubleArrayOf(1.0, 1.0475, 1.13, 1.1575, 1.2, 1.242, 1.284, 1.326, 1.368, 1.41, 1.452, 1.494)
+private val pressFactors = doubleArrayOf(1.0, 1.035, 1.08, 1.115, 1.15, 1.18, 1.22, 1.255, 1.29, 1.325, 1.36, 1.395)
+private val deadliftFactors = doubleArrayOf(1.0, 1.065, 1.13, 1.147, 1.164, 1.181, 1.198, 1.22, 1.232, 1.24, 1.252, 1.264)
 
 @Composable
 private fun Calories(body: BodyRecord?, prefs: Map<String, String>, record: (Map<String, Any>, Map<String, Any>) -> Unit) {

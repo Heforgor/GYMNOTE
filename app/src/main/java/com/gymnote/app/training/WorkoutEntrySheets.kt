@@ -1,6 +1,14 @@
 package com.gymnote.app.training
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import com.gymnote.app.ui.GymMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -19,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.dp
+import com.gymnote.app.data.RoutineChange
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.Dialog
@@ -29,7 +40,8 @@ import com.gymnote.app.ui.motionClick
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryOptionSheet(
-    title: String, close: () -> Unit, visible: Boolean = true, content: @Composable ColumnScope.() -> Unit,
+    title: String, close: () -> Unit, visible: Boolean = true,
+    footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     val d = WorkoutEntryDesign
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -50,20 +62,30 @@ internal fun EntryOptionSheet(
         containerColor = d.sheetBody, contentColor = d.text, scrimColor = Color.Black.copy(alpha = .62f),
         dragHandle = null
     ) {
-        Column(Modifier.fillMaxWidth().background(d.sheetHeader)) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = d.sheetGap)
-                .size(d.timerHandleWidth, d.timerHandleHeight).background(d.muted, CircleShape))
-            Text(title, Modifier.padding(horizontal = d.inset, vertical = d.sheetGap),
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            HorizontalDivider(color = d.cell)
+        val heightLimit = if (footer == null) Modifier else Modifier.layout { measurable, constraints ->
+            val cap = if (constraints.hasBoundedHeight)
+                (constraints.maxHeight * .9f).toInt().coerceAtLeast(constraints.minHeight)
+            else constraints.maxHeight
+            val placeable = measurable.measure(constraints.copy(maxHeight = cap))
+            layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
         }
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
-            .padding(bottom = d.sheetGap), content = content)
+        Column(Modifier.fillMaxWidth().then(heightLimit)) {
+            Column(Modifier.fillMaxWidth().background(d.sheetHeader)) {
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = d.sheetGap)
+                    .size(d.timerHandleWidth, d.timerHandleHeight).background(d.muted, CircleShape))
+                Text(title, Modifier.padding(horizontal = d.inset, vertical = d.sheetGap),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                HorizontalDivider(color = d.cell)
+            }
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(bottom = d.sheetGap), content = content)
+            if (footer != null) footer()
+        }
     }
 }
 
 @Composable
-internal fun EntryOptionRow(mark: String, label: String, subtitle: String = "", select: () -> Unit) {
+internal fun EntryOptionRow(mark: String, label: String, subtitle: String = "", smallSubtitle: Boolean = false, select: () -> Unit) {
     val d = WorkoutEntryDesign
     Row(Modifier.fillMaxWidth().heightIn(min = if (subtitle.isBlank()) d.sheetRow else d.sheetRowWithSubtitle)
         .motionClick(onClick = select).padding(horizontal = d.inset, vertical = d.headingGap),
@@ -72,7 +94,41 @@ internal fun EntryOptionRow(mark: String, label: String, subtitle: String = "", 
         Column(Modifier.padding(start = d.sheetIconGap)) {
             Text(label, color = d.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             if (subtitle.isNotBlank()) Text(subtitle, Modifier.padding(top = d.headingGap),
-                color = d.muted, style = MaterialTheme.typography.bodyMedium)
+                color = d.muted, style = if (smallSubtitle) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+internal fun RoutineChangesSheet(changes: List<RoutineChange>, close: () -> Unit, update: () -> Unit, saveNew: () -> Unit) {
+    val d = WorkoutEntryDesign
+    EntryOptionSheet(gymString(R.string.update_routine), close, footer = {
+        HorizontalDivider(color = d.cell)
+        EntryOptionRow("pencil", gymString(R.string.update_existing), gymString(R.string.routine_update_description),
+            smallSubtitle = true, select = update)
+        EntryOptionRow("plus", gymString(R.string.save_new_routine), gymString(R.string.routine_save_new_description),
+            smallSubtitle = true, select = saveNew)
+        EntryOptionRow("check", gymString(R.string.keep_routine), gymString(R.string.routine_keep_description),
+            smallSubtitle = true, select = close)
+    }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = d.inset, vertical = d.sheetGap),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            changes.forEach { change ->
+                Column(Modifier.fillMaxWidth().background(Color(0xFF242424), RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(change.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    change.values.forEach { values ->
+                        values.label?.let { Text(it, color = d.muted, style = MaterialTheme.typography.labelMedium) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(values.before, Modifier.weight(1f), color = d.muted, style = MaterialTheme.typography.bodyMedium)
+                            Text("→", color = d.muted)
+                            Text(values.after, Modifier.weight(1f), color = d.accent, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            Text(gymString(R.string.update_routine_prompt), color = d.muted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -111,18 +167,31 @@ internal fun EntryRecentRecords(records: List<RecentSetGroup>, unit: String, ena
 }
 
 @Composable
-internal fun EntryReplaceSetsDialog(close: () -> Unit, confirm: () -> Unit) {
+internal fun EntryReplaceSetsDialog(replacing: Boolean, close: () -> Unit, confirm: () -> Unit) {
     val d = WorkoutEntryDesign
-    Dialog(onDismissRequest = close) {
-        Surface(shape = RoundedCornerShape(d.sheetCorner), color = d.background, contentColor = d.text) {
-            Column(Modifier.fillMaxWidth().padding(d.inset)) {
-                EntryMark("replace", d.yellow, Modifier.align(Alignment.CenterHorizontally).size(d.icon))
-                Text(gymString(R.string.entry_replace_sets), Modifier.align(Alignment.CenterHorizontally)
-                    .padding(vertical = d.sheetGap), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(gymString(R.string.entry_replace_sets_prompt), style = MaterialTheme.typography.bodyLarge)
-                Row(Modifier.fillMaxWidth().padding(top = d.sheetGap), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = close) { Text(gymString(R.string.cancel), color = d.muted) }
-                    TextButton(onClick = confirm) { Text(gymString(R.string.confirm), color = d.accent) }
+    var dismissing by remember { mutableStateOf(false) }
+    val visible = remember { MutableTransitionState(false) }
+    visible.targetState = !dismissing
+    LaunchedEffect(dismissing, visible.isIdle) {
+        if (dismissing && visible.isIdle) close()
+    }
+    Dialog(onDismissRequest = { if (!replacing) dismissing = true }) {
+        AnimatedVisibility(visibleState = visible,
+            enter = fadeIn(tween(GymMotion.popup)) + scaleIn(tween(GymMotion.popup), initialScale = .96f),
+            exit = fadeOut(tween(GymMotion.popup)) + scaleOut(tween(GymMotion.popup), targetScale = .96f),
+        ) {
+            Surface(shape = RoundedCornerShape(d.sheetCorner), color = d.background, contentColor = d.text) {
+                Column(Modifier.fillMaxWidth().padding(d.inset)) {
+                    EntryMark("replace", d.yellow, Modifier.align(Alignment.CenterHorizontally).size(d.icon))
+                    Text(gymString(R.string.entry_replace_sets), Modifier.align(Alignment.CenterHorizontally)
+                        .padding(vertical = d.sheetGap), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(gymString(R.string.entry_replace_sets_prompt), style = MaterialTheme.typography.bodyLarge)
+                    Row(Modifier.fillMaxWidth().padding(top = d.sheetGap), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { dismissing = true }, enabled = !replacing && !dismissing,
+                            colors = ButtonDefaults.textButtonColors(contentColor = d.muted)) { Text(gymString(R.string.cancel)) }
+                        TextButton(onClick = confirm, enabled = !replacing && !dismissing,
+                            colors = ButtonDefaults.textButtonColors(contentColor = d.accent)) { Text(gymString(R.string.confirm)) }
+                    }
                 }
             }
         }

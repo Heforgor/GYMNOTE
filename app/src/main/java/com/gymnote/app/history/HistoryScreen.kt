@@ -133,7 +133,7 @@ fun HistoryScreen(
             } catch (e: Exception) { problem = e.userMessage() }
         }
     }
-    val screen = Triple(editor, details, bodyEditor)
+    val screen = Triple(editor?.takeIf { it == "new" }, details, bodyEditor)
     ScreenMotion(screen, Modifier.fillMaxSize(), direction = { _, new ->
         if (new.first == null && new.second == null && new.third == null) -1 else 1
     }) { (selectedForEdit, selectedDetail, selectedBody) ->
@@ -198,6 +198,12 @@ fun HistoryScreen(
             }
         }
     }
+    }
+    editor?.takeUnless { it == "new" }?.let { id ->
+        key(id) {
+            HistoryEditor(db, id, day ?: LocalDate.now().toString(), options.unit,
+                onBack = { editor = null }, onSaved = { saved -> editor = null; details = saved })
+        }
     }
     val selected = workouts.find { it.id == action && it.deletedAt == null }
     if (selected != null) EntryOptionSheet(selected.title, { action = null }) {

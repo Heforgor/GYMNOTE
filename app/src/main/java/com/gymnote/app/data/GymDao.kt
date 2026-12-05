@@ -162,6 +162,31 @@ abstract class GymDao {
     @Query("SELECT COUNT(*) FROM Exercise WHERE sourceId LIKE :prefix AND custom = 0")
     abstract suspend fun catalogCount(prefix: String): Int
 
+    @Query("""
+        SELECT COUNT(DISTINCT w.id) FROM WorkoutExercise i JOIN Workout w ON w.id = i.workoutId
+        WHERE i.exerciseId = :source AND w.status = 'FINISHED' AND w.deletedAt IS NULL
+    """)
+    abstract suspend fun countMergeWorkouts(source: String): Int
+
+    @Query("""
+        UPDATE WorkoutExercise SET exerciseId = :target, nameKo = :nameKo, nameEn = :nameEn,
+        primaryMuscle = :primary, secondaryMuscle = :secondary, equipment = :equipment, weightMode = :mode
+        WHERE exerciseId = :source
+    """)
+    abstract suspend fun mergeExerciseInstances(
+        source: String, target: String, nameKo: String, nameEn: String,
+        primary: String, secondary: String, equipment: String, mode: String,
+    )
+
+    @Query("UPDATE Note SET exerciseId = :target WHERE exerciseId = :source")
+    abstract suspend fun mergeExerciseNotes(source: String, target: String)
+
+    @Query("UPDATE Setting SET value = :target WHERE (`key` LIKE 'csv:fleek:exercise:%' OR `key` LIKE 'csv:gymnote:exercise:%') AND value = :source")
+    abstract suspend fun mergeCsvExerciseMappings(source: String, target: String)
+
+    @Query("UPDATE Goal SET scope = :target WHERE metric = '종목 중량' AND scope = :source")
+    abstract suspend fun mergeExerciseGoals(source: String, target: String)
+
     @Query("UPDATE Exercise SET favorite = NOT favorite, updatedAt = :now WHERE id = :id AND deletedAt IS NULL")
     abstract suspend fun toggleFavorite(id: String, now: Long)
 
