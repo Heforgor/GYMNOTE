@@ -1,0 +1,342 @@
+#requires -Version 5.1
+[CmdletBinding(DefaultParameterSetName='Release')]
+param(
+    [Parameter(Mandatory,ParameterSetName='Setup')][switch]$Setup,
+    [Parameter(Mandatory,ParameterSetName='Validate')][switch]$ValidateOnly,
+    [Parameter(Mandatory,ParameterSetName='Release')]
+    [Parameter(Mandatory,ParameterSetName='Validate')]
+    [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')][string]$Version,
+    [Parameter(Mandatory,ParameterSetName='Release')]
+    [Parameter(ParameterSetName='Validate')][string]$NotesFile
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$repo = 'Heforgor/GYMNOTE'
+$packageId = 'com.heforgor.gymnote'
+$config = Join-Path $env:LOCALAPPDATA 'GYMNOTE\release-profile.xml'
+$utf8 = New-Object System.Text.UTF8Encoding($false,$true)
+$nl = [Environment]::NewLine
+
+function Run([string]$Program,[string[]]$Arguments,[string]$Action) {
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Action failed (exit $LASTEXITCODE)." }
+}
+
+function ReadText([string]$Path) { [IO.File]::ReadAllText($Path,$utf8) }
+function WriteText([string]$Path,[string]$Text) { [IO.File]::WriteAllText($Path,$Text,$utf8) }
+
+function RequirePath([string]$Path,[bool]$Directory = $false) {
+    $item = Get-Item -LiteralPath $Path -ErrorAction Stop
+    if ($item.PSIsContainer -ne $Directory) { throw 'Invalid path type.' }
+    $item.FullName
+}
+
+function CheckProfile($Profile) {
+    $null = RequirePath (Join-Path $Profile.JavaHome 'bin\java.exe')
+    if ((ReadText (Join-Path $Profile.JavaHome 'release')) -notmatch '(?m)^JAVA_VERSION="21(?:[.+"]|$)') {
+        throw 'Select the existing Android Studio Gradle JDK 21.'
+    }
+    $null = RequirePath (Join-Path $Profile.SdkHome 'build-tools\35.0.0\apksigner.bat')
+    $null = RequirePath (Join-Path $Profile.SdkHome 'build-tools\35.0.0\aapt.exe')
+    $key = RequirePath $Profile.KeyStore
+    if ($key.StartsWith($PSScriptRoot.TrimEnd('\') + '\',[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Keep the existing keystore outside the repository.'
+    }
+}
+
+function GradleValue([string]$Text,[string]$Name,[string]$Pattern) {
+    $found = [regex]::Matches($Text,"(?m)^[ \t]*$Name[ \t]*=[ \t]*($Pattern)[ \t]*\r?$")
+    if ($found.Count -ne 1) { throw "Expected one Gradle $Name declaration." }
+    $found[0].Groups[1].Value.Trim('"')
+}
+
+function VersionedGradle([string]$Text,[string]$Name,[long]$Code) {
+    $updated = [regex]::Replace($Text,'(?m)^([ \t]*versionName[ \t]*=[ \t]*)"[^"]+"',('$'+'{1}"'+$Name+'"'))
+    $updated = [regex]::Replace($updated,'(?m)^([ \t]*versionCode[ \t]*=[ \t]*)[0-9]+',('$'+'{1}'+$Code))
+    if ((GradleValue $updated versionName '"[^"]+"') -ne $Name -or
+        [int](GradleValue $updated versionCode '[0-9]+') -ne $Code) { throw 'Version update validation failed.' }
+    $updated
+}
+
+function ApkInfo([string]$Path) {
+    $signers = @(Run $apksigner @('verify','--verbose','--print-certs',$Path) 'Verify APK signature' | ForEach-Object {
+        if ($_ -match '^Signer #[0-9]+ certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$') { $Matches[1].ToLowerInvariant() }
+    })
+    if ($signers.Count -ne 1) { throw 'Expected exactly one APK signer.' }
+    $package = @(Run $aapt @('dump','badging',$Path) 'Read APK manifest' | Where-Object { $_ -like 'package:*' })
+    if ($package.Count -ne 1 -or $package[0] -notmatch "^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'") {
+        throw 'Unable to read package and version from APK.'
+    }
+    [pscustomobject]@{ Package=$Matches[1]; Code=[int]$Matches[2]; Version=$Matches[3]; Signer=$signers[0] }
+}
+
+function CheckOutgoingPath([string]$Path) {
+    if ($Path -match '(?i)(^|/)(?:\.env[^/]*|local\.properties|(?:signing|keystore)\.properties|release-profile\.xml|google-services\.json)(?:$|/)' -or
+        $Path -match '(?i)\.(?:jks|keystore|p12|pfx|pem|key|csv|db|sqlite3?|bak|apk|aab|zip|7z|tar|gz)$') {
+        throw 'An outgoing commit contains a restricted filename or file type. Review the pending commits locally.'
+    }
+}
+
+function PublishedVersion([string]$Tag) {
+    if ($Tag -notmatch '^v?([0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Unrecognized published stable version.' }
+    $Matches[1]
+}
+
+function ResolveGitHubCli {
+    $command = Get-Command gh.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+    $installed = Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe'
+    if (Test-Path -LiteralPath $installed -PathType Leaf) { return $installed }
+    throw 'Install GitHub CLI and open a fresh terminal before running a release.'
+}
+
+function RemoteRefs {
+    @(Run git @('ls-remote','--refs','origin',$branchRef,$tagRef,$legacyTagRef) 'Inspect remote branch and both tag formats')
+}
+
+function ReleaseTags {
+    @(Run $gh @('api','--paginate',"repos/$repo/releases",'--jq','.[].tag_name') 'Check GitHub release names')
+}
+
+function CheckWorktree([string[]]$Allowed) {
+    $changed = @(Run git @('diff','--name-only','HEAD') 'Check tracked files') +
+        @(Run git @('ls-files','--others','--exclude-standard') 'Check untracked files')
+    if ($changed | Where-Object { $_ -and $_ -notin $Allowed }) { throw 'Unexpected worktree changes.' }
+}
+
+$releaseLock = $null
+$toolEnvironment = @{}
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    if ($Setup) {
+        $jdk = RequirePath (Read-Host 'Existing Gradle JDK 21 directory') $true
+        $sdk = Read-Host 'Android SDK directory (Enter for Windows default)'
+        if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+        $sdk = RequirePath $sdk $true
+        $key = RequirePath (Read-Host 'Path to the existing gymnote-release.jks')
+        $alias = Read-Host 'Existing signing alias'
+        if (-not $alias) { throw 'The existing alias is required.' }
+        $profile = [pscustomobject]@{JavaHome=$jdk;SdkHome=$sdk;KeyStore=$key}
+        CheckProfile $profile
+        $storeSecret = Read-Host 'Existing keystore password' -AsSecureString
+        $keySecret = Read-Host 'Existing key password (re-enter it if identical)' -AsSecureString
+        if (!$storeSecret.Length -or !$keySecret.Length) { throw 'Both passwords are required.' }
+        $profile | Add-Member NoteProperty StoreCredential ([pscredential]::new($alias,$storeSecret))
+        $profile | Add-Member NoteProperty KeyCredential ([pscredential]::new($alias,$keySecret))
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $config)) | Out-Null
+        $profile | Export-Clixml -LiteralPath $config
+        Write-Host 'Saved the Windows-user encrypted signing profile outside the repository.'
+        return
+    }
+
+    $gradlePath = Join-Path $PSScriptRoot 'app\build.gradle.kts'
+    $originalGradle = ReadText $gradlePath
+    $current = GradleValue $originalGradle versionName '"[0-9]+\.[0-9]+\.[0-9]+"'
+    $currentCode = [int](GradleValue $originalGradle versionCode '[0-9]+')
+    if ((GradleValue $originalGradle applicationId '"[^"]+"') -ne $packageId) { throw 'Unexpected applicationId.' }
+    if ([version]$Version -le [version]$current) { throw "Choose a version newer than $current." }
+    $tag = "v$Version"
+    $notesPath = Join-Path $PSScriptRoot "release-notes\$tag.md"
+    if (Test-Path -LiteralPath $notesPath) { throw 'Release notes already exist for that version.' }
+    $changelogPath = Join-Path $PSScriptRoot 'CHANGELOG.md'
+    $changelog = ReadText $changelogPath
+    if ($changelog -match "(?m)^##[ \t]+$([regex]::Escape($tag))(?=\s|$)") { throw 'The version already exists in CHANGELOG.' }
+    if ($NotesFile) {
+        $changes = (ReadText (RequirePath $NotesFile)).Trim()
+        if ($changes -notmatch '(?m)^\s*[-*]\s+\S') { throw 'Use Markdown bullet points in the notes source.' }
+        if ($changes -match '(?i)-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:ghp_|github_pat_|gho_)[A-Za-z0-9_]+|(?:password|passwd|token|secret)\s*[:=]\s*\S') {
+            throw 'The notes appear to contain credentials.'
+        }
+    }
+    if ($ValidateOnly) {
+        $null = VersionedGradle $originalGradle $Version ([long]$currentCode + 1)
+        Write-Host "Offline validation passed. Current: $current ($currentCode); requested: $Version."
+        return
+    }
+
+    $null = Get-Command git
+    $gh = ResolveGitHubCli
+    $lockDirectory = Join-Path $PSScriptRoot 'app\build\release-tool'
+    [IO.Directory]::CreateDirectory($lockDirectory) | Out-Null
+    $releaseLock = [IO.File]::Open((Join-Path $lockDirectory 'active.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+    if (!(Test-Path -LiteralPath $config -PathType Leaf)) { throw 'Run release.ps1 -Setup with the existing key first.' }
+    $profile = Import-Clixml -LiteralPath $config
+    CheckProfile $profile
+    if (@(Run git @('status','--porcelain') 'Check clean worktree').Count) { throw 'Commit or set aside existing work before a release.' }
+    $branch = Run git @('branch','--show-current') 'Read current branch'
+    if (-not $branch) { throw 'Run from a branch.' }
+    $originPattern = '^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)' + [regex]::Escape($repo) + '(?:\.git)?$'
+    if ((Run git @('remote','get-url','origin') 'Check origin') -notmatch $originPattern -or
+        (Run git @('remote','get-url','--push','origin') 'Check push destination') -notmatch $originPattern) {
+        throw 'Origin and its push destination must be Heforgor/GYMNOTE.'
+    }
+    $null = Run $gh @('api','user','--silent') 'Check GitHub authentication'
+    $latest = Run $gh @('api',"repos/$repo/releases/latest") 'Read latest published release' | ConvertFrom-Json
+    $previousTag = $latest.tag_name
+    $previousVersion = PublishedVersion $previousTag
+    if ([version]$Version -le [version]$previousVersion) { throw "Choose a version newer than $previousTag." }
+    $branchRef = "refs/heads/$branch"
+    $tagRef = "refs/tags/$tag"
+    $legacyTagRef = "refs/tags/$Version"
+    $refs = @(RemoteRefs)
+    if ($refs.Count -ne 1 -or ($refs[0] -split '\s+')[1] -ne $branchRef) { throw 'Remote branch is missing or the tag already exists.' }
+    $remoteHead = ($refs[0] -split '\s+')[0]
+    $start = Run git @('rev-parse','HEAD') 'Read current commit'
+    $null = Run git @('merge-base','--is-ancestor',$remoteHead,$start) 'Verify fast-forward; fetch and reconcile origin first if needed'
+    $releaseTags = @(ReleaseTags)
+    if ($tag -in $releaseTags -or $Version -in $releaseTags -or
+        @(Run git @('tag','--list',$tag,$Version) 'Check local tags').Count) { throw 'A release or local tag already exists.' }
+    foreach ($commit in @(Run git @('rev-list',"$remoteHead..$start") 'List outgoing commits')) {
+        foreach ($path in @(Run git @('-c','core.quotePath=false','diff-tree','--root','-m','--no-commit-id','--no-renames','--diff-filter=ACMRT','--name-only','-r',$commit) 'Audit outgoing filenames')) {
+            CheckOutgoingPath $path
+        }
+    }
+
+    $work = Join-Path $PSScriptRoot "app\build\release-tool\$tag-$([guid]::NewGuid().ToString('N'))"
+    [IO.Directory]::CreateDirectory($work) | Out-Null
+    $referenceFiles = @($latest.assets | Where-Object { $_.name -in @("GYMNOTE-v$previousVersion.apk","GYMNOTE-$previousVersion.apk") })
+    if ($referenceFiles.Count -ne 1) { throw 'Expected one published reference APK for the old version.' }
+    $oldName = $referenceFiles[0].name
+    $reference = Join-Path $work $oldName
+    $null = Run $gh @('release','download',$previousTag,'--repo',$repo,'--pattern',$oldName,'--output',$reference) 'Download the published reference APK'
+    foreach ($name in 'JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT') {
+        $toolEnvironment[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
+    }
+    $env:JAVA_HOME = $profile.JavaHome
+    $env:ANDROID_HOME = $profile.SdkHome
+    $env:ANDROID_SDK_ROOT = $profile.SdkHome
+    $apksigner = Join-Path $profile.SdkHome 'build-tools\35.0.0\apksigner.bat'
+    $aapt = Join-Path $profile.SdkHome 'build-tools\35.0.0\aapt.exe'
+    $previous = ApkInfo $reference
+    if ($previous.Package -ne $packageId -or $previous.Version -ne $previousVersion) { throw 'Published reference APK does not match its release.' }
+    $code = [long][Math]::Max($currentCode,$previous.Code) + 1
+    if ($code -gt 2100000000) { throw 'versionCode is outside the supported range.' }
+    $newGradle = VersionedGradle $originalGradle $Version $code
+
+    $originalFiles = @{}
+    $expectedFiles = @{}
+    $startedPublishing = $false
+    try {
+        $originalFiles[$gradlePath] = [IO.File]::ReadAllBytes($gradlePath)
+        $expectedFiles[$gradlePath] = $newGradle
+        WriteText $gradlePath $newGradle
+        $gradlew = Join-Path $PSScriptRoot 'gradlew.bat'
+        Run $gradlew @(':app:compileDebugKotlin','--no-daemon','--console=plain') 'Kotlin compilation'
+        $signing = @{
+            GYMNOTE_SIGNING_STORE=$profile.KeyStore
+            GYMNOTE_SIGNING_ALIAS=$profile.KeyCredential.UserName
+            GYMNOTE_SIGNING_STORE_PASSWORD=$profile.StoreCredential.GetNetworkCredential().Password
+            GYMNOTE_SIGNING_KEY_PASSWORD=$profile.KeyCredential.GetNetworkCredential().Password
+        }
+        $oldEnv = @{}
+        try {
+            foreach ($name in $signing.Keys) {
+                $oldEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
+                [Environment]::SetEnvironmentVariable($name,$signing[$name],'Process')
+            }
+            Run $gradlew @(':app:assembleRelease','-PgymnoteSignRelease=true','--no-daemon','--console=plain') 'Signed Release build'
+        } finally {
+            foreach ($name in $oldEnv.Keys) { [Environment]::SetEnvironmentVariable($name,$oldEnv[$name],'Process') }
+            $signing.Clear()
+            $oldEnv.Clear()
+        }
+
+        $apkName = "GYMNOTE-$tag.apk"
+        $apk = Join-Path $work $apkName
+        Copy-Item -LiteralPath 'app\build\outputs\apk\release\app-release.apk' -Destination $apk
+        $info = ApkInfo $apk
+        if ($info.Package -ne $packageId -or $info.Version -ne $Version -or $info.Code -ne $code -or $info.Signer -ne $previous.Signer) {
+            throw 'APK package, version or signing certificate does not match the release plan.'
+        }
+        $sha = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
+        $finalApk = Join-Path $PSScriptRoot "app\release\$apkName"
+        if (Test-Path -LiteralPath $finalApk) { throw 'The destination APK already exists.' }
+
+        $header = [regex]::Match($changelog,'^# [^\r\n]+\r?\n(?:\r?\n)?')
+        if (!$header.Success) { throw 'Unrecognized CHANGELOG header.' }
+        $originalFiles[$changelogPath] = [IO.File]::ReadAllBytes($changelogPath)
+        $originalFiles[$notesPath] = $null
+        $expectedFiles[$changelogPath] = $header.Value + "## $tag$nl$nl$changes$nl$nl" + $changelog.Substring($header.Length)
+        $expectedFiles[$notesPath] = "# GYMNOTE $tag$nl$nl$changes$nl$nl" + "versionCode: $code$nl$nl" + "APK SHA-256: $sha$nl"
+        WriteText $changelogPath $expectedFiles[$changelogPath]
+        WriteText $notesPath $expectedFiles[$notesPath]
+        $allowed = @('app/build.gradle.kts','CHANGELOG.md',"release-notes/$tag.md")
+        CheckWorktree $allowed
+
+        Write-Host "Release $tag ($code), package $packageId, destination $repo/$branch"
+        Write-Host "Compile and signed build passed. Certificate matches $previousTag ($($previous.Code)): $($info.Signer)"
+        Write-Host "APK SHA-256: $sha"
+        Write-Host "APK for on-device update and data-preservation verification: $apk"
+        Write-Host "Files to commit: $($allowed -join ', ')"
+        Write-Host "$nl$changes$nl"
+        Run git @('log','--oneline',"$remoteHead..$start") 'Show commits to push'
+        $approval = Read-Host "After testing the APK over the existing app on a device, type $tag to commit, push and publish"
+        if ($approval -cne $tag) { Write-Host 'Approval not given. The candidate APK remains in the build directory.'; return }
+
+        if ((Run git @('rev-parse','HEAD') 'Recheck local commit') -ne $start -or
+            (Run git @('branch','--show-current') 'Recheck branch') -ne $branch -or
+            @(Run git @('diff','--cached','--name-only') 'Recheck Git index').Count) { throw 'Git state changed during review.' }
+        $confirmedLatest = Run $gh @('api',"repos/$repo/releases/latest") 'Recheck the published reference' | ConvertFrom-Json
+        if ($confirmedLatest.tag_name -ne $previousTag -or $confirmedLatest.id -ne $latest.id) {
+            throw 'The latest published release changed during review.'
+        }
+        $currentRefs = @(RemoteRefs)
+        $confirmedTags = @(ReleaseTags)
+        if ($currentRefs.Count -ne 1 -or $currentRefs[0] -ne $refs[0] -or $tag -in $confirmedTags -or
+            $Version -in $confirmedTags -or @(Run git @('tag','--list',$tag,$Version) 'Recheck local tags').Count) { throw 'The remote branch, release or tag changed during review.' }
+        CheckWorktree $allowed
+        foreach ($path in $expectedFiles.Keys) {
+            if ((ReadText $path) -cne $expectedFiles[$path]) { throw 'A reviewed source file changed.' }
+        }
+        if ((Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant() -ne $sha) { throw 'The reviewed APK changed.' }
+
+        $startedPublishing = $true
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $finalApk)) | Out-Null
+        [IO.File]::Copy($apk,$finalApk,$false)
+        Run git (@('add','--') + $allowed) 'Stage release files'
+        Run git (@('commit','-m',"Release GYMNOTE $tag",'--') + $allowed) 'Commit release files'
+        $commit = Run git @('rev-parse','HEAD') 'Read release commit'
+        $checksumFile = Join-Path $work 'SHA256SUMS'
+        $infoFile = Join-Path $work 'release-info.json'
+        WriteText $checksumFile ("$sha  $apkName" + [char]10)
+        WriteText $infoFile (@{applicationId=$packageId;versionName=$Version;versionCode=$code;signerSha256=$info.Signer;commit=$commit} | ConvertTo-Json)
+        Run git @('tag',$tag,$commit) 'Create release tag'
+        Run git @('push','--atomic','origin',('HEAD:'+$branchRef),('{0}:{0}' -f $tagRef)) 'Push commit and tag'
+        Run $gh @('release','create',$tag,$finalApk,$checksumFile,$infoFile,'--repo',$repo,'--verify-tag','--draft','--title',"GYMNOTE $tag",'--notes-file',$notesPath) 'Create and upload GitHub draft'
+        $draft = Run $gh @('release','view',$tag,'--repo',$repo,'--json','isDraft,assets') 'Verify uploaded draft' | ConvertFrom-Json
+        foreach ($asset in @($apkName,'SHA256SUMS','release-info.json')) {
+            if (@($draft.assets | Where-Object { $_.name -eq $asset -and $_.size -gt 0 }).Count -ne 1) { throw "Missing release asset: $asset" }
+        }
+        if (!$draft.isDraft) { throw 'The release is no longer a draft; inspect GitHub.' }
+        $uploaded = @($draft.assets | Where-Object { $_.name -eq $apkName })[0]
+        if ($uploaded.size -ne (Get-Item -LiteralPath $finalApk).Length) {
+            throw 'Uploaded APK size does not match the verified local file.'
+        }
+        Run $gh @('release','edit',$tag,'--repo',$repo,'--draft=false','--latest') 'Publish GitHub release'
+        Write-Host "Published: https://github.com/$repo/releases/tag/$tag"
+        Write-Host "APK: $finalApk"
+    } catch {
+        if ($startedPublishing) { Write-Warning "Check the commit, tag and draft before retrying. Candidate and supporting files: $work" }
+        throw
+    } finally {
+        if (!$startedPublishing) {
+            foreach ($path in $originalFiles.Keys) {
+                if ($expectedFiles.ContainsKey($path) -and (Test-Path -LiteralPath $path) -and (ReadText $path) -cne $expectedFiles[$path]) {
+                    Write-Warning "Preserved a file edited during the release: $path"
+                    continue
+                }
+                if ($null -eq $originalFiles[$path]) {
+                    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
+                } else {
+                    [IO.File]::WriteAllBytes($path,$originalFiles[$path])
+                }
+            }
+        }
+    }
+} finally {
+    foreach ($name in $toolEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable($name,$toolEnvironment[$name],'Process')
+    }
+    if ($null -ne $releaseLock) { $releaseLock.Dispose() }
+    Pop-Location
+}

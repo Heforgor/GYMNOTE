@@ -63,7 +63,8 @@
 
 ### v1.0.1 최종 출시 후보
 
-- [x] GitHub v1.0.0 APK의 패키지 `com.heforgor.gymnote`, versionCode 22 및 공개 서명 인증서 확인. v1.0.1은 미게시 상태다.
+- [x] GitHub v1.0.0 APK의 패키지 `com.heforgor.gymnote`, versionCode 22 및 공개 서명 인증서 확인. 이후 1.0.1이 게시됐다.
+- [x] 저장된 로컬 서명 프로필로 별도 폴더에서 Release 빌드. 신규 APK의 버전 1.0.1, versionCode 23, 패키지 및 게시된 1.0.1과 서명 인증서 일치 확인.
 - [x] JDK 21에서 `:app:compileDebugKotlin` 및 미서명 `:app:assembleRelease` 성공.
 - [x] 기존 키로 서명한 v1.0.1 APK의 패키지·버전 및 GitHub v1.0.0 APK와 동일한 서명 인증서 확인. 재빌드 없이 `app/release/GYMNOTE-v1.0.1.apk`로 정리했다.
 - [ ] 기존 홈 위젯 구성을 가진 기기의 덮어쓰기 설치, 설정 항목 제거 및 운동·루틴·신체 기록·메모·설정 보존 확인.

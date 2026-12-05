@@ -54,7 +54,32 @@ adb install -r "C:\path\GYMNOTE-release.apk"
 4. 설치한 앱에서 **메뉴 → 백업·복원, 가져오기·내보내기 → Google Drive 연결**을 누른다. Google 권한 화면에서 백업 계정을 선택하고 동의한다. 앱은 `drive.file` 범위를 요청한다.
 5. **Drive 백업 폴더 선택**에서 연결된 계정에 앱이 만든 폴더를 선택하거나 새로 만든다. 백업을 한 번 저장하고 **Drive 백업 이력**에서 파일과 복원 미리보기를 확인한다. 자동 백업, Wi-Fi 조건, 권한 거부 또는 계정 변경 시 로컬 기록 접근도 확인한다.
 
-## GitHub Releases 게시
+## Windows 출시 자동화
+
+`release.ps1`은 현재 브랜치의 작업 트리가 깨끗할 때 실행한다. 코드와 자동화 스크립트 변경은 먼저 검토해 커밋하고, 현재 브랜치는 `origin`에 존재해야 한다.
+
+### 최초 한 번 설정
+
+1. Windows에 GitHub CLI(`gh`)를 설치하고 `gh auth login --hostname github.com --web`으로 저장소에 쓰기 권한이 있는 기존 계정에 로그인한다.
+2. 프로젝트 루트에서 `.\release.ps1 -Setup`을 실행한다. Android Studio가 쓰는 기존 JDK 21 경로, Android SDK 경로, 저장소 밖의 기존 `gymnote-release.jks`, 기존 별칭과 비밀번호를 입력한다. 비밀번호는 화면에 표시되지 않는다. 스크립트는 Windows PowerShell의 DPAPI로 보호한 자격 증명을 `%LOCALAPPDATA%\GYMNOTE\release-profile.xml`에 저장한다. 같은 PC의 같은 Windows 계정에서 재사용하며, 키 파일과 비밀번호를 GitHub에 올릴 필요가 없다.
+3. PC 또는 Windows 계정이 변경되거나 기존 경로와 자격 증명이 바뀌면 `-Setup`을 다시 실행한다. 다음 출시부터는 자동 실행 권한을 포괄적으로 허용하지 않고 이 스크립트만 사용한다.
+
+### 버전 출시
+
+```powershell
+.\release.ps1 -ValidateOnly -Version 1.0.2
+.\release.ps1 -Version 1.0.2 -NotesFile C:\path\gymnote-changes.md
+```
+
+Windows PowerShell의 기본 실행 정책이 로컬 스크립트를 차단하면, 해당 실행에만 `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\release.ps1`을 사용하고 위 매개변수를 뒤에 붙인다. 시스템 정책이나 사용자 실행 정책을 변경하지 않는다.
+
+첫 명령은 로컬 버전과 문서만 검사한다. 두 번째 명령의 노트 원본에는 실제 사용자 변경사항을 Markdown 목록으로 작성한다. 스크립트는 기존 커밋을 요약하고, 버전과 출시 문서를 갱신해 Kotlin 컴파일과 서명 Release 빌드를 수행한다. 직전 GitHub APK를 직접 받아 서명 인증서와 패키지를 비교하고 새 APK 버전과 SHA-256을 확인한다. 기존 `1.0.1`처럼 `v`가 없는 태그도 비교와 중복 검사에 포함한다. 새 태그는 `v<버전>` 형식으로 만든다.
+
+요약에 나온 후보 APK를 실기기에서 기존 앱 위에 설치해 데이터를 확인한 뒤 표시된 태그를 한 번 입력한다. 승인 후 스크립트가 출시 파일만 커밋하고, 현재 브랜치와 태그를 푸시하며, APK와 `SHA256SUMS`, `release-info.json`이 첨부된 GitHub Release를 Latest로 게시한다. 최종 APK는 `app/release/GYMNOTE-v<버전>.apk`에 저장된다. Obtainium에서는 기존 저장소 주소와 GitHub 접근 설정을 그대로 사용한다.
+
+승인하지 않거나 검증에 실패하면 스크립트가 적용한 버전·문서 변경을 되돌린다. 승인 이후 네트워크 또는 게시 오류가 나면 Git 커밋, 원격 태그와 GitHub 초안의 상태를 확인하고 같은 태그에서 이어간다. 이미 게시된 릴리스나 기존 APK는 삭제하지 않는다. 민감한 파일명 검사는 보조 장치다. 승인 전 푸시될 커밋에 개인 데이터, 키 또는 자격 증명이 포함되지 않았는지 확인한다.
+
+## GitHub Releases 게시 대안
 
 1. 개발 브랜치의 전체 Actions 결과와 실기기 체크리스트를 확인한다. 승인한 커밋을 `main`으로 병합한다. 저장소의 비공개 설정을 유지한다.
 2. 자동 서명을 쓰려면 **Settings → Environments → New environment**에서 `production-release`를 만들고 배포 브랜치를 `main`으로 제한한다. 가능한 경우 승인 규칙을 켠다. 환경에 아래 시크릿을 추가한다. 키를 GitHub에 보관하지 않으려면 로컬에서 계속 서명하고 필수 테스트와 실기기 확인 뒤 사용자가 직접 릴리스 파일을 올린다. [저장소 환경 설정](https://github.com/Heforgor/GYMNOTE/settings/environments)
@@ -74,6 +99,6 @@ adb install -r "C:\path\GYMNOTE-release.apk"
      gh secret set GYMNOTE_SIGNING_STORE_B64 -R Heforgor/GYMNOTE --env production-release
    ```
 
-3. 새 버전은 `app/build.gradle.kts`의 `versionName`과 더 큰 `versionCode`, `release-notes/v<버전>.md`의 한국어 변경 사항으로 준비한다. 이번 배포는 `v1.0.0`과 versionCode 22다. 오류 수정 버전은 1.0.1, 1.0.2 순으로 관리한다.
+3. 새 버전은 `app/build.gradle.kts`의 `versionName`과 더 큰 `versionCode`, `release-notes/v<버전>.md`의 한국어 변경 사항으로 준비한다. 대상 버전은 이전 출시 버전보다 높아야 한다. GitHub Actions를 사용하려면 이전 릴리스의 패키지·서명 정보가 담긴 `release-info.json`도 확인한다.
 4. **Actions → Publish signed APK → Run workflow**에서 `main`과 Gradle 버전에 맞는 태그를 선택한다. 정식 버전의 `verified_on_device`는 해당 정식 서명의 기기 검증을 마친 뒤에만 선택한다. 워크플로는 로컬 검증과 에뮬레이터 회귀를 통과하면 서명하고, 인증서와 버전을 검증한 뒤 태그 및 APK를 게시한다. 후보는 사전 출시로, 정식 버전은 Latest로 표시한다.
 5. 저장소의 **Releases → 해당 버전 → Assets → GYMNOTE-버전.apk**를 누른다. APK, SHA-256 확인 파일, 버전·서명 정보 파일을 함께 제공하며 이전 태그와 APK를 보존한다. 앱에서는 **메뉴 → 설정 → 앱 정보 → GitHub 릴리스 열기**로 이동할 수 있다. [GitHub Releases](https://github.com/Heforgor/GYMNOTE/releases)

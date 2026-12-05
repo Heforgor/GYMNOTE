@@ -26,6 +26,8 @@
 
 ## 새 채팅에서 개발·출시 이어가기
 
+사용자가 `GYMNOTE v1.0.2 출시해줘` 또는 이와 유사하게 요청하면 [release.ps1](release.ps1)과 [RELEASE_GUIDE.md](RELEASE_GUIDE.md)를 사용한다. 최초 설정에서 저장한 JDK와 기존 서명 프로필을 재사용한다. 프로필이 없거나 경로가 실제로 바뀐 경우에만 다시 설정한다. 앱 변경사항을 검토해 출시 노트 원본을 준비하고, 스크립트의 요약과 실기기 확인 후 사용자에게 최종 승인 한 번을 받는다. 자동 검증만 요청된 경우 `-ValidateOnly`를 사용한다.
+
 1. `DEVELOPMENT_STATUS.md`의 최신 상태와 `TEST_CHECKLIST.md`를 먼저 읽는다. 현재 작업 트리와 `app/build.gradle.kts`의 버전 설정을 확인하고 사용자가 수정한 파일을 보존한다.
 2. 출시 작업에 들어가기 전 [GitHub Releases](https://github.com/Heforgor/GYMNOTE/releases)에서 대상 버전의 게시 여부와 이전 APK의 versionCode를 확인한다. 대상 버전이 이미 게시되어 있으면 기존 게시물을 덮어쓰지 말고 사용자에게 알린다.
 3. 정식 APK는 이전 출시 APK와 같은 applicationId 및 서명 인증서를 사용하며 versionCode는 이전보다 높아야 한다. 실행 절차와 실기기 확인 항목은 [RELEASE_GUIDE.md](RELEASE_GUIDE.md)를 따른다.
