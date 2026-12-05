@@ -1,6 +1,15 @@
 package com.gymnote.app.training
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -24,16 +33,20 @@ internal fun restAdjustment(value: String?, default: Int): Int =
     value?.toIntOrNull()?.takeIf { it in restAdjustmentChoices } ?: default
 
 @Composable
-internal fun SetDetails(row: WorkoutSet, mode: String, rir: Boolean, close: () -> Unit, apply: ((WorkoutSet) -> WorkoutSet) -> Unit) {
+internal fun SetDetails(
+    row: WorkoutSet, mode: String, rir: Boolean, effectiveRest: Int, close: () -> Unit, apply: ((WorkoutSet) -> WorkoutSet) -> Unit
+) {
     when (mode) {
         "type", "grip" -> {
             val type = mode == "type"
-            Options(gymString(if (type) R.string.set_type_label else R.string.grip_type_label), close) {
+            EntryOptionSheet(gymString(if (type) R.string.set_type_label else R.string.grip_type_label), close) {
                 (if (type) setTypes else gripTypes).forEach { value ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
                         apply { if (type) it.copy(type = value) else it.copy(grip = value) }
                     }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = value == if (type) row.type else row.grip, onClick = null)
+                        RadioButton(selected = value == if (type) row.type else row.grip, onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = WorkoutEntryDesign.accent,
+                                unselectedColor = WorkoutEntryDesign.muted))
                         Text(optionLabel(value), Modifier.padding(start = 10.dp))
                     }
                 }
@@ -41,11 +54,13 @@ internal fun SetDetails(row: WorkoutSet, mode: String, rir: Boolean, close: () -
         }
         "rpe" -> {
             var level by remember(row.id) { mutableStateOf(row.rpe) }
-            Options(if (rir) "RIR" else "RPE", close) {
+            EntryOptionSheet(if (rir) "RIR" else "RPE", close) {
                 rpeValues.forEach { value ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable { level = value }.padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(level == value, onClick = null)
+                        RadioButton(level == value, onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = WorkoutEntryDesign.accent,
+                                unselectedColor = WorkoutEntryDesign.muted))
                         Text(value?.let { (if (rir) 10 - it else it).toBigDecimal().stripTrailingZeros().toPlainString() }
                             ?: gymString(R.string.rating_unset),
                             Modifier.padding(start = 10.dp))
@@ -57,8 +72,57 @@ internal fun SetDetails(row: WorkoutSet, mode: String, rir: Boolean, close: () -
                 }
             }
         }
-        "rest" -> RestSetting(gymString(R.string.set_rest_setting), row.restSeconds, close) { seconds ->
+        "rest" -> SetRestWheel(row.restSeconds, effectiveRest, close) { seconds ->
             apply { it.copy(restSeconds = seconds) }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun SetRestWheel(initial: Int?, effectiveRest: Int, close: () -> Unit, save: (Int?) -> Unit) {
+    val d = WorkoutEntryDesign
+    val start = (initial ?: effectiveRest).coerceIn(0, 600)
+    val seconds = remember(start) { ((0..600 step d.restWheelStep).toList() + start).distinct().sorted() }
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = seconds.indexOf(start))
+    val fling = rememberSnapFlingBehavior(state)
+    val scope = rememberCoroutineScope()
+    val selected by remember(state, start) {
+        derivedStateOf {
+            val info = state.layoutInfo
+            val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            info.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - center) }
+                ?.index?.let(seconds::get) ?: start
+        }
+    }
+    Dialog(onDismissRequest = close) {
+        Surface(shape = RoundedCornerShape(WorkoutDesign.stopDialogCorner), color = WorkoutDesign.stopDialogBackground) {
+            Column(Modifier.fillMaxWidth().padding(d.restWheelPadding), horizontalAlignment = Alignment.CenterHorizontally) {
+                EntryMark("timer", d.yellow, Modifier.size(d.restWheelIcon))
+                Text(gymString(R.string.set_rest_wheel_title), Modifier.padding(top = d.headingGap),
+                    color = d.text, fontSize = d.restWheelTitle, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                LazyColumn(Modifier.fillMaxWidth().height(d.restWheelRow * 3),
+                    state = state, flingBehavior = fling, contentPadding = PaddingValues(vertical = d.restWheelRow)) {
+                    itemsIndexed(seconds, key = { _, value -> value }) { index, value ->
+                        Box(Modifier.fillMaxWidth().height(d.restWheelRow).clickable {
+                            scope.launch { state.animateScrollToItem(index) }
+                        }, contentAlignment = Alignment.Center) {
+                            Text("$value ${gymString(R.string.seconds)}", color = if (value == selected) d.yellow else d.text,
+                                fontSize = if (value == selected) d.restWheelActiveText else d.restWheelText,
+                                fontWeight = if (value == selected) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (initial != null) TextButton(onClick = { save(null) }, modifier = Modifier.weight(1f)) {
+                        Text(gymString(R.string.use_default_rest), color = d.muted, textAlign = TextAlign.Center)
+                    }
+                    TextButton(onClick = close) { Text(gymString(R.string.cancel), color = d.accent) }
+                    TextButton(onClick = { save(selected) }, enabled = !state.isScrollInProgress) {
+                        Text(gymString(R.string.confirm), color = if (state.isScrollInProgress) d.muted else d.accent)
+                    }
+                }
+            }
         }
     }
 }
@@ -70,23 +134,26 @@ internal fun RestSetting(title: String, initial: Int?, close: () -> Unit, save: 
     val interval = restAdjustment(options["restSettingStep"], 10)
     var raw by rememberSaveable { mutableStateOf((initial ?: defaults).toString()) }
     val count = raw.toIntOrNull()?.takeIf { it in 0..600 }
-    AlertDialog(
-        onDismissRequest = close, title = { Text(title) },
-        text = {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                TextButton(onClick = { raw = ((count ?: defaults) + interval).coerceAtMost(600).toString() }) {
-                    Text("+ ${gymString(R.string.duration_seconds, interval.toString())}")
-                }
-                OutlinedTextField(raw, { if (it.length <= 3 && it.all(Char::isDigit)) raw = it },
-                    Modifier.width(110.dp), suffix = { Text(gymString(R.string.seconds)) }, singleLine = true,
-                    isError = count == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                TextButton(onClick = { raw = ((count ?: defaults) - interval).coerceAtLeast(0).toString() }) {
-                    Text("− ${gymString(R.string.duration_seconds, interval.toString())}")
-                }
-                TextButton(onClick = { save(null) }) { Text(gymString(R.string.use_default_rest)) }
+    EntryOptionSheet(title, close) {
+        val d = WorkoutEntryDesign
+        Row(Modifier.fillMaxWidth().padding(horizontal = d.inset), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center) {
+            EntryAction("−$interval", "minus", d.accent, true, {
+                raw = ((count ?: defaults) - interval).coerceAtLeast(0).toString()
+            }, Modifier.weight(1f))
+            OutlinedTextField(raw, { if (it.length <= 3 && it.all(Char::isDigit)) raw = it },
+                Modifier.widthIn(max = 110.dp).weight(1.1f), suffix = { Text(gymString(R.string.seconds)) },
+                singleLine = true, isError = count == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            EntryAction("+$interval", "plus", d.accent, true, {
+                raw = ((count ?: defaults) + interval).coerceAtMost(600).toString()
+            }, Modifier.weight(1f))
+        }
+        EntryOptionRow("timer", gymString(R.string.use_default_rest)) { save(null) }
+        Row(Modifier.fillMaxWidth().padding(end = d.inset), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = close) { Text(gymString(R.string.cancel), color = d.muted) }
+            TextButton(onClick = { save(count) }, enabled = count != null) {
+                Text(gymString(R.string.confirm), color = if (count != null) d.accent else d.muted)
             }
-        },
-        confirmButton = { TextButton(onClick = { save(count) }, enabled = count != null) { Text(gymString(R.string.confirm)) } },
-        dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } }
-    )
+        }
+    }
 }

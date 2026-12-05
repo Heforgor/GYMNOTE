@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       verify_debug_upgrade:
-        description: Install the v0.1 APK and update it in place before the Android tests
+        description: Rebuild v0.1 with the current package ID and verify an in-place update
         type: boolean
         default: false
 
@@ -84,6 +84,9 @@ jobs:
         if: ${{ inputs.verify_debug_upgrade }}
         run: |
           git worktree add --detach "$RUNNER_TEMP/gymnote-v01" 8fd0181908de4f7a1c72fa6cf61ed7b2b57a343c
+          # Use the current installation ID for both APKs while leaving the fixture's Room namespace intact.
+          sed -i 's/applicationId = "com\.gymnote\.app"/applicationId = "com.heforgor.gymnote"/' \
+            "$RUNNER_TEMP/gymnote-v01/app/build.gradle.kts"
           "$RUNNER_TEMP/gymnote-v01/gradlew" -p "$RUNNER_TEMP/gymnote-v01" assembleDebug
       - name: Install app and run Android tests
         env:

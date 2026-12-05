@@ -5,11 +5,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.MenuCard
+import com.gymnote.app.ui.MenuPage
+import com.gymnote.app.ui.GymDesign
 import com.gymnote.app.ui.optionLabel
 import com.gymnote.app.R
 import com.gymnote.app.data.*
@@ -20,10 +26,17 @@ import java.time.LocalDate
 private val goalTypes = listOf("주간 운동 횟수", "운동 시간 (분)", "종목 중량", "체중 이하", "체지방률 이하", "골격근량 이상", "사용자 지정")
 
 @Composable
-fun GoalsScreen(db: GymDatabase) = Page { GoalSummary(db, compact = false) }
+fun GoalsScreen(db: GymDatabase) = MenuPage {
+    MenuCard(icon = "goal") {
+        Column(Modifier.fillMaxWidth().padding(GymDesign.menuInset),
+            verticalArrangement = Arrangement.spacedBy(GymDesign.menuTitleGap)) {
+            GoalSummary(db, compact = false)
+        }
+    }
+}
 
 @Composable
-internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
+internal fun GoalSummary(db: GymDatabase, compact: Boolean, statsLayout: Boolean = false) {
     val dao = db.dao()
     val goals by remember(db) { dao.goals() }.collectAsStateWithLifecycle(emptyList())
     val workouts by remember(db) { dao.workouts() }.collectAsStateWithLifecycle(emptyList())
@@ -42,11 +55,25 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
         val inputs = GoalInputs(workouts, items, sets, bodies, warmup, drop)
         goals.associate { goal -> goal.id to progressFor(goal, inputs) }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Label(gymString(R.string.goals))
-        if (!compact) TextButton(onClick = { editing = "new" }) { Text(gymString(R.string.add)) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically) {
+        if (statsLayout) DetailHeading(gymString(R.string.goals), Modifier.weight(1f))
+        else Label(gymString(R.string.goals))
+        if (!compact) TextButton(onClick = { editing = "new" }) {
+            if (statsLayout) Text("+ " + gymString(R.string.add), color = StatsDesign.lime)
+            else Text(gymString(R.string.add))
+        }
     }
-    if (goals.isEmpty()) Hint(gymString(R.string.goal_empty))
+    if (goals.isEmpty()) {
+        if (statsLayout) DetailCard(Modifier.fillMaxWidth()) {
+            Text(gymString(R.string.goal_empty), Modifier.align(Alignment.CenterHorizontally),
+                color = StatsDesign.muted, fontSize = StatsDesign.body, fontWeight = FontWeight.SemiBold)
+            Button(onClick = { editing = "new" }, modifier = Modifier.align(Alignment.CenterHorizontally),
+                colors = ButtonDefaults.buttonColors(containerColor = StatsDesign.lime, contentColor = androidx.compose.ui.graphics.Color.Black)) {
+                Text(gymString(R.string.stats_goal_set), fontWeight = FontWeight.Bold)
+            }
+        } else Hint(gymString(R.string.goal_empty))
+    }
     val visible = if (compact) goals.filter { it.achievedAt == null }.take(3) else goals
     visible.forEach { goal ->
         val (number, met) = counts[goal.id] ?: GoalProgress()
@@ -54,18 +81,33 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean) {
         val ratio = if (number == null) 0f else (if (inverted) goal.target / number.coerceAtLeast(.01) else number / goal.target)
             .toFloat().coerceIn(0f, 1f)
         val label = if (goal.metric == "사용자 지정") goal.displayName() else optionLabel(goal.metric)
-        LineItem(label, if (met) gymString(R.string.goal_met) else "${number?.fmt() ?: "—"} / ${goal.target.fmt()}")
-        LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth())
-        Hint("${goal.startDate} ~ ${goal.endDate}")
-        if (!compact) {
-            if (goal.achievedAt != null) {
-                val day = java.time.Instant.ofEpochMilli(goal.achievedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                Hint(gymString(R.string.first_achieved, day.toString()))
+        val actions: @Composable () -> Unit = {
+            if (!compact) {
+                if (goal.achievedAt != null) {
+                    val day = java.time.Instant.ofEpochMilli(goal.achievedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    Hint(gymString(R.string.first_achieved, day.toString()))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { editing = goal.id }) { Text(gymString(R.string.edit)) }
+                    TextButton(onClick = { remove = goal }) { Text(gymString(R.string.delete)) }
+                }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { editing = goal.id }) { Text(gymString(R.string.edit)) }
-                TextButton(onClick = { remove = goal }) { Text(gymString(R.string.delete)) }
-            }
+        }
+        if (statsLayout) DetailCard(Modifier.fillMaxWidth()) {
+            Text(label, color = StatsDesign.text, fontSize = StatsDesign.body, fontWeight = FontWeight.Bold)
+            Text(gymString(R.string.stats_goal_progress, number?.fmt() ?: "—", goal.target.fmt(),
+                (ratio * 100).roundToInt()), color = StatsDesign.muted,
+                fontSize = StatsDesign.axis, fontWeight = FontWeight.SemiBold)
+            if (met) Text(gymString(R.string.goal_met), color = StatsDesign.lime, fontSize = StatsDesign.axis)
+            LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth(),
+                color = StatsDesign.lime, trackColor = StatsDesign.detailNested)
+            Hint("${goal.startDate} ~ ${goal.endDate}")
+            actions()
+        } else {
+            LineItem(label, if (met) gymString(R.string.goal_met) else "${number?.fmt() ?: "—"} / ${goal.target.fmt()}")
+            LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth())
+            Hint("${goal.startDate} ~ ${goal.endDate}")
+            actions()
         }
     }
     editing?.let { id ->

@@ -4,28 +4,57 @@ import com.gymnote.app.ui.displayMuscles
 import com.gymnote.app.ui.displayName
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import com.gymnote.app.ui.ScreenMotion
+import com.gymnote.app.ui.GymMotion
+import com.gymnote.app.ui.fadeOnChange
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.room.withTransaction
 import com.gymnote.app.ui.gymString
-import com.gymnote.app.ui.gymLocale
 import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.history.WorkoutResultScreen
@@ -33,14 +62,19 @@ import com.gymnote.app.preferences.homeOrder
 import com.gymnote.app.preferences.homeVisible
 import com.gymnote.app.metrics.GoalSummary
 import com.gymnote.app.ui.LocalOptions
+import com.gymnote.app.ui.GymHomeAccent
+import com.gymnote.app.ui.GymHomeBackground
+import com.gymnote.app.ui.GymHomeSecondary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.TemporalAdjusters
 
 @Composable
-fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boolean) -> Unit) {
+fun TrainingScreen(
+    db: GymDatabase, resumeSignal: Int = 0, onResumeHandled: () -> Unit = {},
+    onEnterWeight: (String) -> Unit = {}, resumeIntoSets: Boolean = false, onFocusChange: (Boolean) -> Unit
+) {
     val context = LocalContext.current.applicationContext
     val repo = remember(db, context) { GymRepository(db, boot = { deviceBootCount(context) }) }
     val edits = remember(db) { TrainingEdits(db) }
@@ -62,7 +96,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     var homeMenu by remember { mutableStateOf(false) }
     var routineMenuId by rememberSaveable { mutableStateOf<String?>(null) }
     var editRoutine by rememberSaveable { mutableStateOf("") }
-    var selectedSource by rememberSaveable { mutableStateOf<String?>(null) }
+    var stopRequest by remember { mutableStateOf<WorkoutStopRequest?>(null) }
     var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
     var changes by remember { mutableStateOf(emptyList<String>()) }
     var prBanner by remember { mutableStateOf<String?>(null) }
@@ -70,7 +104,6 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     val exerciseRemovedLabel = gymString(R.string.exercise_removed)
     val undoRemoveLabel = gymString(R.string.exercise_undo_remove)
     var choosePlace by remember { mutableStateOf(false) }
-    var handledSignal by rememberSaveable { mutableIntStateOf(0) }
     val selected = workouts.find { it.id == workoutId }
     val routine = routines.find { it.id == routineMenuId }
     val sessionItems = remember(items, workoutId) { items.filter { it.workoutId == workoutId } }
@@ -96,15 +129,15 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         page = "overview"
     }
     LaunchedEffect(resumeSignal, active?.id) {
-        if (resumeSignal > handledSignal && active != null) {
-            handledSignal = resumeSignal
+        if (resumeSignal != 0 && active != null) {
             openWorkout(active)
+            if (resumeIntoSets && active.activeInstanceId != null) page = "sets"
+            onResumeHandled()
         }
     }
     fun create(source: Workout?) {
         if (active != null) {
-            selectedSource = source?.id
-            confirm = "replace-session"
+            stopRequest = WorkoutStopRequest(active.id, replace = true, sourceId = source?.id)
         } else {
             write {
                 workoutId = repo.createDraft(source?.title ?: defaultTitle(), source?.id)
@@ -129,11 +162,19 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
             Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(9.dp),
                 color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodySmall)
         }
-        Box(Modifier.weight(1f)) {
-            when (page) {
-                "home" -> HomeScreen(db,
-                    routines.sortedByDescending { routineRow -> history.firstOrNull { it.routineId == routineRow.id }?.createdAt ?: routineRow.createdAt },
-                    history, items, rows, active, ::openWorkout, ::create, { homeMenu = true }, { routineMenuId = it.id }
+        ScreenMotion(page, Modifier.weight(1f).fillMaxWidth(),
+            direction = { old, new -> if (new == "home" || (new == "overview" && old != "home")) -1 else 1 },
+        ) { screen ->
+            when (screen) {
+                "home" -> HomeScreen(db, routines, history, items, rows, active,
+                    ::openWorkout, ::create, { homeMenu = true }, { routineMenuId = it.id },
+                    saveSort = { sort -> write { repo.dao.save(Setting("homeRoutineSort", sort.key)) } },
+                    saveCustomOrder = { ids -> write {
+                        db.withTransaction {
+                            repo.dao.save(Setting("homeRoutineOrder", ids.joinToString(",")))
+                            repo.dao.save(Setting("homeRoutineSort", HomeRoutineSort.Custom.key))
+                        }
+                    } }
                 )
                 "pick-routine" -> ExercisePicker(db, ::back, onAdd = { ids ->
                     write {
@@ -168,7 +209,10 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                 }
                 "overview" -> selected?.let { row ->
                     val isRoutine = row.status == "ROUTINE"
-                    OverviewScreen(row, sessionItems, sessionSets, ::back, ::selectItem,
+                    OverviewScreen(row, sessionItems, sessionSets, ::back, { exercise ->
+                        if (row.routineId == null && row.status == "DRAFT" && row.activeSlot == 1) confirm = "start"
+                        else selectItem(exercise)
+                    },
                         add = { returnPage = page; page = "pick-overview" },
                         primary = {
                             when (row.status) {
@@ -177,7 +221,7 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                                 else -> { makeRoutine = false; confirm = "finish" }
                             }
                         },
-                        stop = { confirm = "discard" },
+                        stop = { stopRequest = WorkoutStopRequest(row.id) },
                         rename = { title -> write { edits.changeWorkout(row.id) { it.copy(title = title) } } },
                         routine = isRoutine,
                         place = gyms.find { it.id == row.gymId }?.name ?: gymString(R.string.no_location),
@@ -205,11 +249,9 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                     val current = item
                     WorkoutEntry(
                         selected, current, sessionItems, sessionSets, repo, edits, ::back,
-                        advance = { row ->
+                        nextExercise = {
                             val index = sessionItems.indexOfFirst { it.id == current.id }
-                            val next = sessionItems.drop(index + 1).firstOrNull { !row || rows.any { set ->
-                                set.instanceId == it.id && !set.done
-                            } }
+                            val next = sessionItems.getOrNull(index + 1)
                             if (next == null) page = "overview" else selectItem(next)
                         },
                         previous = {
@@ -218,10 +260,11 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                         selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
                         notifyPr = { prBanner = it },
                         add = { returnPage = "sets"; page = "pick-overview" },
-                        replace = { replacingId = current.id; returnPage = "sets"; page = "replace-exercise" }
+                        replace = { replacingId = current.id; returnPage = "sets"; page = "replace-exercise" },
+                        stop = { stopRequest = WorkoutStopRequest(selected.id) }
                     )
                 }
-                "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back) }
+                "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back, onEnterWeight) }
             }
         }
         SnackbarHost(deletedExerciseNotice)
@@ -256,35 +299,20 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
         }, gymString(R.string.delete))
     }
     when (confirm) {
-        "start" -> Confirm(gymString(R.string.start_workout), gymString(R.string.start_prompt), { confirm = "" }, {
-            val id = workoutId
-            if (id != null) write {
-                repo.start(id)
-                confirm = ""
-                repo.dao.items(id).firstOrNull()?.let(::selectItem)
+        "start" -> selected?.let { row ->
+            val close = { confirm = "" }
+            val start = {
+                write {
+                    repo.start(row.id)
+                    val first = repo.dao.items(row.id).firstOrNull()
+                    confirm = ""
+                    first?.let(::selectItem)
+                }
             }
-        }, gymString(R.string.start_button))
-        "discard" -> Confirm(gymString(R.string.stop_workout), gymString(R.string.stop_prompt), { confirm = "" }, {
-            workoutId?.let { id -> write { repo.discard(id); confirm = ""; page = "home" } }
-        }, gymString(R.string.stop_button))
-        "replace-session" -> AlertDialog(
-            onDismissRequest = { confirm = "" }, title = { Text(gymString(R.string.in_progress)) },
-            text = { Text(gymString(R.string.switch_prompt, active?.title.orEmpty())) },
-            confirmButton = { TextButton(onClick = {
-                confirm = ""
-                active?.let(::openWorkout)
-            }) { Text(gymString(R.string.resume_workout)) } },
-            dismissButton = { TextButton(onClick = { confirm = "replace-confirm" }) { Text(gymString(R.string.switch_workout)) } }
-        )
-        "replace-confirm" -> Confirm(gymString(R.string.stop_workout), gymString(R.string.switch_confirm), { confirm = "" }, {
-            write {
-                active?.let { repo.discard(it.id) }
-                val source = workouts.find { it.id == selectedSource }
-                workoutId = repo.createDraft(source?.title ?: defaultTitle(), source?.id)
-                confirm = ""
-                page = "overview"
-            }
-        }, gymString(R.string.new_workout))
+            if (row.routineId == null) FreeWorkoutStartDialog(close, start)
+            else Confirm(gymString(R.string.start_workout), gymString(R.string.start_prompt), close, start,
+                gymString(R.string.start_button))
+        }
         "finish" -> selected?.let { row ->
             val count = sessionSets.count { it.done }
             AlertDialog(onDismissRequest = { confirm = "" }, title = { Text(gymString(R.string.finish_workout)) }, text = {
@@ -300,11 +328,27 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
                 val differences = if (row.routineId != null && options["confirmRoutineUpdate"] != "false")
                     repo.routineChanges(row.id) else emptyList()
                 val saved = repo.finish(row.id)
+                if (!saved) return@write
                 confirm = ""
                 page = "result"
-                if (saved && makeRoutine) repo.copyRoutine(row.id, row.title)
-                if (saved) changes = differences
+                if (makeRoutine) repo.copyRoutine(row.id, row.title)
+                changes = differences
             } }) { Text(gymString(R.string.save)) } }, dismissButton = { TextButton(onClick = { confirm = "" }) { Text(gymString(R.string.cancel)) } })
+        }
+    }
+    stopRequest?.let { request ->
+        WorkoutStopDialog(close = { stopRequest = null }) {
+            stopRequest = null
+            write {
+                repo.discard(request.workoutId)
+                page = "home"
+                if (request.replace) {
+                    val source = workouts.find { it.id == request.sourceId }
+                    workoutId = repo.createDraft(source?.title ?: defaultTitle(), source?.id)
+                    itemId = null
+                    page = "overview"
+                }
+            }
         }
     }
     if (choosePlace) Options(gymString(R.string.workout_location), { choosePlace = false }) {
@@ -327,136 +371,382 @@ fun TrainingScreen(db: GymDatabase, resumeSignal: Int = 0, onFocusChange: (Boole
     }
 }
 
+private data class WorkoutStopRequest(val workoutId: String, val replace: Boolean = false, val sourceId: String? = null)
+
 @Composable
 internal fun SessionMiniBar(db: GymDatabase, active: Workout, open: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val repo = remember(db, context) { GymRepository(db, boot = { deviceBootCount(context) }) }
     val write = rememberWrite()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var stop by remember { mutableStateOf(false) }
-    val state = active.status
-    LaunchedEffect(active.id, state) {
-        while (state == "ACTIVE") { now = System.currentTimeMillis(); delay(1000) }
-    }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = open, modifier = Modifier.weight(1f)) {
-                Text("${active.title} · ${if (state == "DRAFT") gymString(R.string.workout_drafting) else elapsed(
-                    active.elapsed(now, SystemClock.elapsedRealtime(), deviceBootCount(context))
-                )}", maxLines = 1)
-            }
-            if (state != "DRAFT") TextButton(onClick = { write {
-                if (state == "PAUSED") repo.resume(active.id) else repo.pause(active.id)
-            } }) { Text(gymString(if (state == "PAUSED") R.string.workout_resume_action else R.string.workout_pause_action)) }
-            TextButton(onClick = { stop = true }) { Text(gymString(R.string.stop_button)) }
+    var stop by remember(active.id) { mutableStateOf(false) }
+
+    ActiveWorkoutBar(active, open, toggle = {
+        if (active.status == "DRAFT") open()
+        else write {
+            if (active.status == "PAUSED") repo.resume(active.id) else repo.pause(active.id)
         }
+    }, stop = { stop = true })
+    if (stop) WorkoutStopDialog(close = { stop = false }) {
+        stop = false
+        write { repo.discard(active.id) }
     }
-    if (stop) Confirm(gymString(R.string.stop_workout), gymString(R.string.discard_prompt), { stop = false },
-        { write { repo.discard(active.id); stop = false } }, gymString(R.string.stop_button))
 }
 
 @Composable
 private fun HomeScreen(
     db: GymDatabase, routines: List<Workout>, history: List<Workout>, exercises: List<WorkoutExercise>, sets: List<WorkoutSet>,
-    active: Workout?, open: (Workout) -> Unit, start: (Workout?) -> Unit, add: () -> Unit, more: (Workout) -> Unit
+    active: Workout?, open: (Workout) -> Unit, start: (Workout?) -> Unit, add: () -> Unit, more: (Workout) -> Unit,
+    saveSort: (HomeRoutineSort) -> Unit, saveCustomOrder: (List<String>) -> Unit
 ) {
     val options = LocalOptions.current
-    val today = LocalDate.now()
-    val first = today.with(TemporalAdjusters.previousOrSame(
-        if (options["weekStart"] == "Sunday") DayOfWeek.SUNDAY else DayOfWeek.MONDAY
-    ))
-    val week = history.filter { it.date in first.toString()..today.toString() }
-    val members = week.map { it.id }.toSet()
-    val weeklyItems = exercises.filter { it.workoutId in members }.map { it.id }.toSet()
-    val volume = sets.asSequence().filter { it.instanceId in weeklyItems && countsSet(it, options) }
-        .sumOf { (it.weightMg ?: 0) / 1_000_000.0 * (it.reps ?: 0) }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(gymString(R.string.home), style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(48.dp))
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.ic_gymnote), null, Modifier.size(31.dp))
-                Text("GYMNOTE", style = MaterialTheme.typography.titleMedium)
-            }
-            Spacer(Modifier.width(48.dp))
+    val type = MaterialTheme.typography
+    val sort = HomeRoutineSort.fromKey(options["homeRoutineSort"])
+    val customOrder = remember(options["homeRoutineOrder"]) { options["homeRoutineOrder"].orEmpty().split(',') }
+    var showSort by rememberSaveable { mutableStateOf(false) }
+    var showSummaryChoices by rememberSaveable { mutableStateOf(false) }
+    var editOrder by rememberSaveable { mutableStateOf(false) }
+    var showSummary by rememberSaveable { mutableStateOf(true) }
+    var grid by rememberSaveable { mutableStateOf(false) }
+    var showWidgets by rememberSaveable { mutableStateOf(false) }
+    var showListMenu by remember { mutableStateOf(false) }
+    val listState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val routineHistory = remember(history) { history.filter { it.routineId != null }.groupBy { it.routineId } }
+    val routineExercises = remember(exercises) { exercises.groupBy { it.workoutId } }
+    val warmup = options["includeWarmup"] == "true"
+    val drop = options["includeDrop"] != "false"
+    val orderedRoutines = remember(routines, routineHistory, exercises, sets, sort, customOrder, warmup, drop) {
+        orderHomeRoutines(routines, routineHistory, exercises, sets, sort, customOrder, options)
+    }
+    val widgets = homeOrder(options).filter { it != "recent" && homeVisible(it, options) }
+
+    if (showSort) HomeRoutineSortSheet(sort, { showSort = false }) { selected ->
+        saveSort(selected)
+        showSort = false
+    }
+    if (showSummaryChoices) HomeRoutineChoiceSheet(
+        title = R.string.routine_summary,
+        choices = listOf(HomeRoutineChoice(R.string.routine_summary), HomeRoutineChoice(R.string.routine_compact)),
+        selectedIndex = if (showSummary) 0 else 1,
+        close = { showSummaryChoices = false },
+        select = { index ->
+            showSummary = index == 0
+            showSummaryChoices = false
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            for (widget in homeOrder(options).filter { homeVisible(it, options) }) when (widget) {
-                "weekly" -> {
-                    item {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                            Text(gymString(R.string.weekly), style = MaterialTheme.typography.titleMedium)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                for (day in 0..6) {
-                                    val date = first.plusDays(day.toLong())
-                                    val checked = week.any { it.date == date.toString() }
-                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, gymLocale(options["language"])),
-                                            style = MaterialTheme.typography.labelSmall)
-                                        Text(if (checked) "●" else "○",
-                                            color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                            val unit = options["unit"] ?: "kg"
-                            Text(gymString(R.string.weekly_stats, week.size, week.sumOf { it.elapsedMs } / 60_000,
-                                displayWeight((volume * 1_000_000).toLong(), unit), unit),
-                                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 5.dp))
-                            WeeklyGoal(db, history, today)
-                        }
-                    }
-                }
-                "routines" -> {
-                    item { Text(gymString(R.string.routines), Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
-                    if (routines.isEmpty()) item { Text(gymString(R.string.no_routines), Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
-                    items(routines, key = { it.id }) { row ->
-                        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(6.dp))
-                            .clickable { open(row) }.padding(start = 12.dp, end = 3.dp).heightIn(min = 61.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text("ϟ", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
-                            Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
-                                Text(row.title, fontWeight = FontWeight.SemiBold)
-                                val recent = history.firstOrNull { it.routineId == row.id }
-                                Text(gymString(R.string.exercise_count_summary,
-                                    exercises.count { it.workoutId == row.id }, recent?.date ?: gymString(R.string.no_records)),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            TextButton(onClick = { more(row) }) { Text("•••") }
-                        }
-                    }
-                }
-                "recent" -> {
-                    item { Text(gymString(R.string.recent), Modifier.padding(4.dp), style = MaterialTheme.typography.titleMedium) }
-                    if (history.isEmpty()) item { Text(gymString(R.string.no_workouts), Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall) }
-                    items(history.take(4), key = { it.id }) { row ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(row.title, fontWeight = FontWeight.Medium)
-                                Text(row.date, style = MaterialTheme.typography.bodySmall)
-                            }
-                            TextButton(onClick = { start(row) }) { Text(gymString(R.string.restart_workout)) }
-                        }
-                    }
-                }
-                "goals" -> item(key = widget) { GoalSummary(db, compact = true) }
-                "pr" -> item(key = widget) { HomeRecords(history, exercises, sets, today, options) }
-                "body" -> item(key = widget) { HomeBody(db, today, options["unit"] ?: "kg") }
-                "recovery" -> item(key = widget) { HomeRecovery(history, exercises, sets, options) }
-            }
+    )
+    if (editOrder) {
+        val customRoutines = remember(routines, customOrder) { orderCustomRoutines(routines, customOrder) }
+        HomeRoutineOrderSheet(customRoutines, { editOrder = false }) { ids ->
+            saveCustomOrder(ids)
+            editOrder = false
         }
-        if (active != null) {
-            var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
-            LaunchedEffect(active.id) { while (true) { clock = System.currentTimeMillis(); delay(1000) } }
-            TextButton(onClick = { open(active) }, modifier = Modifier.fillMaxWidth()) {
-                val status = if (active.status == "DRAFT") gymString(R.string.workout_draft)
-                else elapsed(active.elapsed(clock, SystemClock.elapsedRealtime()))
-                Text("${active.title}   $status   ${gymString(R.string.resume_workout)}")
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(GymHomeBackground)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
+                    scope.launch { listState.animateScrollToItem(0) }
+                }.padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(gymString(R.string.home), color = Color.White,
+                    style = type.headlineMedium, fontWeight = FontWeight.Bold)
+            }
+            Box {
+                val label = gymString(R.string.routine_list_menu)
+                IconButton(onClick = {
+                    if (widgets.isEmpty()) editOrder = true else showListMenu = true
+                }) {
+                    HomeLayoutIcon(false, GymHomeSecondary, Modifier.size(25.dp)
+                        .semantics { contentDescription = label })
+                }
+                DropdownMenu(expanded = showListMenu, onDismissRequest = { showListMenu = false },
+                    containerColor = Color(0xFF202020)) {
+                    DropdownMenuItem(text = { Text(gymString(R.string.routine_order_edit), color = Color.White) },
+                        onClick = { showListMenu = false; editOrder = true })
+                    DropdownMenuItem(text = { Text(gymString(R.string.home_optional_widgets), color = Color.White) },
+                        onClick = {
+                            showListMenu = false
+                            showWidgets = !showWidgets
+                            scope.launch {
+                                val widgetStart = orderedRoutines.size.coerceAtLeast(1) + 1
+                                listState.animateScrollToItem(if (showWidgets) widgetStart else 0)
+                            }
+                        })
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Solid(gymString(R.string.free_workout), { start(null) }, Modifier.weight(1f))
-            OutlinedButton(onClick = add, modifier = Modifier.weight(1f), shape = RoundedCornerShape(7.dp)) { Text(gymString(R.string.add)) }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (grid) 2 else 1),
+            modifier = Modifier.weight(1f).fillMaxWidth().fadeOnChange(grid, GymMotion.tab),
+            state = listState,
+            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 16.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    Text(gymString(R.string.routines), Modifier.padding(start = 4.dp),
+                        style = type.headlineLarge.copy(fontSize = 30.sp, lineHeight = 39.sp),
+                        color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                            HomeDropdownTrigger(sort.label) { showSort = true }
+                            HomeDropdownTrigger(
+                                if (showSummary) R.string.routine_summary else R.string.routine_compact
+                            ) { showSummaryChoices = true }
+                        }
+                        RoutineLayoutToggle(grid) { grid = it }
+                    }
+                }
+            }
+            if (orderedRoutines.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(gymString(R.string.no_routines), Modifier.padding(horizontal = 6.dp),
+                    style = type.bodyMedium, color = GymHomeSecondary)
+            }
+            items(orderedRoutines, key = { it.id }) { row ->
+                val primaryMuscles = routineExercises[row.id].orEmpty()
+                    .flatMap { muscles(it.primaryMuscle) }.distinct().take(2)
+                val records = routineHistory[row.id].orEmpty()
+                val subtitle = if (sort == HomeRoutineSort.Recent) {
+                    records.maxOfOrNull { it.date } ?: gymString(R.string.no_records)
+                } else gymString(R.string.routine_frequency_count, records.size)
+                RoutineTile(row.title, primaryMuscles, subtitle, grid, showSummary, { open(row) }, { more(row) })
+            }
+            if (showWidgets) for (widget in widgets) when (widget) {
+                "goals" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { GoalSummary(db, compact = true) }
+                "pr" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { HomeRecords(history, exercises, sets, LocalDate.now(), options) }
+                "body" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { HomeBody(db, LocalDate.now(), options["unit"] ?: "kg") }
+                "recovery" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { HomeRecovery(history, exercises, sets, options) }
+            }
         }
+        if (active == null || active.status == "DRAFT") Row(
+            Modifier.fillMaxWidth().padding(start = 13.dp, end = 13.dp, top = 4.dp, bottom = 15.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val shape = RoundedCornerShape(16.dp)
+            val button = Modifier.weight(1f).heightIn(min = 58.dp)
+            val labelStyle = type.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Button(
+                onClick = { start(null) }, modifier = button, shape = shape,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GymHomeAccent, contentColor = Color.Black)
+            ) {
+                HomeLogo(Color.Black, Modifier.size(26.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(gymString(R.string.home_free_workout), style = labelStyle)
+            }
+            Button(
+                onClick = add, modifier = button, shape = shape,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+            ) {
+                Canvas(Modifier.size(23.dp)) {
+                    val inset = 3.dp.toPx()
+                    val width = 3.dp.toPx()
+                    drawLine(Color.Black, Offset(inset, center.y), Offset(size.width - inset, center.y), width, cap = StrokeCap.Round)
+                    drawLine(Color.Black, Offset(center.x, inset), Offset(center.x, size.height - inset), width, cap = StrokeCap.Round)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(gymString(R.string.home_add), style = labelStyle)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineTile(
+    title: String, muscles: List<String>, subtitle: String, grid: Boolean, summary: Boolean,
+    open: () -> Unit, more: () -> Unit
+) {
+    val type = MaterialTheme.typography
+    val menuLabel = gymString(R.string.routine_more, title)
+    Surface(onClick = open, color = Color(0xFF171717), shape = RoundedCornerShape(18.dp)) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = if (summary || grid) 107.dp else 76.dp)
+                .padding(start = if (grid) 12.dp else 18.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (grid) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    HomeLogo(GymHomeAccent, Modifier.size(27.dp))
+                    RoutineMenu(menuLabel, more)
+                }
+                RoutineText(title, muscles, subtitle, summary, type.titleMedium)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HomeLogo(GymHomeAccent, Modifier.size(34.dp))
+                    Column(Modifier.weight(1f).padding(start = 19.dp, end = 4.dp)) {
+                        RoutineText(title, muscles, subtitle, summary,
+                            type.titleLarge.copy(fontSize = 22.sp, lineHeight = 29.sp))
+                    }
+                    RoutineMenu(menuLabel, more)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineText(
+    title: String, muscles: List<String>, subtitle: String, summary: Boolean, titleStyle: TextStyle
+) {
+    val type = MaterialTheme.typography
+    Text(title, style = titleStyle, color = Color.White, fontWeight = FontWeight.ExtraBold,
+        maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (summary && muscles.isNotEmpty()) {
+        Text(displayMuscles(muscles.joinToString(", ")), Modifier.padding(top = 2.dp),
+            style = type.bodyLarge, fontWeight = FontWeight.Bold, color = GymHomeAccent)
+    }
+    Text(subtitle, Modifier.padding(top = 2.dp), style = type.bodyLarge, color = GymHomeSecondary)
+}
+
+@Composable
+private fun RoutineMenu(label: String, more: () -> Unit) {
+    IconButton(onClick = more) {
+        Canvas(Modifier.size(19.dp).semantics { contentDescription = label }) {
+            for (index in 1..3) {
+                drawCircle(GymHomeSecondary, radius = 2.2.dp.toPx(),
+                    center = Offset(size.width * (index - 0.5f) / 3, size.height / 2))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveWorkoutBar(workout: Workout, open: () -> Unit, toggle: () -> Unit, stop: () -> Unit) {
+    val context = LocalContext.current
+    val boot = remember(context) { deviceBootCount(context) }
+    var clock by remember(workout.id) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(workout.id, workout.status) {
+        while (workout.status == "ACTIVE") {
+            clock = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    val type = MaterialTheme.typography
+    val d = WorkoutDesign
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = GymHomeAccent)
+        Row(Modifier.fillMaxWidth().heightIn(min = d.homeWorkoutBarHeight)
+            .padding(horizontal = d.homeWorkoutBarInset), verticalAlignment = Alignment.CenterVertically) {
+            val openLabel = gymString(R.string.resume_workout)
+            HomeLogo(GymHomeSecondary, Modifier.size(d.homeWorkoutLogo)
+                .clickable(onClick = open).semantics { contentDescription = openLabel })
+            Column(Modifier.weight(1f).padding(start = d.homeWorkoutGap).clickable(onClick = open)) {
+                Text(workout.title, Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE), color = Color.White, style = type.titleMedium, fontWeight = FontWeight.Bold,
+                    maxLines = 1, softWrap = false)
+                val label = if (workout.status == "DRAFT") gymString(R.string.workout_draft)
+                    else elapsed(workout.elapsed(clock, SystemClock.elapsedRealtime(), boot))
+                Text(label, color = GymHomeSecondary, style = type.bodyMedium, fontWeight = FontWeight.SemiBold)
+            }
+            IconButton(onClick = toggle) {
+                val playing = workout.status == "ACTIVE"
+                val label = gymString(when (workout.status) {
+                    "ACTIVE" -> R.string.workout_pause_action
+                    "PAUSED" -> R.string.workout_resume_action
+                    else -> R.string.resume_workout
+                })
+                EntryMark(if (playing) "pause" else "play", Color.White,
+                    Modifier.size(d.homeWorkoutIcon).semantics { contentDescription = label })
+            }
+            IconButton(onClick = stop) {
+                val label = gymString(R.string.stop_button)
+                EntryMark("stop", Color.White, Modifier.size(d.homeWorkoutIcon).semantics { contentDescription = label })
+            }
+        }
+        HorizontalDivider(color = GymHomeAccent)
+    }
+}
+
+@Composable
+private fun HomeLogo(color: Color, modifier: Modifier) {
+    Image(painterResource(R.drawable.ic_gymnote_mark), null, modifier, colorFilter = ColorFilter.tint(color))
+}
+
+@Composable
+private fun RoutineLayoutToggle(grid: Boolean, selectGrid: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    val border = Color(0xFF474747)
+    Row(
+        Modifier.height(48.dp).selectableGroup().drawBehind {
+            val height = 34.dp.toPx()
+            drawRoundRect(border, Offset(0.5.dp.toPx(), (size.height - height) / 2),
+                Size(size.width - 1.dp.toPx(), height), CornerRadius(10.dp.toPx()),
+                style = Stroke(1.dp.toPx()))
+            drawLine(border, Offset(center.x, (size.height - height) / 2),
+                Offset(center.x, (size.height + height) / 2), 1.dp.toPx())
+        }.clip(shape),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (isGrid in listOf(false, true)) {
+            val selected = grid == isGrid
+            val label = gymString(if (isGrid) R.string.routine_grid else R.string.routine_list)
+            Box(
+                Modifier.size(50.dp, 48.dp).selectable(selected, role = Role.RadioButton) { selectGrid(isGrid) }
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center
+            ) {
+                HomeLayoutIcon(isGrid, if (selected) GymHomeAccent else GymHomeSecondary, Modifier.size(19.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeLayoutIcon(grid: Boolean, ink: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val unit = size.width / 24
+        val width = 2.7f * unit
+        if (grid) {
+            drawRoundRect(ink, Offset(3 * unit, 4 * unit), Size(18 * unit, 16 * unit),
+                CornerRadius(unit), style = Stroke(width))
+            drawLine(ink, Offset(center.x, 4 * unit), Offset(center.x, 20 * unit), width)
+            drawLine(ink, Offset(3 * unit, center.y), Offset(21 * unit, center.y), width)
+        } else {
+            for (index in 0..2) {
+                val y = (5 + 7 * index) * unit
+                drawCircle(ink, 1.9f * unit, Offset(3 * unit, y))
+                drawLine(ink, Offset(9 * unit, y), Offset(21 * unit, y), width, cap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeArrow(ink: Color) {
+    Canvas(Modifier.size(width = 10.dp, height = 7.dp)) {
+        drawPath(Path().apply {
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width / 2, size.height)
+            close()
+        }, ink)
+    }
+}
+
+@Composable
+private fun HomeDropdownTrigger(label: Int, open: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = open),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(gymString(label), style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Bold, color = GymHomeSecondary)
+        HomeArrow(GymHomeSecondary)
     }
 }
 
@@ -483,38 +773,78 @@ private fun OverviewScreen(
         detectTapGestures { revealed = null }
     }
     BackHandler(revealed != null) { revealed = null }
-    Column(Modifier.fillMaxSize().then(dismissSwipe)) {
-        TitleBar(row.title, back) { TextButton(onClick = { more = true }) { Text("•••") } }
-        LazyColumn(Modifier.weight(1f)) {
+    val freeWorkout = row.routineId == null && row.activeSlot == 1
+    val setsByExercise = remember(sets) { sets.groupBy { it.instanceId } }
+    val d = WorkoutDesign
+    Column(Modifier.fillMaxSize().then(dismissSwipe)
+        .then(if (freeWorkout) Modifier.background(d.background) else Modifier)) {
+        if (freeWorkout) FreeWorkoutHeader(row.title, back) { more = true }
+        else TitleBar(row.title, back) { TextButton(onClick = { more = true }) { Text("•••") } }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (freeWorkout) d.rowSpacing else 0.dp)) {
             item {
-                MuscleMap(items.flatMap { muscles(it.primaryMuscle) }.toSet(), items.flatMap { muscles(it.secondaryMuscle) }.toSet(),
-                    Modifier.padding(vertical = 8.dp))
-                if (row.memo.isNotBlank()) Text(row.memo, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
-                if (choosePlace != null) TextButton(onClick = choosePlace, modifier = Modifier.padding(start = 8.dp)) { Text(place) }
-                else if (row.gymId != null) Text(place, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+                val loads = remember(items, setsByExercise) { workoutMuscleLoads(items, setsByExercise) }
+                if (freeWorkout) WorkoutAnatomy(loads)
+                else WorkoutAnatomy(loads, height = d.compactBodyHeight, showNote = false)
+                val infoColor = if (freeWorkout) d.muted else LocalContentColor.current
+                if (row.memo.isNotBlank()) Text(row.memo, Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall, color = infoColor)
+                if (choosePlace != null) TextButton(onClick = choosePlace, modifier = Modifier.padding(start = 8.dp)) {
+                    Text(place, color = if (freeWorkout) d.accent else LocalContentColor.current)
+                } else if (row.gymId != null) Text(place, Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall, color = infoColor)
             }
             items(items, key = { it.id }) { item ->
-                val itemSets = sets.filter { it.instanceId == item.id }
+                val itemSets = setsByExercise[item.id].orEmpty()
+                val setAccent = when (itemSets.size) {
+                    in 1..2 -> d.setCountLow
+                    in 3..4 -> d.setCountMedium
+                    0 -> d.muted
+                    else -> d.accent
+                }
                 val swipeState = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
                     if (target == SwipeToDismissBoxValue.EndToStart && editable && !ordering) revealed = item.id
                     false
                 })
                 SwipeToDismissBox(swipeState, backgroundContent = {}, enableDismissFromStartToEnd = false,
                     enableDismissFromEndToStart = editable && !ordering && revealed != item.id) {
-                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable {
+                    val card = RoundedCornerShape(d.rowCorner)
+                    val container = if (freeWorkout) Modifier.padding(horizontal = d.cardInset)
+                        .clip(card).background(d.cardBackground).border(d.cardBorderWidth, d.cardBorder, card)
+                    else Modifier.background(MaterialTheme.colorScheme.surface)
+                    Row(Modifier.fillMaxWidth().then(container).clickable {
                         if (revealed != null) revealed = null else open(item)
-                    }.padding(horizontal = 16.dp, vertical = 7.dp).heightIn(min = 48.dp),
+                    }.padding(horizontal = if (freeWorkout) d.cardContentInset else 16.dp,
+                        vertical = if (freeWorkout) d.cardVerticalPadding else 7.dp)
+                        .heightIn(min = if (freeWorkout) d.rowHeight else 48.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        if (item.groupId != null) Box(
+                        Column(Modifier.width(d.countWidth), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(itemSets.size.toString(), color = setAccent, fontWeight = d.countWeight,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = d.countSize, lineHeight = d.countSize * 1.1f))
+                            Text(gymString(R.string.set), color = d.muted,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = d.countLabelSize))
+                        }
+                        if (!freeWorkout && item.groupId != null) Box(
                             Modifier.padding(end = 5.dp).width(3.dp).height(40.dp).background(MaterialTheme.colorScheme.primary)
                         )
-                        ExerciseThumbnail(visuals[item.exerciseId], 40.dp)
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(item.displayName(), fontWeight = FontWeight.SemiBold)
-                            Text(displayMuscles(item.primaryMuscle), style = MaterialTheme.typography.bodySmall)
-                            ExerciseVisualCredit(visuals[item.exerciseId])
+                        ExerciseThumbnail(visuals[item.exerciseId], if (freeWorkout) d.thumbnail else 40.dp,
+                            neutralizeBackdrop = freeWorkout)
+                        Box(Modifier.padding(start = d.dividerGap).width(d.dividerWidth)
+                            .height(d.dividerHeight).background(setAccent))
+                        Column(Modifier.weight(1f).padding(start = if (freeWorkout) d.textGap else 10.dp)) {
+                            if (freeWorkout) {
+                                val type = MaterialTheme.typography
+                                Text(item.displayName(), color = d.text, fontWeight = d.exerciseWeight,
+                                    style = type.titleMedium.copy(fontSize = d.exerciseSize, lineHeight = d.exerciseSize * 1.25f))
+                                val target = (muscles(item.primaryMuscle) + muscles(item.secondaryMuscle)).distinct()
+                                if (target.isNotEmpty()) Text(displayMuscles(target.joinToString(", ")),
+                                    Modifier.padding(top = d.muscleLabelGap), color = d.muted,
+                                    style = type.bodySmall.copy(fontSize = d.muscleSize))
+                            } else {
+                                Text(item.displayName(), fontWeight = FontWeight.SemiBold)
+                                Text(displayMuscles(item.primaryMuscle), style = MaterialTheme.typography.bodySmall)
+                            }
                         }
-                        if (row.status == "ACTIVE" || row.status == "PAUSED") {
+                        if (!freeWorkout && (row.status == "ACTIVE" || row.status == "PAUSED")) {
                             Badge("${itemSets.count { it.done }}/${itemSets.size}", itemSets.isNotEmpty() && itemSets.all { it.done })
                         }
                         if (revealed == item.id) {
@@ -540,12 +870,16 @@ private fun OverviewScreen(
                                     onDrag = { change, amount -> change.consume(); drag += amount.y }
                                 )
                             }, contentAlignment = Alignment.Center) { Text("≡") }
-                        } else if (editable) TextButton(onClick = { itemOptions = item }) { Text("•••") }
+                        } else if (editable) {
+                            if (freeWorkout) FreeWorkoutMore { itemOptions = item }
+                            else TextButton(onClick = { itemOptions = item }) { Text("•••") }
+                        }
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (freeWorkout) FreeWorkoutActions(items.isNotEmpty(), row.status != "DRAFT", add = add, primary = primary)
+        else Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (items.isNotEmpty()) Solid(
                 if (row.status in listOf("ACTIVE", "PAUSED")) gymString(R.string.finish_workout) else gymString(R.string.start_icon), primary, Modifier.weight(1f)
             )

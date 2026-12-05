@@ -8,15 +8,18 @@ import subprocess
 
 TAG = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-rc\.[1-9][0-9]*)?")
 BUILD_FILE = "app/build.gradle.kts"
-PACKAGE = "com.gymnote.app"
+PACKAGE = "com.heforgor.gymnote"
+LEGACY_PACKAGE = "com.gymnote.app"
+PACKAGE_LINE = re.compile(r'^\s*applicationId\s*=\s*"([^"]+)"\s*$', re.M)
 
 
-def version(text):
-    package = re.search(r'^\s*applicationId\s*=\s*"([^"]+)"\s*$', text, re.M)
+def version(text, *, historical=False):
+    package = PACKAGE_LINE.search(text)
     name = re.search(r'^\s*versionName\s*=\s*"([^"]+)"\s*$', text, re.M)
     code = re.search(r"^\s*versionCode\s*=\s*([1-9][0-9]*)\s*$", text, re.M)
-    if not package or package[1] != PACKAGE or not name or not code:
-        raise ValueError("Expected com.gymnote.app and a literal versionName/versionCode")
+    packages = (PACKAGE, LEGACY_PACKAGE) if historical else (PACKAGE,)
+    if not package or package[1] not in packages or not name or not code:
+        raise ValueError(f"Expected {PACKAGE} and a literal versionName/versionCode")
     return name[1], int(code[1])
 
 
@@ -41,9 +44,16 @@ def main():
     parser.add_argument("--version-file", default=BUILD_FILE)
     args = parser.parse_args()
     declared = version(Path(args.version_file).read_text(encoding="utf-8"))
-    history = {tag: version(git("show", f"{tag}:{BUILD_FILE}"))[1]
-               for tag in git("tag", "--list", "v*").splitlines() if TAG.fullmatch(tag)}
-    previous = check(args.tag, declared, history)
+    history = {}
+    same_package = {}
+    for tag in git("tag", "--list", "v*").splitlines():
+        if TAG.fullmatch(tag):
+            build = git("show", f"{tag}:{BUILD_FILE}")
+            history[tag] = version(build, historical=True)[1]
+            if PACKAGE_LINE.search(build)[1] == PACKAGE:
+                same_package[tag] = history[tag]
+    check(args.tag, declared, history)
+    previous = max(same_package, key=same_package.get, default="")
     if not Path(f"release-notes/{args.tag}.md").is_file():
         raise SystemExit("Add Korean release notes for the requested tag")
     print(json.dumps({"applicationId": PACKAGE, "versionName": declared[0],

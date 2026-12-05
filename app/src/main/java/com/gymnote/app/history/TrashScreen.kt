@@ -11,6 +11,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.MenuHeader
+import com.gymnote.app.ui.MenuCard
+import com.gymnote.app.ui.MenuIcon
+import com.gymnote.app.ui.GymDesign
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.training.rememberWrite
@@ -44,11 +48,15 @@ fun TrashScreen(db: GymDatabase, onBack: () -> Unit) {
     }
     var delete by remember { mutableStateOf<TrashItem?>(null) }
     Column(Modifier.fillMaxSize()) {
-        HistoryHeader("휴지통", onBack)
-        LazyColumn {
+        MenuHeader(gymString(R.string.trash), onBack)
+        LazyColumn(contentPadding = PaddingValues(GymDesign.menuInset),
+            verticalArrangement = Arrangement.spacedBy(GymDesign.menuGap)) {
             if (entries.isEmpty()) item { Text(gymString(R.string.trash_empty), Modifier.padding(16.dp)) }
             items(entries, key = { "${it.kind}-${it.id}" }) { item ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                MenuCard {
+                Row(Modifier.fillMaxWidth().padding(GymDesign.menuInset), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(GymDesign.menuIconGap)) {
+                    MenuIcon("trash", MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(GymDesign.menuIcon))
                     Column(Modifier.weight(1f)) {
                         Text(item.label, maxLines = 2)
                         val days = ((item.deletedAt + trashDays * dayMs - now + dayMs - 1) / dayMs).coerceAtLeast(0)
@@ -66,7 +74,7 @@ fun TrashScreen(db: GymDatabase, onBack: () -> Unit) {
                     } }
                     if (item.kind != "커스텀 운동") HistoryAction("삭제") { delete = item }
                 }
-                HorizontalDivider()
+                }
             }
         }
     }

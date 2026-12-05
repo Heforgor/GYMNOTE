@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.room.withTransaction
+import com.gymnote.app.metrics.workoutEnergyKcal
 import java.time.Instant
 import java.time.ZoneId
 
@@ -191,9 +192,11 @@ class GymRepository(
         val workout = requireNotNull(dao.workout(id))
         if (workout.status !in listOf("ACTIVE", "PAUSED")) return@withTransaction false
         val timestamp = now()
+        val elapsed = workout.elapsed(timestamp, monotonic(), boot())
+        val kcal = workoutEnergyKcal(dao.latestWorkoutWeight(workout.date), elapsed)
         dao.save(workout.copy(
             status = "FINISHED", endedAt = timestamp, updatedAt = timestamp,
-            elapsedMs = workout.elapsed(timestamp, monotonic(), boot()), activeSince = null, activeMonotonicMs = null,
+            elapsedMs = elapsed, estimatedKcal = kcal, activeSince = null, activeMonotonicMs = null,
             timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, timerSetId = null, resumeRest = false
         ))
         true
@@ -265,6 +268,8 @@ class GymRepository(
             ?.minWithOrNull(compareBy({ it.second.position }, { it.first.position }))?.first
         val timer = (rows.last().restSeconds ?: item.restSeconds ?: restSeconds).coerceIn(0, 600)
             .takeIf { it > 0 && !inRound && dao.remainingSets(workout.id) > 0 }
+        dao.save(Setting(REST_NOTICE_MARKER, ""))
+        dao.save(Setting(REST_BUDGET, timer?.let { "${workout.id}:${it * 1000L}" }.orEmpty()))
         dao.save(workout.copy(
             timerEndsAt = timer?.let { timestamp + it * 1000L },
             timerMonotonicMs = timer?.let { monotonic() + it * 1000L }, timerRemainingMs = null,

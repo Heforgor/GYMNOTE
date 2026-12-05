@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 
-APP_ID = "com.gymnote.app"
+APP_ID = "com.heforgor.gymnote"
 
 
 def run(*args, **kwargs):

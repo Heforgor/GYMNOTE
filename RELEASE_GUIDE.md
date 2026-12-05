@@ -30,7 +30,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 ## 정식 키 생성과 로컬 서명
 
 1. 사용자 PC의 Android Studio에서 **Build → Generate Signed App Bundle or APK → APK → Create new**를 선택한다. Git 밖의 개인 폴더에 키스토어를 만든다. 키 파일, 키 별칭과 비밀번호는 본인이 관리하며 암호화된 별도 백업을 만든다.
-2. 같은 메뉴에서 키스토어를 고르고 `release` 빌드와 APK 서명을 선택한다. 기존 정식 APK의 업데이트에는 계속 같은 키를 사용한다. 정식 패키지명은 `com.gymnote.app`이다.
+2. 같은 메뉴에서 키스토어를 고르고 `release` 빌드와 APK 서명을 선택한다. 기존 정식 APK의 업데이트에는 계속 같은 키를 사용한다. 정식 패키지명은 `com.heforgor.gymnote`이다.
 3. APK가 생성되면 Android SDK Build-Tools의 서명 검사기를 실행한다. 출력의 SHA-256은 릴리스 검증에, SHA-1은 Google Cloud OAuth에 사용한다. 어느 값도 키 파일이나 비밀번호를 대신하지 않는다. [Android 앱 서명 문서](https://developer.android.com/studio/publish/app-signing)
 
 ```powershell
@@ -41,16 +41,16 @@ adb install -r "C:\path\GYMNOTE-release.apk"
 
 ## 실기기 필수 확인
 
-- 첫 화면과 5개 탭이 열리는지 확인한다. 비행기 모드에서 루틴을 시작해 세트를 완료하고 앱을 닫았다 열어 기록을 확인한다.
+- 첫 화면과 4개 탭이 열리는지 확인한다. 비행기 모드에서 루틴을 시작해 세트를 완료하고 앱을 닫았다 열어 기록을 확인한다.
 - 휴식 타이머를 켜고 화면 잠금, 알림 권한 허용·거부, 소리·진동·사용자 음성, 이어폰 출력을 확인한다.
 - 권한 있는 미디어 ZIP을 가져오고 인터넷 연결을 끈 상태에서 대표 종목 GIF를 재생한다. 메모와 사진, 루틴과 설정을 포함한 ZIP을 외부 폴더에 저장하고 복원 미리보기로 확인한다.
-- 같은 서명으로 빌드한 이전 APK에서 기록, 루틴, 설정, 가져온 미디어를 준비한 뒤 `adb install -r`로 후보를 설치한다. 기록과 첨부를 다시 연다. 실기기 결과는 OS 버전, APK 버전과 함께 `TEST_CHECKLIST.md`에 남긴다.
+- 새 패키지명과 같은 서명으로 빌드한 이전 테스트 APK에서 운동 기록, 루틴, 신체 기록, 설정, 가져온 미디어를 준비한 뒤 `adb install -r`로 v1.0.0 APK를 설치한다. 기록과 첨부를 다시 연다. 실기기 결과는 OS 버전, APK 버전과 함께 `TEST_CHECKLIST.md`에 남긴다.
 
 ## Google Drive 연결
 
 1. Google Cloud Console에서 본인이 관리하는 프로젝트를 선택한다. **APIs & Services → Library → Google Drive API → Enable**을 누른다. [Drive API 라이브러리](https://console.cloud.google.com/apis/library/drive.googleapis.com)
 2. **Google Auth Platform → Branding / Audience**에서 앱 표시 정보와 대상을 설정한다. 외부 앱을 테스트 상태로 유지한다면 **Audience → Test users**에서 본인이 로그인할 계정을 추가한다. [Google Auth Platform](https://console.cloud.google.com/auth/overview)
-3. **Clients → Create client → Android**에서 package name에 `com.gymnote.app`, SHA-1에 실제 설치할 APK의 서명 인증서 SHA-1을 입력한다. 개발키 APK와 정식 키 APK를 모두 테스트할 경우 각각의 Android 클라이언트를 등록한다.
+3. **Clients → Create client → Android**에서 package name에 `com.heforgor.gymnote`, SHA-1에 실제 설치할 APK의 서명 인증서 SHA-1을 입력한다. 개발키 APK와 정식 키 APK를 모두 테스트할 경우 새 패키지명으로 SHA-1별 Android 클라이언트를 등록한다. 이전 패키지명으로 등록한 OAuth 클라이언트는 새 APK에 적용되지 않는다.
 4. 설치한 앱에서 **메뉴 → 백업·복원, 가져오기·내보내기 → Google Drive 연결**을 누른다. Google 권한 화면에서 백업 계정을 선택하고 동의한다. 앱은 `drive.file` 범위를 요청한다.
 5. **Drive 백업 폴더 선택**에서 연결된 계정에 앱이 만든 폴더를 선택하거나 새로 만든다. 백업을 한 번 저장하고 **Drive 백업 이력**에서 파일과 복원 미리보기를 확인한다. 자동 백업, Wi-Fi 조건, 권한 거부 또는 계정 변경 시 로컬 기록 접근도 확인한다.
 
@@ -74,6 +74,6 @@ adb install -r "C:\path\GYMNOTE-release.apk"
      gh secret set GYMNOTE_SIGNING_STORE_B64 -R Heforgor/GYMNOTE --env production-release
    ```
 
-3. 새 버전은 `app/build.gradle.kts`의 `versionName`과 더 큰 `versionCode`, `release-notes/v<버전>.md`의 한국어 변경 사항으로 준비한다. 후보는 `-rc.N`을 붙인다. 정식 버전은 실기기 검증 이후 접미사를 제거한 버전과 새 코드를 기록한다.
+3. 새 버전은 `app/build.gradle.kts`의 `versionName`과 더 큰 `versionCode`, `release-notes/v<버전>.md`의 한국어 변경 사항으로 준비한다. 이번 배포는 `v1.0.0`과 versionCode 22다. 오류 수정 버전은 1.0.1, 1.0.2 순으로 관리한다.
 4. **Actions → Publish signed APK → Run workflow**에서 `main`과 Gradle 버전에 맞는 태그를 선택한다. 정식 버전의 `verified_on_device`는 해당 정식 서명의 기기 검증을 마친 뒤에만 선택한다. 워크플로는 로컬 검증과 에뮬레이터 회귀를 통과하면 서명하고, 인증서와 버전을 검증한 뒤 태그 및 APK를 게시한다. 후보는 사전 출시로, 정식 버전은 Latest로 표시한다.
 5. 저장소의 **Releases → 해당 버전 → Assets → GYMNOTE-버전.apk**를 누른다. APK, SHA-256 확인 파일, 버전·서명 정보 파일을 함께 제공하며 이전 태그와 APK를 보존한다. 앱에서는 **메뉴 → 설정 → 앱 정보 → GitHub 릴리스 열기**로 이동할 수 있다. [GitHub Releases](https://github.com/Heforgor/GYMNOTE/releases)

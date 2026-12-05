@@ -14,9 +14,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.MenuCard
+import com.gymnote.app.ui.MenuPage
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.preferences.PrefAction
@@ -43,7 +44,8 @@ internal fun UpdateScreen(db: GymDatabase) {
             } finally { busy = false }
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+    MenuPage {
+        MenuCard(gymString(R.string.app_info), icon = "download") {
         val installed = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
         PrefAction(gymString(R.string.installed_version), installed.versionName ?: "", null)
         PrefAction(gymString(R.string.private_download_page), "GitHub") {
@@ -58,6 +60,7 @@ internal fun UpdateScreen(db: GymDatabase) {
             Text(gymString(R.string.apk_match_message), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { confirm = true }, enabled = !busy) { Text(gymString(R.string.backup_before_update)) }
         }
+    }
     }
     if (confirm) Confirm(gymString(R.string.preparing_update), "현재 데이터를 앱 내부에 백업한 뒤 Android 설치 화면을 열까요?", { confirm = false }, {
         confirm = false

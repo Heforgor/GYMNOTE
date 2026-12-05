@@ -7,6 +7,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.*
 import java.time.format.DateTimeFormatter
+import com.gymnote.app.metrics.workoutEnergyKcal
 
 internal val timeDisplay: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(java.time.format.ResolverStyle.STRICT)
 internal const val trashDays = 30L
@@ -163,7 +164,8 @@ internal data class HistoryDraft(
         }
         require(items.isNotEmpty()) { "운동을 하나 이상 추가하세요." }
         val changed = row.copy(title = row.title.trim(), date = date, startedAt = start, endedAt = end,
-            elapsedMs = elapsed, status = "FINISHED", activeSlot = null, updatedAt = now)
+            elapsedMs = elapsed, estimatedKcal = row.estimatedKcal.takeUnless { durationChanged || source?.date != date },
+            status = "FINISHED", activeSlot = null, updatedAt = now)
         return LoggedWorkout(changed, items)
     }
 }
@@ -194,7 +196,11 @@ internal suspend fun saveHistory(db: GymDatabase, draft: HistoryDraft): String {
         } else {
             check(readLog(dao, old.row.id) == old) { "기록이 변경되었습니다. 편집을 닫고 다시 열어 주세요." }
         }
-        dao.save(saved.row)
+        val row = saved.row
+        val energyChanged = old == null || old.row.date != row.date || old.row.elapsedMs != row.elapsedMs
+        val estimate = if (energyChanged) workoutEnergyKcal(dao.latestWorkoutWeight(row.date), row.elapsedMs)
+            else row.estimatedKcal
+        dao.save(row.copy(estimatedKcal = estimate))
         val keepItems = saved.exercises.map { it.item.id }.toSet()
         val keepSets = saved.exercises.flatMap { e -> e.sets.map { it.id } }.toSet()
         old?.exercises.orEmpty().forEach { e ->

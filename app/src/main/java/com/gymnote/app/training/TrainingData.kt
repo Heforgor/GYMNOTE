@@ -174,22 +174,56 @@ internal class TrainingEdits(private val db: GymDatabase) {
         ))
         dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
-    suspend fun timer(id: String, operation: String, value: Long = 0, currentBoot: Int? = null) = changeWorkout(id) { w ->
+    suspend fun timer(
+        id: String, operation: String, value: Long = 0, currentBoot: Int? = null, fallbackMs: Long = 0
+    ) = db.withTransaction {
+        val w = requireNotNull(dao.workout(id))
         val now = System.currentTimeMillis()
         val mono = SystemClock.elapsedRealtime()
         val left = w.restRemaining(now, mono, currentBoot) ?: 0L
-        when (operation) {
-            "stop" -> w.copy(timerEndsAt = null, timerRemainingMs = null, timerMonotonicMs = null, resumeRest = false)
+        val changed = when (operation) {
+            "stop" -> {
+                dao.save(Setting(REST_NOTICE_MARKER, ""))
+                dao.save(Setting(REST_BUDGET, ""))
+                w.copy(timerEndsAt = null, timerRemainingMs = null, timerMonotonicMs = null, timerSetId = null, resumeRest = false)
+            }
             "pause" -> w.copy(timerEndsAt = null, timerRemainingMs = left.coerceAtLeast(0), timerMonotonicMs = null)
+            "adjustRest" -> {
+                val duration = ((w.restRemaining(now, mono, currentBoot) ?: fallbackMs) + value)
+                    .coerceIn(0L, 600_000L)
+                if (w.timerEndsAt == null) {
+                    if (w.timerRemainingMs == null) {
+                        dao.save(Setting(REST_BUDGET, "$id:$duration"))
+                        dao.save(Setting(REST_NOTICE_MARKER, ""))
+                        w
+                    } else w.copy(timerRemainingMs = duration)
+                } else w.copy(timerEndsAt = now + duration, timerMonotonicMs = mono + duration)
+            }
+            "startRest" -> if (w.status == "ACTIVE") {
+                val duration = (w.timerRemainingMs ?: value).coerceIn(0L, 600_000L)
+                dao.save(Setting(REST_NOTICE_MARKER, ""))
+                if (w.timerRemainingMs == null) dao.save(Setting(REST_BUDGET, "$id:$duration"))
+                if (duration > 0) w.copy(timerEndsAt = now + duration, timerMonotonicMs = mono + duration,
+                    timerRemainingMs = null)
+                else w.copy(timerRemainingMs = null, timerEndsAt = null, timerMonotonicMs = null)
+            } else w
             "resume" -> if (w.status == "ACTIVE") w.copy(timerEndsAt = now + left.coerceAtLeast(0),
                 timerMonotonicMs = mono + left.coerceAtLeast(0), timerRemainingMs = null) else w
             else -> {
                 val duration = (if (operation == "set") value else left + value).coerceIn(0L, 600_000L)
-                if (w.timerEndsAt != null || w.status == "ACTIVE" && w.timerRemainingMs == null) {
-                    w.copy(timerEndsAt = now + duration, timerRemainingMs = null, timerMonotonicMs = mono + duration)
-                } else w.copy(timerEndsAt = null, timerRemainingMs = duration, timerMonotonicMs = null)
+                if (operation == "set") dao.save(Setting(REST_BUDGET, "$id:$duration"))
+                when {
+                    w.timerEndsAt != null ->
+                        w.copy(timerEndsAt = now + duration, timerRemainingMs = null, timerMonotonicMs = mono + duration)
+                    w.timerRemainingMs != null -> w.copy(timerRemainingMs = duration)
+                    else -> {
+                        dao.save(Setting(REST_NOTICE_MARKER, ""))
+                        w
+                    }
+                }
             }
         }
+        dao.save(changed.copy(updatedAt = now))
     }
 }
 

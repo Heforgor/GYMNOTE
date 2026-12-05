@@ -9,25 +9,48 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.MenuPage
+import com.gymnote.app.ui.MenuCard
+import com.gymnote.app.ui.MenuAction
+import com.gymnote.app.ui.MenuIcon
+import com.gymnote.app.ui.GymMotion
+import com.gymnote.app.ui.GymDesign
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.training.Confirm
 import com.gymnote.app.training.EditText
-import com.gymnote.app.training.Options
+import com.gymnote.app.metrics.DetailChoices
 import com.gymnote.app.training.rememberWrite
 import com.gymnote.app.ui.LocalOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -36,7 +59,6 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
 
-private val soundNames = mapOf("beep" to "전자음", "bell" to "복싱벨", "whistle" to "휘슬", "spoken" to "기본 음성", "silent" to "무음")
 
 @Composable
 internal fun VoiceScreen(db: GymDatabase) {
@@ -108,50 +130,132 @@ internal fun VoiceScreen(db: GymDatabase) {
         liveRecorder?.release()
         liveFile?.delete()
     } }
-    val soundOptions = soundNames + voices
-    val alarm = options["endVoice"] ?: "beep"
-    val countdown = options["countVoice"] ?: "spoken"
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-        PrefAction(gymString(R.string.end_sound), soundOptions[alarm] ?: "전자음") { chooser = "endVoice" }
-        PrefAction(gymString(R.string.countdown), soundOptions[countdown] ?: "기본 음성") { chooser = "countVoice" }
-        val volume = options["voiceVolume"]?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
-        var drag by remember(volume) { mutableFloatStateOf(volume) }
-        Text("음량 ${(drag * 100).toInt()}%")
-        Slider(drag, { drag = it }, onValueChangeFinished = { write { dao.save(Setting("voiceVolume", drag.toString())) } })
-        PrefToggle(gymString(R.string.duck_music), options["duckAudio"] != "false", { write { dao.save(Setting("duckAudio", it.toString())) } })
-        TextButton(onClick = { write { RestAudio.play(context, alarm, volume, false, null, true) } }) { Text(gymString(R.string.preview_sound)) }
-        PrefAction(gymString(R.string.import_audio), "MP3 · WAV · M4A") { open.launch(arrayOf("audio/*")) }
-        PrefAction(gymString(R.string.generate_voice), "오프라인 TTS") { text = true }
-        PrefAction(if (recorder == null) "녹음 시작" else "녹음 마치기", "") {
-            val active = recorder
-            if (active == null) {
-                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start()
-                else permission.launch(Manifest.permission.RECORD_AUDIO)
-            } else write {
-                val file = requireNotNull(recording)
-                recorder = null
-                recording = null
+    val soundOptions = linkedMapOf(
+        "classic" to gymString(R.string.rest_alarm_classic),
+        "midnight" to gymString(R.string.rest_alarm_midnight),
+        "double_boxing" to gymString(R.string.rest_alarm_double_boxing),
+        "silent" to gymString(R.string.count_voice_silent),
+    )
+    val storedAlarm = options["endVoice"]
+    val alarm = RestAudio.endOption(storedAlarm)
+    LaunchedEffect(storedAlarm) {
+        if (storedAlarm in listOf("beep", "bell", "whistle", "spoken")) dao.save(Setting("endVoice", alarm))
+    }
+    val countdown = CountdownVoice.from(options["countVoice"], options["count3"] != "false")
+    val countdownLabels = listOf(gymString(R.string.count_voice_ko), gymString(R.string.count_voice_en),
+        gymString(R.string.count_voice_ja), "Deep Voice", gymString(R.string.count_voice_silent))
+    val deep = countdown == CountdownVoice.Deep
+    val deepStart = CountdownVoice.deepStart(options["deepCountStart"])
+    val missingVoice = gymString(R.string.count_voice_unavailable)
+    val volume = options["voiceVolume"]?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
+    var drag by remember(volume) { mutableFloatStateOf(volume) }
+    val previewScope = rememberCoroutineScope()
+    val previewLock = remember { Mutex() }
+    var previewJob by remember { mutableStateOf<Job?>(null) }
+    fun preview(value: String, language: CountdownVoice? = null, start: Int = deepStart) {
+        previewJob?.cancel()
+        if (value == "silent") return
+        previewJob = previewScope.launch {
+            previewLock.withLock {
                 try {
-                    active.stop()
-                    dao.save(Setting("voice:${file.name}", "녹음 음성"))
-                } catch (e: Exception) { file.delete(); error("녹음을 저장할 수 없습니다.") }
-                finally { active.release() }
-            }
-        }
-        if (voices.isNotEmpty()) Text(gymString(R.string.voice), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-        voices.forEach { (file, name) ->
-            Text(name, Modifier.padding(top = 4.dp))
-            Row {
-                TextButton(onClick = { write { RestAudio.play(context, file, volume, false, null, true) } }) { Text(gymString(R.string.preview_audio)) }
-                TextButton(onClick = { rename = file }) { Text(gymString(R.string.rename_audio)) }
-                TextButton(onClick = { delete = file }) { Text(gymString(R.string.delete)) }
+                    val duck = options["duckAudio"] != "false"
+                    RestAudio.preview {
+                        if (language == null) {
+                            RestAudio.play(context, value, drag, duck, preview = true)
+                        } else if (language == CountdownVoice.Deep) {
+                            RestAudio.deepCountdown(context, start, drag, duck)
+                        } else if (!RestAudio.countdown(context, language, drag, duck)) {
+                            write { error(missingVoice) }
+                        }
+                    }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (failure: Exception) {
+                    write { throw failure }
+                }
             }
         }
     }
-    if (chooser.isNotBlank()) Options(if (chooser == "endVoice") "종료음" else "카운트다운 음성", { chooser = "" }) {
-        soundOptions.forEach { (value, label) ->
-            PrefAction(label, "") { val key = chooser; chooser = ""; write { dao.save(Setting(key, value)) } }
+    MenuPage {
+        MenuCard(icon = "bell") {
+            if (deep) {
+                MenuAction(gymString(R.string.end_sound), "bell", value = gymString(R.string.deep_alarm_off),
+                    separator = true, locked = true)
+                Row(Modifier.padding(horizontal = GymDesign.menuInset, vertical = GymDesign.menuTitleGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(GymDesign.menuTitleGap)) {
+                    MenuIcon("info", MaterialTheme.colorScheme.primary, Modifier.size(GymDesign.menuIcon))
+                    Text(gymString(R.string.deep_alarm_info), style = MaterialTheme.typography.bodyMedium)
+                }
+            } else PrefAction(gymString(R.string.end_sound), soundOptions.getValue(alarm)) { chooser = "endVoice" }
+            PrefAction(gymString(R.string.countdown), countdownLabels[countdown.ordinal]) { chooser = "countVoice" }
+            AnimatedVisibility(deep) {
+                DeepStartChoices(deepStart) { seconds ->
+                    write { dao.save(Setting("deepCountStart", seconds.toString())) }
+                    preview(CountdownVoice.Deep.key, CountdownVoice.Deep, seconds)
+                }
+            }
+            Column(Modifier.padding(horizontal = GymDesign.menuInset)) {
+                Text("음량 ${(drag * 100).toInt()}%")
+                Slider(drag, { drag = it }, onValueChangeFinished = {
+                    write { dao.save(Setting("voiceVolume", drag.toString())) }
+                })
+            }
+            PrefToggle(gymString(R.string.duck_music), options["duckAudio"] != "false") {
+                write { dao.save(Setting("duckAudio", it.toString())) }
+            }
+            TextButton(onClick = { if (deep) preview(countdown.key, countdown) else preview(alarm) }) {
+                Text(gymString(R.string.preview_sound))
+            }
         }
+        MenuCard(icon = "note") {
+            PrefAction(gymString(R.string.import_audio), "MP3 · WAV · M4A") { open.launch(arrayOf("audio/*")) }
+            PrefAction(gymString(R.string.generate_voice), "오프라인 TTS") { text = true }
+            PrefAction(if (recorder == null) "녹음 시작" else "녹음 마치기", "") {
+                val active = recorder
+                if (active == null) {
+                    if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start()
+                    else permission.launch(Manifest.permission.RECORD_AUDIO)
+                } else write {
+                    val file = requireNotNull(recording)
+                    recorder = null
+                    recording = null
+                    try {
+                        active.stop()
+                        dao.save(Setting("voice:${file.name}", "녹음 음성"))
+                    } catch (e: Exception) { file.delete(); error("녹음을 저장할 수 없습니다.") }
+                    finally { active.release() }
+                }
+            }
+        }
+        if (voices.isNotEmpty()) MenuCard(gymString(R.string.voice), icon = "note") {
+            voices.forEach { (file, name) ->
+                Text(name, Modifier.padding(horizontal = GymDesign.menuInset, vertical = GymDesign.menuTitleGap))
+                Row {
+                    TextButton(onClick = { preview(file) }) {
+                        Text(gymString(R.string.preview_audio))
+                    }
+                    TextButton(onClick = { rename = file }) { Text(gymString(R.string.rename_audio)) }
+                    TextButton(onClick = { delete = file }) { Text(gymString(R.string.delete)) }
+                }
+            }
+        }
+    }
+    val entries = soundOptions.entries.toList()
+    DetailChoices(gymString(R.string.end_sound), entries.map { it.value },
+        entries.indexOfFirst { it.key == alarm }, close = { chooser = "" },
+        highlightSelectedLabel = true, visible = chooser == "endVoice" && !deep) { index ->
+        val value = entries[index].key
+        chooser = ""
+        write { dao.save(Setting("endVoice", value)) }
+        preview(value)
+    }
+    DetailChoices(gymString(R.string.countdown), countdownLabels, countdown.ordinal,
+        close = { chooser = "" }, highlightSelectedLabel = true, visible = chooser == "countVoice") { index ->
+        val voice = CountdownVoice.entries[index]
+        chooser = ""
+        write { dao.save(Setting("countVoice", voice.key)) }
+        preview(voice.key, voice)
     }
     if (text) EditText(gymString(R.string.tts_phrase), "", { text = false }) { sentence ->
         write {
@@ -170,12 +274,34 @@ internal fun VoiceScreen(db: GymDatabase) {
     delete?.let { file -> Confirm(gymString(R.string.delete_audio), "선택한 음성을 삭제하시겠습니까?", { delete = null }, {
         write {
             dao.save(Setting("voice:$file", ""))
-            if (alarm == file) dao.save(Setting("endVoice", "beep"))
-            if (countdown == file) dao.save(Setting("countVoice", "spoken"))
+            if (storedAlarm == file) dao.save(Setting("endVoice", "classic"))
             withContext(Dispatchers.IO) { RestAudio.asset(context, file)?.delete() }
             delete = null
         }
     }, "삭제") }
+}
+
+@Composable
+private fun DeepStartChoices(current: Int, select: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(GymDesign.menuInset),
+        verticalArrangement = Arrangement.spacedBy(GymDesign.menuTitleGap)) {
+        Text(gymString(R.string.deep_count_start), fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(GymDesign.menuTitleGap)) {
+            for (seconds in listOf(3, 5, 10)) {
+                val selected = current == seconds
+                val background by animateColorAsState(if (selected) colors.primary else colors.surfaceVariant,
+                    tween(GymMotion.tab), label = "Countdown setting")
+                val ink by animateColorAsState(if (selected) Color.Black else Color.White,
+                    tween(GymMotion.tab), label = "Countdown text")
+                Box(Modifier.weight(1f).heightIn(min = GymDesign.menuRowHeight)
+                    .clip(RoundedCornerShape(GymDesign.menuTitleGap)).background(background)
+                    .selectable(selected, role = Role.RadioButton) { select(seconds) }, contentAlignment = Alignment.Center) {
+                    Text(gymString(R.string.duration_seconds, seconds.toString()), color = ink, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
 }
 
 @Suppress("DEPRECATION")

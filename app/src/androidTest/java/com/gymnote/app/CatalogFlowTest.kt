@@ -56,11 +56,15 @@ class CatalogFlowTest {
         field.performTextInput("barbell back squat")
         val movement = compose.onNodeWithText("바벨 풀 스쿼트")
         compose.waitUntil(8_000) { movement.isDisplayed() }
+        compose.onAllNodesWithText("전체").assertCountEquals(3)
+        compose.onNodeWithTag("catalog-favorite:exercises-dataset:0043").performClick()
+        compose.onNodeWithText("좋아하는").performClick()
+        compose.waitUntil(8_000) { movement.isDisplayed() }
         movement.performClick()
         compose.onNodeWithText("커스텀").performClick()
         compose.onNodeWithText("표시할 운동이 없습니다").assertIsDisplayed()
-        compose.onNodeWithText("기존 종목").performScrollTo().performClick()
-        compose.onNodeWithText("바벨 스쿼트").assertIsDisplayed()
+        compose.onNodeWithText("좋아하는").performClick()
+        movement.assertIsDisplayed()
         compose.onNodeWithText("＋ 1 운동 추가").performClick()
         assertEquals(listOf("exercises-dataset:0043"), result)
     }

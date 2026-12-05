@@ -12,6 +12,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.MenuAction
+import com.gymnote.app.ui.MenuCard
+import com.gymnote.app.ui.MenuPage
+import com.gymnote.app.ui.GymDesign
 import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.training.Confirm
@@ -39,26 +43,33 @@ fun CalculatorScreen(db: GymDatabase, kind: String) {
         }
     }
     fun record(inputs: Map<String, Any>, outputs: Map<String, Any>) = recordFor(kind, inputs, outputs)
-    Page {
-        when (kind) {
-            "1RM" -> OneRm(db, prefs, ::record) { target, unit ->
-                plateTarget = target.fmt(5)
-                plateUnit = unit
+    MenuPage {
+        MenuCard(icon = "calculator") {
+            Column(Modifier.fillMaxWidth().padding(GymDesign.menuInset),
+                verticalArrangement = Arrangement.spacedBy(GymDesign.menuTitleGap)) {
+                when (kind) {
+                    "1RM" -> OneRm(db, prefs, ::record) { target, unit ->
+                        plateTarget = target.fmt(5)
+                        plateUnit = unit
+                    }
+                    "원판" -> Plates(db, prefs, record = ::record)
+                    "칼로리" -> Calories(body, prefs, ::record)
+                    "매크로" -> Macros(body, prefs, ::record)
+                }
             }
-            "원판" -> Plates(db, prefs, record = ::record)
-            "칼로리" -> Calories(body, prefs, ::record)
-            "매크로" -> Macros(body, prefs, ::record)
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) gymString(R.string.hide_calc_history) else gymString(R.string.show_calc_history)) }
-        if (showHistory) {
-            val rows = history.filter { it.type == kind }
-            if (rows.isEmpty()) Hint(gymString(R.string.calculator_empty))
-            rows.take(25).forEach { result ->
-                Label(java.time.Instant.ofEpochMilli(result.createdAt).atZone(java.time.ZoneId.systemDefault())
-                    .toLocalDateTime().withSecond(0).withNano(0).toString().replace('T', ' '))
-                runCatching { JSONObject(result.outputs) }.getOrNull()?.let { json ->
-                    json.keys().forEach { key -> LineItem(key, json.get(key).toString()) }
+        MenuCard(icon = "time") {
+            MenuAction(gymString(if (showHistory) R.string.hide_calc_history else R.string.show_calc_history),
+                "time") { showHistory = !showHistory }
+            if (showHistory) Column(Modifier.padding(horizontal = GymDesign.menuInset)) {
+                val rows = history.filter { it.type == kind }
+                if (rows.isEmpty()) Hint(gymString(R.string.calculator_empty))
+                rows.take(25).forEach { result ->
+                    Label(java.time.Instant.ofEpochMilli(result.createdAt).atZone(java.time.ZoneId.systemDefault())
+                        .toLocalDateTime().withSecond(0).withNano(0).toString().replace('T', ' '))
+                    runCatching { JSONObject(result.outputs) }.getOrNull()?.let { json ->
+                        json.keys().forEach { key -> LineItem(key, json.get(key).toString()) }
+                    }
                 }
             }
         }

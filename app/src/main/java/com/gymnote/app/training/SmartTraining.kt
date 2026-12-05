@@ -4,6 +4,10 @@ import androidx.room.withTransaction
 import com.gymnote.app.data.*
 import com.gymnote.app.metrics.FitnessMath
 
+internal data class RecentSetGroup(
+    val workoutId: String, val date: String, val completedAt: Long, val sets: List<WorkoutSet>
+)
+
 internal class SmartTraining(private val db: GymDatabase) {
     private val dao = db.dao()
 
@@ -13,6 +17,35 @@ internal class SmartTraining(private val db: GymDatabase) {
         if (matched == null) return@withTransaction null
         val record = dao.workout(matched.workoutId) ?: return@withTransaction null
         PriorExercise(record, matched, dao.rows(matched.id).filter { it.done })
+    }
+
+    suspend fun recentSetGroups(item: WorkoutExercise): List<RecentSetGroup> = db.withTransaction {
+        val groups = dao.completedMovementSets(item.exerciseId, item.weightMode, null, false)
+            .groupBy { it.parentWorkoutId }
+        groups.mapNotNull { (id, rows) ->
+            val workout = dao.workout(id) ?: return@mapNotNull null
+            val sets = rows.map { it.set }.sortedWith(compareBy<WorkoutSet> { it.instanceId }.thenBy { it.position })
+            RecentSetGroup(id, workout.date, workout.endedAt ?: workout.createdAt, sets)
+        }.sortedWith(compareByDescending<RecentSetGroup> { it.date }.thenByDescending { it.completedAt }.thenBy { it.workoutId })
+    }
+
+    suspend fun replaceWithRecentSets(item: WorkoutExercise, record: RecentSetGroup) = db.withTransaction {
+        val current = requireNotNull(dao.instance(item.id))
+        val workout = requireNotNull(dao.workout(current.workoutId))
+        check(workout.status == "ACTIVE" && current.exerciseId == item.exerciseId && current.weightMode == item.weightMode)
+        val source = recentSetGroups(current).firstOrNull { it.workoutId == record.workoutId }
+        check(source?.sets == record.sets && record.sets.isNotEmpty()) { "과거 기록이 변경되었습니다." }
+        val oldSets = dao.rows(current.id)
+        if (oldSets.any { it.id == workout.timerSetId }) {
+            dao.save(workout.copy(timerSetId = null, timerEndsAt = null, timerMonotonicMs = null,
+                timerRemainingMs = null, resumeRest = false))
+        }
+        oldSets.forEach { dao.deleteSet(it.id) }
+        record.sets.forEachIndexed { index, set ->
+            dao.save(set.copy(id = newId(), instanceId = current.id, position = index, done = false,
+                startedAt = null, completedAt = null, completionIntervalMs = null, actualRestMs = null,
+                rpe = null, plannedWeightMg = null, plannedReps = null))
+        }
     }
 
     suspend fun applyValues(item: WorkoutExercise, prior: PriorExercise): List<WorkoutSet> = db.withTransaction {
@@ -42,13 +75,16 @@ internal class SmartTraining(private val db: GymDatabase) {
         val row = requireNotNull(dao.set(rowId))
         val item = requireNotNull(dao.instance(row.instanceId))
         check(dao.workout(item.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
-        val valid = if (weight) value.isBlank() || weightMg(value, unit) != null else value.isBlank() || value.toIntOrNull()?.let { it >= 0 } == true
+        val valid = if (weight) value.isBlank() || weightMg(value, unit) != null
+            else value.isBlank() || value.toIntOrNull()?.let { it >= 0 } == true
         if (!valid) return@withTransaction
-        val targets = dao.rows(item.id).filterNot { it.done }.filter {
-            when (scope) {
-                "all" -> true
-                "next" -> it.position >= row.position
-                else -> it.id == rowId
+        val targets = when (scope) {
+            "all" -> dao.rows(item.id).filterNot { it.done }
+            "next" -> dao.rows(item.id).filter { !it.done && it.position >= row.position }
+            else -> {
+                if (row.done && (if (weight) value.isBlank() && item.weightMode != "bodyweight"
+                    else (value.toIntOrNull() ?: 0) < 1)) return@withTransaction
+                listOf(row)
             }
         }
         targets.forEach { target ->

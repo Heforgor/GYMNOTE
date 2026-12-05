@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.MenuAction
+import com.gymnote.app.ui.MenuCard
+import com.gymnote.app.ui.MenuPage
+import com.gymnote.app.ui.MenuSwitch
 import com.gymnote.app.R
 import com.gymnote.app.data.Gym
 import com.gymnote.app.data.GymDatabase
@@ -19,14 +22,14 @@ fun PlacesScreen(db: GymDatabase) {
     val gyms by remember(db) { dao.gyms() }.collectAsStateWithLifecycle(emptyList())
     val write = WriteAction()
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
-    Page {
-        TextButton(onClick = { editor = "new" }) { Text(gymString(R.string.add_gym)) }
+    MenuPage {
+        MenuCard { MenuAction(gymString(R.string.add_gym), "gym") { editor = "new" } }
         if (gyms.isEmpty()) Hint(gymString(R.string.gyms_empty))
         gyms.forEach { gym ->
-            LineItem(gym.name, if (gym.isDefault) "기본 장소" else "", action = { editor = gym.id })
-            Hint("바벨 ${(gym.barMg / 1_000_000.0).fmt(3)} kg · ${FitnessMath.inventory(gym.plates)?.size ?: 0}종 원판")
-            TextButton(onClick = { editor = gym.id }) { Text(gymString(R.string.edit_gym)) }
-            HorizontalDivider()
+            MenuCard {
+                val gear = "바벨 ${(gym.barMg / 1_000_000.0).fmt(3)} kg · ${FitnessMath.inventory(gym.plates)?.size ?: 0}종 원판"
+                MenuAction(gym.name, "gym", value = if (gym.isDefault) "기본 장소" else "", detail = gear) { editor = gym.id }
+            }
         }
         Hint(gymString(R.string.equipment_note))
     }
@@ -59,10 +62,7 @@ private fun PlaceEditor(initial: Gym?, close: () -> Unit, save: (Gym) -> Unit) {
                 Field(gymString(R.string.barbell_mass), bar, { bar = it }, true)
                 Field(gymString(R.string.plate_stock), plates, { plates = it })
                 Hint(gymString(R.string.plate_quantity_explanation))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(gymString(R.string.default_gym))
-                    Switch(default, { default = it })
-                }
+                MenuSwitch(gymString(R.string.default_gym), "gym", default) { default = it }
             }
         }, dismissButton = { TextButton(onClick = close) { Text(gymString(R.string.cancel)) } },
         confirmButton = { TextButton(enabled = valid, onClick = {

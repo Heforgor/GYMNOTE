@@ -28,79 +28,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-@Composable
-fun BodyScreen(db: GymDatabase, onFocusChange: (Boolean) -> Unit = {}) {
-    val dao = db.dao()
-    val all by remember(db) { dao.bodies() }.collectAsStateWithLifecycle(emptyList())
-    val prefs = settings(db)
-    val unit = prefs["unit"] ?: "kg"
-    val mode = prefs["bodyMode"] ?: "차트"
-    val write = WriteAction()
-    var active by rememberSaveable { mutableStateOf<String?>(null) }
-    var delete by remember { mutableStateOf<BodyRecord?>(null) }
-    var photo by remember { mutableStateOf<String?>(null) }
-    val editing = active != null
-    LaunchedEffect(editing) { onFocusChange(editing) }
-    if (editing) {
-        val record = if (active == "new") null else all.singleOrNull { it.id == active && it.deletedAt == null }
-        if (record != null || active == "new") key(active) {
-            BodyEditor(db, record, unit) { active = null }
-        }
-        return
-    }
-    val items = remember(all) { all.filter { it.deletedAt == null } }
-    Column(Modifier.fillMaxSize()) {
-        TitleBar(gymString(R.string.body)) { TextButton(onClick = { active = "new" }) { Text(gymString(R.string.add)) } }
-        Page {
-            Choices(listOf("차트", "표", "카드"), mode) { write { dao.save(Setting("bodyMode", it)) } }
-            val dates = PeriodControl(db, prefs, "body", "전체")
-            val records = items.filter { it.date in dates }
-            val latest = records.firstOrNull()
-            if (latest == null) {
-                Hint(gymString(R.string.body_range_empty))
-            } else {
-                BodySummary(latest, unit)
-                when (mode) {
-                    "차트" -> {
-                        val ordered = records.asReversed()
-                        Trend(gymString(R.string.weight), ordered.map { it.date to it.weightKg?.let { kg -> FitnessMath.display(kg, unit) } }, unit)
-                        Trend(gymString(R.string.body_fat), ordered.map { it.date to it.fatPercent }, "%")
-                        Trend(gymString(R.string.muscle_mass), ordered.map { it.date to it.muscleKg?.let { kg -> FitnessMath.display(kg, unit) } }, unit)
-                        Label(gymString(R.string.latest_body))
-                    }
-                    "표" -> MetricColumns(listOf("날짜", "체중 ($unit)", "체지방 (%)", "골격근 ($unit)"))
-                }
-                records.forEach { row ->
-                    HorizontalDivider()
-                    if (mode == "표") {
-                        Box(Modifier.fillMaxWidth().clickable { active = row.id }) {
-                            MetricColumns(listOf(row.date, shown(row.weightKg, unit), row.fatPercent?.fmt() ?: "—", shown(row.muscleKg, unit)))
-                        }
-                    } else {
-                        Text(row.date, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
-                        Text("${shown(row.weightKg, unit)} $unit · ${row.fatPercent?.fmt() ?: "—"}% · ${shown(row.muscleKg, unit)} $unit",
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        row.photo?.let { file -> TextButton(onClick = { photo = file }) { Text(gymString(R.string.photo)) } }
-                        TextButton(onClick = { active = row.id }) { Text(gymString(R.string.edit)) }
-                        TextButton(onClick = { delete = row }) { Text(gymString(R.string.delete)) }
-                    }
-                }
-            }
-        }
-    }
-    delete?.let { row ->
-        Confirm(gymString(R.string.delete_body), gymString(R.string.trash_retention), { delete = null }, {
-            write { dao.save(row.copy(deletedAt = System.currentTimeMillis())); delete = null }
-        }, gymString(R.string.delete))
-    }
-    photo?.let { file ->
-        AlertDialog(onDismissRequest = { photo = null }, title = { Text(gymString(R.string.body_photo)) },
-            text = { NoteAttachment(file) }, confirmButton = { TextButton(onClick = { photo = null }) { Text(gymString(R.string.close)) } })
-    }
-}
-
 private fun shown(kg: Double?, unit: String) = kg?.let { FitnessMath.display(it, unit).fmt() } ?: "—"
 
 @Composable
@@ -111,7 +38,7 @@ internal fun MetricColumns(values: List<String>) {
 }
 
 @Composable
-private fun BodySummary(row: BodyRecord, unit: String) {
+internal fun BodySummary(row: BodyRecord, unit: String) {
     MetricColumns(listOf("체중", "체지방률", "골격근량"))
     MetricColumns(listOf("${shown(row.weightKg, unit)} $unit", "${row.fatPercent?.fmt() ?: "—"}%", "${shown(row.muscleKg, unit)} $unit"))
     val kg = row.weightKg
@@ -126,10 +53,13 @@ private fun BodySummary(row: BodyRecord, unit: String) {
 }
 
 @Composable
-private fun BodyEditor(db: GymDatabase, existing: BodyRecord?, unit: String, close: () -> Unit) {
+internal fun BodyEditor(
+    db: GymDatabase, existing: BodyRecord?, unit: String, initialDay: String = LocalDate.now().toString(),
+    close: () -> Unit
+) {
     val context = LocalContext.current
     val write = WriteAction()
-    val initialDate = existing?.date ?: LocalDate.now().toString()
+    val initialDate = existing?.date ?: initialDay
     var date by rememberSaveable { mutableStateOf(initialDate) }
     fun format(kg: Double?) = kg?.let { FitnessMath.display(it, unit).fmt(5) }.orEmpty()
     var weight by rememberSaveable { mutableStateOf(format(existing?.weightKg)) }

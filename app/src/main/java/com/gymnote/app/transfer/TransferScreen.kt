@@ -15,6 +15,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.GymDesign
+import com.gymnote.app.ui.MenuAction
+import com.gymnote.app.ui.MenuCard
+import com.gymnote.app.ui.MenuPage
+import com.gymnote.app.ui.MenuSwitch
 import com.gymnote.app.R
 import com.gymnote.app.data.Exercise
 import com.gymnote.app.data.ExerciseDataset
@@ -123,10 +128,11 @@ fun TransferScreen(db: GymDatabase) {
     }
     DisposableEffect(importing) { val snapshot = importing; onDispose { snapshot?.close() } }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-        Text(gymString(R.string.backup), style = MaterialTheme.typography.titleMedium)
-        Text(gymString(R.string.backup_contents),
-            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 5.dp))
+    MenuPage {
+        MenuCard {
+            MenuAction(gymString(R.string.menu_backup_protection), "shield",
+                detail = gymString(R.string.backup_contents), featured = true)
+        }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         options["_device:lastBackup"]?.toLongOrNull()?.let {
@@ -136,35 +142,55 @@ fun TransferScreen(db: GymDatabase) {
         }
         options["_device:backupResult"]?.let { Text(backupStatusLabel(it), style = MaterialTheme.typography.bodySmall) }
         val configured = !options[FOLDER_URI].isNullOrBlank()
-        PrefAction(gymString(R.string.auto_backup_folder), if (configured) "선택됨" else "선택 필요", if (busy) null else { { folder.launch(null) } })
-        PrefToggle(gymString(R.string.backup_daily), options["backupDaily"] == "true") { run("settings") { dao.save(Setting("backupDaily", it.toString())) } }
-        PrefToggle(gymString(R.string.backup_after_workout), options["backupAfterWorkout"] == "true") {
-            run("settings") { dao.save(Setting("backupAfterWorkout", it.toString())) }
+        MenuCard(gymString(R.string.menu_automatic_backup), icon = "folder") {
+            MenuAction(gymString(R.string.auto_backup_folder), "folder",
+                value = gymString(if (configured) R.string.menu_backup_selected else R.string.menu_backup_required),
+                separator = true, onClick = if (busy) null else { { folder.launch(null) } })
+            MenuSwitch(gymString(R.string.backup_daily), "calendar", options["backupDaily"] == "true", separator = true) {
+                run("settings") { dao.save(Setting("backupDaily", it.toString())) }
+            }
+            MenuSwitch(gymString(R.string.backup_after_workout), "dumbbell", options["backupAfterWorkout"] == "true") {
+                run("settings") { dao.save(Setting("backupAfterWorkout", it.toString())) }
+            }
         }
-        if (configured) PrefAction(gymString(R.string.backup_now), "", if (busy) null else { { run("backup-folder") {
-            local.inTree(Uri.parse(options.getValue(FOLDER_URI)))
-            dao.save(Setting("_device:lastBackup", System.currentTimeMillis().toString()))
-            status = "폴더에 백업했습니다."
-        } } })
-        if (configured) PrefAction(gymString(R.string.local_backup_history), "", if (busy) null else { {
-            run("backup-history") { folderHistory = local.history(Uri.parse(options.getValue(FOLDER_URI))) }
-        } })
-        PrefAction(gymString(R.string.export_zip), "", if (busy) null else { { export.launch("GYMNOTE-${LocalDate.now()}.zip") } })
-        PrefAction(gymString(R.string.restore_zip), "", if (busy) null else { { restore.launch(arrayOf("application/zip", "application/octet-stream")) } })
-        PrefAction(gymString(R.string.pre_restore_copies), "", if (busy) null else { { chooseRecovery = true } })
-        Text("Google Drive", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-        DriveBackup(db, busy, { importing = it }, { status = it })
-        Text(gymString(R.string.drive_file_picker), style = MaterialTheme.typography.bodySmall)
-        PrefAction(gymString(R.string.drive_save_file), "", if (busy) null else { { export.launch("GYMNOTE-${LocalDate.now()}.zip") } })
-        PrefAction(gymString(R.string.drive_open_file), "", if (busy) null else { { restore.launch(arrayOf("application/zip", "application/octet-stream")) } })
-        Text("CSV", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-        PrefAction(gymString(R.string.export_csv), "", if (busy) null else { { exportForm = true } })
-        PrefAction(gymString(R.string.import_gymnote_csv), "", if (busy) null else { { csvImport.launch(arrayOf("text/*", "application/octet-stream")) } })
-        Text(gymString(R.string.app_info), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-        PrefAction(gymString(R.string.export_logs), "", if (busy) null else { { logExport.launch("GYMNOTE-errors.txt") } })
-        PrefAction(gymString(R.string.build_history), "브라우저") {
-            val link = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Heforgor/GYMNOTE/actions/workflows/android.yml"))
-            runCatching { context.startActivity(link) }.onFailure { problem = "브라우저에서 GitHub를 열 수 없습니다." }
+        MenuCard(gymString(R.string.menu_local_backups)) {
+            if (configured) MenuAction(gymString(R.string.backup_now), "folder", separator = true, onClick =
+                if (busy) null else { { run("backup-folder") {
+                    local.inTree(Uri.parse(options.getValue(FOLDER_URI)))
+                    dao.save(Setting("_device:lastBackup", System.currentTimeMillis().toString()))
+                    status = "폴더에 백업했습니다."
+                } } })
+            if (configured) MenuAction(gymString(R.string.local_backup_history), "time", separator = true, onClick =
+                if (busy) null else { { run("backup-history") {
+                    folderHistory = local.history(Uri.parse(options.getValue(FOLDER_URI)))
+                } } })
+            MenuAction(gymString(R.string.export_zip), "upload", separator = true,
+                onClick = if (busy) null else { { export.launch("GYMNOTE-${LocalDate.now()}.zip") } })
+            MenuAction(gymString(R.string.restore_zip), "download", separator = true,
+                onClick = if (busy) null else { { restore.launch(arrayOf("application/zip", "application/octet-stream")) } })
+            MenuAction(gymString(R.string.pre_restore_copies), "time", onClick = if (busy) null else { { chooseRecovery = true } })
+        }
+        MenuCard("Google Drive", icon = "cloud") {
+            DriveBackup(db, busy, { importing = it }, { status = it })
+            Text(gymString(R.string.drive_file_picker), Modifier.padding(horizontal = GymDesign.menuInset,
+                vertical = GymDesign.menuTitleGap), style = MaterialTheme.typography.bodySmall)
+            MenuAction(gymString(R.string.drive_save_file), "upload", separator = true,
+                onClick = if (busy) null else { { export.launch("GYMNOTE-${LocalDate.now()}.zip") } })
+            MenuAction(gymString(R.string.drive_open_file), "download",
+                onClick = if (busy) null else { { restore.launch(arrayOf("application/zip", "application/octet-stream")) } })
+        }
+        MenuCard(gymString(R.string.menu_csv)) {
+            MenuAction(gymString(R.string.export_csv), "upload", separator = true, onClick = if (busy) null else { { exportForm = true } })
+            MenuAction(gymString(R.string.import_gymnote_csv), "download",
+                onClick = if (busy) null else { { csvImport.launch(arrayOf("text/*", "application/octet-stream")) } })
+        }
+        MenuCard(gymString(R.string.app_info)) {
+            MenuAction(gymString(R.string.export_logs), "note", separator = true,
+                onClick = if (busy) null else { { logExport.launch("GYMNOTE-errors.txt") } })
+            MenuAction(gymString(R.string.build_history), "note") {
+                val link = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Heforgor/GYMNOTE/actions/workflows/android.yml"))
+                runCatching { context.startActivity(link) }.onFailure { problem = "브라우저에서 GitHub를 열 수 없습니다." }
+            }
         }
     }
     importing?.let { snapshot ->

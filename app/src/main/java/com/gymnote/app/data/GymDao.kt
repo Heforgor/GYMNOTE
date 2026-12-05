@@ -27,6 +27,11 @@ abstract class GymDao {
     abstract fun bodies(): Flow<List<BodyRecord>>
     @Query("SELECT * FROM BodyRecord WHERE deletedAt IS NULL AND weightKg > 0")
     abstract fun weightHistory(): Flow<List<BodyRecord>>
+
+    @Query("""SELECT weightKg FROM BodyRecord
+        WHERE date <= :date AND deletedAt IS NULL AND weightKg > 0 AND weightKg <= 1.7976931348623157e308
+        ORDER BY date DESC, createdAt DESC, id LIMIT 1""")
+    abstract suspend fun latestWorkoutWeight(date: String): Double?
     @Query("SELECT * FROM BodyRecord WHERE deletedAt IS NULL AND date<=:date ORDER BY date DESC, createdAt DESC, id LIMIT 1")
     abstract fun latestBody(date: String): Flow<BodyRecord?>
     @Query("SELECT * FROM Note ORDER BY pinned DESC, createdAt DESC, id")
@@ -58,6 +63,16 @@ abstract class GymDao {
     abstract suspend fun active(): Workout?
     @Query("SELECT * FROM Workout WHERE activeSlot=1 LIMIT 1")
     abstract fun activeWorkout(): Flow<Workout?>
+
+    @Query("""
+        SELECT e.nameKo, e.nameEn,
+            (SELECT COUNT(*) FROM WorkoutSet s WHERE s.instanceId = e.id AND s.done = 1) AS completed,
+            (SELECT COUNT(*) FROM WorkoutSet s WHERE s.instanceId = e.id) AS total
+        FROM Workout w JOIN WorkoutExercise e ON e.id = COALESCE(w.activeInstanceId,
+            (SELECT id FROM WorkoutExercise WHERE workoutId = w.id ORDER BY position, id LIMIT 1))
+        WHERE w.activeSlot = 1 AND e.workoutId = w.id
+    """)
+    abstract fun sessionProgress(): Flow<SessionProgress?>
     @Query("SELECT MAX(COALESCE(endedAt, updatedAt)) FROM Workout WHERE status='FINISHED' AND deletedAt IS NULL")
     abstract fun latestFinished(): Flow<Long?>
     @Query("SELECT * FROM Gym WHERE isDefault=1 ORDER BY id LIMIT 1")

@@ -19,6 +19,7 @@ import com.gymnote.app.training.ExercisePicker
 import com.gymnote.app.training.Options
 import com.gymnote.app.training.PickLine
 import com.gymnote.app.training.SetDetails
+import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.launch
 
 @Composable
@@ -162,7 +163,15 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                         PickLine(label, { editingSet = Triple(itemId, rowId, option) })
                     }
                 PickLine(gymString(R.string.delete), { update(item.sets.filterNot { it.row.id == rowId }) })
-            } else SetDetails(row.row, mode, false, { editingSet = null }) { edit ->
+            } else SetDetails(
+                row.row,
+                mode,
+                rir = false,
+                effectiveRest = item.row.restSeconds
+                    ?: LocalOptions.current["restSeconds"]?.toIntOrNull()?.coerceIn(0, 600)
+                    ?: 60,
+                close = { editingSet = null },
+            ) { edit ->
                 update(item.sets.map { if (it.row.id == rowId) it.copy(row = edit(it.row)) else it })
             }
         }

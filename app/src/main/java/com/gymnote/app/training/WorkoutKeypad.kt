@@ -1,6 +1,7 @@
 package com.gymnote.app.training
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -12,7 +13,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +44,7 @@ internal fun validSetNumber(value: String, weight: Boolean, final: Boolean = fal
 
 private data class Key(
     val label: String,
+    val icon: String? = null,
     val description: String = label,
     val span: Float = 1f,
     val repeat: Boolean = false,
@@ -57,7 +63,9 @@ internal fun WorkoutKeypad(
     move: ((Int) -> Unit)? = null,
     confirm: (() -> Unit)? = null,
 ) {
-    val height = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64).dp
+    val d = WorkoutEntryDesign
+    val maxHeight = (LocalConfiguration.current.screenHeightDp / 10).coerceIn(44, 64)
+    val height = (options["keyHeight"]?.toIntOrNull() ?: d.keypadDefaultHeight).coerceIn(44, maxHeight).dp
     val haptics = LocalHapticFeedback.current
     val resources = currentGymResources()
     fun number(s: String) = Key(s, action = digit?.let { a -> { a(s) } })
@@ -66,40 +74,44 @@ internal fun WorkoutKeypad(
         val sign = if (value < 0) "−" else "+"
         val label = sign + if (large || absolute != 1.0) labelAmount(absolute) else ""
         val description = resources.getString(if (value < 0) R.string.key_subtract else R.string.key_add, labelAmount(absolute))
-        return Key(label, description, repeat = true, action = increment?.let { a -> { a(value) } })
+        return Key(label, description = description, repeat = true, action = increment?.let { a -> { a(value) } })
     }
     val rows = listOf(
         listOf(number("1"), number("2"), number("3"),
-            Key("‹", resources.getString(R.string.key_previous_field), action = move?.let { a -> { a(-1) } }),
-            Key("›", resources.getString(R.string.key_next_field), action = move?.let { a -> { a(1) } })),
+            Key("‹", description = resources.getString(R.string.key_previous_field), action = move?.let { a -> { a(-1) } }),
+            Key("›", description = resources.getString(R.string.key_next_field), action = move?.let { a -> { a(1) } })),
         listOf(number("4"), number("5"), number("6"), adjust(-amounts.small, false), adjust(amounts.small, false)),
         listOf(number("7"), number("8"), number("9"), adjust(-amounts.large, true), adjust(amounts.large, true)),
-        listOf(Key(if (weight) "." else "", resources.getString(R.string.key_decimal), action = if (weight) digit?.let { a -> { a(".") } } else null),
-            number("0"), Key("⌫", resources.getString(R.string.key_erase), action = erase), Key("✓", resources.getString(R.string.confirm), span = 2f, confirm = true, action = confirm))
+        listOf(Key(if (weight) "." else "", description = resources.getString(R.string.key_decimal), action = if (weight) digit?.let { a -> { a(".") } } else null),
+            number("0"), Key("", icon = "backspace", description = resources.getString(R.string.key_erase), action = erase),
+            Key("", icon = "check", description = resources.getString(R.string.confirm), span = 2f, confirm = true, action = confirm))
     )
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Surface(color = d.background) {
+        Column(Modifier.fillMaxWidth().padding(d.keypadInset), verticalArrangement = Arrangement.spacedBy(d.keypadGap)) {
             rows.forEach { line ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    line.forEach { key ->
-                        val modifier = Modifier.weight(key.span).height(height)
-                        val background = if (key.confirm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-                        val ink = if (key.confirm) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        val action = key.action?.let { click ->
-                            {
-                                if (options["haptics"] != "false") haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                click()
-                            }
+                RowWithConstraints(height, line, d.keypadGap) { key, modifier ->
+                    val isAction = key.repeat || key.label in listOf("‹", "›")
+                    val background = when {
+                        key.confirm -> d.accent
+                        isAction -> d.keypadActionBackground
+                        else -> d.keypadNumberBackground
+                    }
+                    val ink = if (key.confirm) Color.Black else d.text
+                    val size = if (!isAction) d.keypadDigit else if (key.label.length <= 3) d.keypadSymbol else d.keypadSymbol * .7f
+                    val action = key.action?.let { click ->
+                        {
+                            if (options["haptics"] != "false") haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            click()
                         }
-                        when {
-                            action == null -> Box(modifier.background(background, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
-                                Text(key.label, color = ink)
-                            }
-                            key.repeat -> RepeatKey(key.label, key.description, action, modifier)
-                            else -> TextButton(onClick = action, modifier = modifier.semantics { contentDescription = key.description },
-                                contentPadding = PaddingValues(1.dp),
-                                colors = ButtonDefaults.textButtonColors(containerColor = background, contentColor = ink),
-                                shape = RoundedCornerShape(4.dp)) { Text(key.label) }
+                    }
+                    when {
+                        key.repeat && action != null -> RepeatKey(key.label, key.description, action, modifier, size)
+                        else -> Box(modifier.clip(RoundedCornerShape(d.keypadCorner)).background(background)
+                            .then(if (action == null) Modifier else Modifier.clickable(role = Role.Button, onClick = action)
+                                .semantics { contentDescription = key.description }),
+                            contentAlignment = Alignment.Center) {
+                            if (key.icon != null) EntryMark(key.icon, ink, Modifier.size(d.keypadIcon))
+                            else Text(key.label, color = ink, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
@@ -109,13 +121,30 @@ internal fun WorkoutKeypad(
 }
 
 @Composable
-private fun RepeatKey(label: String, description: String, action: () -> Unit, modifier: Modifier) {
+private fun RowWithConstraints(
+    height: androidx.compose.ui.unit.Dp, keys: List<Key>, gap: androidx.compose.ui.unit.Dp,
+    content: @Composable (Key, Modifier) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = (maxWidth - gap * 4) / 5
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            keys.forEach { key ->
+                content(key, Modifier.width(width * key.span + gap * (key.span - 1f)).height(height))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepeatKey(label: String, description: String, action: () -> Unit, modifier: Modifier,
+    size: androidx.compose.ui.unit.TextUnit,
+) {
     val latestAction by rememberUpdatedState(action)
     val holdDelay = LocalViewConfiguration.current.longPressTimeoutMillis
     var pressed by remember { mutableStateOf(false) }
-    val surface = MaterialTheme.colorScheme
+    val d = WorkoutEntryDesign
     Box(
-        modifier.background(if (pressed) surface.secondaryContainer else surface.surfaceVariant, RoundedCornerShape(4.dp))
+        modifier.background(if (pressed) d.keypadPressed else d.keypadActionBackground, RoundedCornerShape(d.keypadCorner))
             .semantics {
                 role = Role.Button
                 contentDescription = description
@@ -139,7 +168,7 @@ private fun RepeatKey(label: String, description: String, action: () -> Unit, mo
             },
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = surface.onSurfaceVariant)
+        Text(label, color = d.text, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

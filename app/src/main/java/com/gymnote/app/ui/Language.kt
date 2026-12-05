@@ -59,6 +59,8 @@ internal fun optionLabelResource(value: String): Int? = when (value) {
     "커스텀" -> R.string.custom
     "모든 근육" -> R.string.all_muscles
     "모든 장비" -> R.string.all_equipment
+    "스트레칭" -> R.string.catalog_stretching
+    "승모" -> R.string.catalog_traps_short
     "주동근" -> R.string.primary_muscles
     "보조근" -> R.string.secondary_muscles
     "지난 주" -> R.string.last_week

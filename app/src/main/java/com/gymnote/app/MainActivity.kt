@@ -4,7 +4,7 @@ import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.SystemClock
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -26,16 +25,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
-import com.gymnote.app.data.deviceBootCount
-import com.gymnote.app.data.restRemaining
 import com.gymnote.app.ui.*
 import com.gymnote.app.training.CatalogScreen
 import com.gymnote.app.training.TrainingScreen
 import com.gymnote.app.training.SessionNotifications
+import com.gymnote.app.training.WorkoutSessionService
 import com.gymnote.app.training.SessionMiniBar
 import com.gymnote.app.history.HistoryScreen
 import com.gymnote.app.history.TrashScreen
-import com.gymnote.app.metrics.BodyScreen
 import com.gymnote.app.metrics.StatsScreen
 import com.gymnote.app.metrics.GoalsScreen
 import com.gymnote.app.metrics.CalculatorScreen
@@ -48,17 +45,25 @@ import com.gymnote.app.preferences.*
 import com.gymnote.app.transfer.BackupSchedule
 import com.gymnote.app.transfer.TransferScreen
 import com.gymnote.app.transfer.UpdateScreen
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 
 class MainActivity : ComponentActivity() {
+    private val openWorkout = MutableStateFlow(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == SessionNotifications.OPEN_WORKOUT) openWorkout.value = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null && intent.action == SessionNotifications.OPEN_WORKOUT) openWorkout.value = true
         val db = GymDatabase.open(applicationContext)
         setContent {
-            GymRoot(db) { light ->
+            val requested by openWorkout.collectAsStateWithLifecycle()
+            GymRoot(db, requested, { openWorkout.value = false }) { light ->
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = light
                     isAppearanceLightNavigationBars = light
@@ -69,7 +74,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) {
+internal fun GymRoot(
+    db: GymDatabase, openWorkout: Boolean = false, onWorkoutOpened: () -> Unit = {},
+    updateSystemBars: (Boolean) -> Unit = {},
+) {
     val settings by remember(db) { db.dao().settings() }.collectAsStateWithLifecycle(emptyList())
     val options = remember(settings) { settings.associate { it.key to it.value } }
     val context = LocalContext.current
@@ -77,14 +85,32 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
     var permissionRevision by remember { mutableIntStateOf(0) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permissionRevision++ }
     var resumeSignal by rememberSaveable { mutableIntStateOf(0) }
+    var resumeIntoSets by rememberSaveable { mutableStateOf(false) }
+    var checkedWorkoutOnLaunch by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var route by rememberSaveable { mutableStateOf("") }
+    var weightEntryDate by rememberSaveable { mutableStateOf<String?>(null) }
     var trainingFocused by rememberSaveable { mutableStateOf(false) }
     var historyFocused by rememberSaveable { mutableStateOf(false) }
-    var bodyFocused by rememberSaveable { mutableStateOf(false) }
+    val openWeightEntry: (String) -> Unit = { date ->
+        trainingFocused = false
+        historyFocused = false
+        selected = 1
+        route = ""
+        weightEntryDate = date
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val notices = remember { SnackbarHostState() }
 
+    LaunchedEffect(db) {
+        if (!checkedWorkoutOnLaunch) {
+            val saved = db.dao().active()
+            checkedWorkoutOnLaunch = true
+            if (selected == 0 && route.isEmpty() && !trainingFocused &&
+                saved != null && saved.routineId == null && saved.status in listOf("ACTIVE", "PAUSED")
+            ) resumeSignal++
+        }
+    }
     LaunchedEffect(db) { BackupSchedule.observe(context.applicationContext, db) }
     LaunchedEffect(db) { observeBodyReminder(context.applicationContext, db) }
     LaunchedEffect(db, lifecycle) {
@@ -113,32 +139,21 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    LaunchedEffect(active, options["sessionNotice"], options["language"], permissionRevision) {
-        SessionNotifications.sync(context, active, options["sessionNotice"] != "false", options["language"])
+    LaunchedEffect(db, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            db.dao().activeWorkout().distinctUntilChangedBy { it?.id to it?.status }.collect { row ->
+                if (row?.status == "ACTIVE" || row?.status == "PAUSED") WorkoutSessionService.start(context)
+            }
+        }
     }
-    LaunchedEffect(SessionNotifications.token(active), permissionRevision, options["count3"], options["count10"]) {
-        val token = SessionNotifications.token(active)
-        val remaining = active?.restRemaining(System.currentTimeMillis(), SystemClock.elapsedRealtime(), deviceBootCount(context))
-        if (token != null && remaining != null && remaining > 0) {
-            val countdown = buildList {
-                if (options["count10"] == "true") add(10)
-                if (options["count3"] != "false") addAll(listOf(3, 2, 1))
-            }
-            countdown.filter { remaining > it * 1000L }.forEach { seconds ->
-                launch {
-                    delay(remaining - seconds * 1000)
-                    if (SessionNotifications.token(db.dao().active()) == token) {
-                        try {
-                            RestAudio.play(context, options["countVoice"] ?: "spoken",
-                                options["voiceVolume"]?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f,
-                                options["duckAudio"] != "false", seconds)
-                        } catch (cancel: CancellationException) { throw cancel }
-                        catch (_: RuntimeException) { return@launch }
-                    }
-                }
-            }
-            delay(remaining)
-            SessionNotifications.ring(context, db, token, inApp = true)
+    LaunchedEffect(openWorkout, active?.id) {
+        if (openWorkout && active?.status in listOf("ACTIVE", "PAUSED")) {
+            route = ""
+            selected = 0
+            historyFocused = false
+            resumeIntoSets = true
+            resumeSignal++
+            onWorkoutOpened()
         }
     }
     BackHandler(route.isNotEmpty()) { route = "" }
@@ -147,9 +162,15 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
         SideEffect { updateSystemBars(light) }
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding()) {
-                Column(Modifier.weight(1f).fillMaxWidth()) {
-                    when (route) {
-                        "settings", "info" -> PreferencesScreen(db, { route = "" }, if (route == "info") "앱 정보" else "")
+                ScreenMotion(selected to route, Modifier.weight(1f).fillMaxWidth(),
+                    direction = { old, new -> when {
+                        old.first != new.first -> 0
+                        new.second.isEmpty() -> -1
+                        else -> 1
+                    } },
+                ) { (tab, screenRoute) ->
+                    when (screenRoute) {
+                        "settings", "info" -> PreferencesScreen(db, { route = "" }, if (screenRoute == "info") "앱 정보" else "")
                         "profile" -> ProfileScreen(db) { route = "" }
                         "notes" -> AllNotesScreen(db) { route = "" }
                         "catalog" -> CatalogScreen(db) { route = "" }
@@ -171,29 +192,44 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
                             PlacesScreen(db)
                         }
                         else -> {
-                            if (route.startsWith("calc/")) {
-                                val kind = route.substringAfter('/')
-                                PageTitle("$kind 계산기") { route = "" }
+                            if (screenRoute.startsWith("calc/")) {
+                                val kind = screenRoute.substringAfter('/')
+                                val name = when (kind) {
+                                    "원판" -> gymString(R.string.plates)
+                                    "칼로리" -> gymString(R.string.calories)
+                                    "매크로" -> gymString(R.string.macros)
+                                    else -> kind
+                                }
+                                PageTitle(gymString(R.string.menu_calculator_title, name)) { route = "" }
                                 CalculatorScreen(db, kind)
-                            } else when (selected) {
-                                0 -> TrainingScreen(db, resumeSignal) { trainingFocused = it }
+                            } else when (tab) {
+                                0 -> TrainingScreen(db, resumeSignal, onResumeHandled = {
+                                    resumeSignal = 0
+                                    resumeIntoSets = false
+                                }, onEnterWeight = openWeightEntry, resumeIntoSets = resumeIntoSets) {
+                                    if (selected == 0 && route.isEmpty()) trainingFocused = it
+                                }
                                 1 -> HistoryScreen(db, onResumeWorkout = {
                                     selected = 0
                                     resumeSignal++
-                                }) { historyFocused = it }
-                                2 -> StatsScreen(db)
-                                3 -> BodyScreen(db) { bodyFocused = it }
+                                }, onEnterWeight = openWeightEntry, newBodyDate = weightEntryDate,
+                                    onBodyDateHandled = { weightEntryDate = null }) {
+                                    if (selected == 1 && route.isEmpty()) historyFocused = it
+                                }
+                                2 -> StatsScreen(db, onEnterWeight = openWeightEntry)
                                 else -> MenuScreen { route = it }
                             }
                         }
                     }
                 }
-                if (route.isEmpty() && !trainingFocused && !historyFocused && !bodyFocused) {
-                    if (selected != 0) active?.let { workout ->
+                if (route.isEmpty() && !trainingFocused && !historyFocused) {
+                    SnackbarHost(notices)
+                    active?.let { workout ->
                         SessionMiniBar(db, workout) { selected = 0; resumeSignal++ }
                     }
-                    SnackbarHost(notices)
-                    TabBar(selected) { selected = it }
+                    TabBar(selected.coerceIn(0, 3)) {
+                        if (selected != it) { trainingFocused = false; historyFocused = false; selected = it }
+                    }
                 } else {
                     SnackbarHost(notices)
                 }
@@ -204,12 +240,4 @@ internal fun GymRoot(db: GymDatabase, updateSystemBars: (Boolean) -> Unit = {}) 
 }
 
 @Composable
-internal fun PageTitle(title: String, onBack: (() -> Unit)? = null) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (onBack != null) TextButton(onClick = onBack) { Text(gymString(R.string.back)) }
-        Text(title, style = MaterialTheme.typography.titleLarge)
-    }
-}
+internal fun PageTitle(title: String, onBack: (() -> Unit)? = null) = MenuHeader(title, onBack)

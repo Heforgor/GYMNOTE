@@ -27,6 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import com.gymnote.app.R
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.MenuAction
+import com.gymnote.app.ui.MenuCard
+import com.gymnote.app.ui.MenuHeader
+import com.gymnote.app.ui.MenuPage
+import com.gymnote.app.ui.MenuSwitch
+import com.gymnote.app.ui.LocalMenuRowIcon
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.metrics.SHOW_WORKOUT_ENERGY
@@ -66,9 +72,16 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         "휴식 타이머" to R.string.rest_timer, "키보드" to R.string.keypad, "테마" to R.string.theme,
         "홈 화면" to R.string.home_screen, "운동 화면" to R.string.workout_screen,
         "운동 미디어" to R.string.exercise_media_settings, "통계" to R.string.statistics,
-        "백업·복원" to R.string.backup_restore, "앱 정보" to R.string.app_info
+        "백업·복원" to R.string.backup_restore, "앱 정보" to R.string.app_info,
+        "라이선스" to R.string.open_source_image_licenses
     )
-    fun back() { if (page.isNotEmpty() && page != start) page = if (page == "사용자 음성") "휴식 타이머" else "" else close() }
+    fun back() {
+        when {
+            page.isEmpty() || page == start -> close()
+            page == "사용자 음성" -> page = "휴식 타이머"
+            else -> page = start
+        }
+    }
     fun save(key: String, value: String) = write { dao.save(Setting(key, value)) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val font = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -82,16 +95,33 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     }
     BackHandler(onBack = ::back)
     Column(Modifier.fillMaxSize()) {
-        TitleBar(gymString(dashboard[page] ?: if (page == "사용자 음성") R.string.voice else R.string.app_settings), ::back)
+        MenuHeader(gymString(dashboard[page] ?: if (page == "사용자 음성") R.string.voice else R.string.app_settings), ::back)
         if (page == "사용자 음성") {
             VoiceScreen(db)
         } else if (page == "키보드") {
             KeyboardPreferences(options, ::save) { textEdit = it }
         } else if (page == "백업·복원") {
             TransferScreen(db)
-        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+        } else MenuPage {
+            val groups = listOf(
+                R.string.general to listOf("일반" to "settings", "알림" to "bell", "테마" to "pie"),
+                R.string.menu_manage_training to listOf("운동·루틴" to "dumbbell", "휴식 타이머" to "time",
+                    "키보드" to "calculator", "홈 화면" to "profile", "운동 화면" to "dumbbell",
+                    "운동 미디어" to "upload", "통계" to "goal"),
+                R.string.menu_manage_data to listOf("백업·복원" to "cloud", "앱 정보" to "info", "라이선스" to "note")
+            )
+            if (page.isEmpty()) {
+                groups.forEach { (section, entries) ->
+                    MenuCard(gymString(section)) {
+                        entries.forEachIndexed { index, (name, icon) ->
+                            MenuAction(gymString(dashboard.getValue(name)), icon, separator = index != entries.lastIndex) {
+                                page = name
+                            }
+                        }
+                    }
+                }
+            } else MenuCard(icon = groups.flatMap { it.second }.toMap()[page] ?: "settings") {
             when (page) {
-                "" -> dashboard.forEach { (name, label) -> PrefAction(gymString(label), "") { page = name } }
                 "일반" -> {
                     PrefAction(gymString(R.string.language), if (options["language"] == "en") "English" else "한국어") {
                         picker = "language"
@@ -146,10 +176,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                         gymString(R.string.duration_seconds, restAdjustment(options["restSettingStep"], 10).toString())) { picker = "restSettingStep" }
                     PrefAction(gymString(R.string.rest_live_step),
                         gymString(R.string.duration_seconds, restAdjustment(options["restLiveStep"], 5).toString())) { picker = "restLiveStep" }
-                    PrefToggle(gymString(R.string.count_3), enabled(options, "count3"), { save("count3", it.toString()) })
-                    PrefToggle(gymString(R.string.count_10), options["count10"] == "true", { save("count10", it.toString()) })
                     PrefToggle(gymString(R.string.end_sound), enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
-                    PrefToggle(gymString(R.string.show_overtime), enabled(options, "timerOvertime"), { save("timerOvertime", it.toString()) })
                     PrefToggle(gymString(R.string.auto_full_screen), options["timerFull"] == "true", { save("timerFull", it.toString()) })
                     PrefToggle(gymString(R.string.minimize_timer), enabled(options, "timerMinimize"), { save("timerMinimize", it.toString()) })
                     PrefAction(gymString(R.string.audio_settings), "") { page = "사용자 음성" }
@@ -161,7 +188,8 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                         "custom" -> gymString(R.string.custom_font)
                         "system" -> gymString(R.string.system)
                         "noto" -> "Noto Sans KR"
-                        else -> "Pretendard"
+                        "pretendard" -> "Pretendard"
+                        else -> "Jua"
                     }) { picker = "font" }
                     PrefAction(gymString(R.string.font_size), "${((options["fontScale"]?.toDoubleOrNull() ?: 1.0) * 100).toInt()}%") { textEdit = "fontScale" }
                     PrefToggle(gymString(R.string.bold_text), options["bold"] == "true", { save("bold", it.toString()) })
@@ -205,15 +233,27 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefToggle(gymString(R.string.records_by_gym), enabled(options, "prByGym"), { save("prByGym", it.toString()) })
                 }
                 "운동 미디어" -> ExerciseMediaSettings()
+                "라이선스" -> {
+                    PrefAction("Jua", "OFL 1.1") { license = "licenses/Jua-OFL.txt" }
+                    PrefAction(gymString(R.string.font_license), "OFL 1.1") { license = "licenses/Pretendard-OFL.txt" }
+                    PrefAction(gymString(R.string.catalog_license), "MIT") { license = "licenses/exercises-dataset.txt" }
+                    PrefAction(gymString(R.string.audio_settings), "Pixabay Content License") { license = "rest_audio_licenses.txt" }
+                    PrefAction(gymString(R.string.workout_anatomy_license), "MuscleMap · MIT") {
+                        license = "workout_anatomy/LICENSE.txt"
+                    }
+                    PrefAction("© Gym visual — Aliaksandr Makatserchyk", "https://gymvisual.com/") {
+                        links.openUri("https://gymvisual.com/content/9-license")
+                    }
+                }
                 "앱 정보" -> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                     PrefAction("GYMNOTE", version, null)
                     PrefAction(gymString(R.string.github_releases), "") {
                         links.openUri("https://github.com/Heforgor/GYMNOTE/releases")
                     }
-                    PrefAction(gymString(R.string.font_license), "OFL 1.1") { license = "Pretendard-OFL.txt" }
-                    PrefAction(gymString(R.string.catalog_license), "MIT") { license = "exercises-dataset.txt" }
+                    PrefAction(gymString(R.string.open_source_image_licenses), "") { page = "라이선스" }
                 }
+            }
             }
         }
     }
@@ -228,7 +268,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             BODY_REMINDER_INTERVAL -> listOf(1, 3, 7, 14, 30).map { it.toString() to gymString(R.string.interval_days, it) }
             RECOVERY_REFERENCE_HOURS -> recoveryHourChoices.map { it.toString() to gymString(R.string.recovery_duration_hours, it) }
             "theme" -> listOf("dark" to gymString(R.string.dark), "light" to gymString(R.string.light), "system" to gymString(R.string.system))
-            "font" -> listOf("pretendard" to "Pretendard", "system" to gymString(R.string.system), "noto" to "Noto Sans KR", "file" to gymString(R.string.import_font))
+            "font" -> listOf("jua" to "Jua", "pretendard" to "Pretendard", "system" to gymString(R.string.system), "noto" to "Noto Sans KR", "file" to gymString(R.string.import_font))
             "accent" -> listOf(GymDesign.defaultAccent to gymString(R.string.lime), "#72CCFF" to gymString(R.string.sky_blue),
                 "#FF9E56" to gymString(R.string.orange), "#D7A7FA" to gymString(R.string.purple),
                 "hex" to gymString(R.string.custom_hex), "rgb" to gymString(R.string.custom_rgb))
@@ -249,6 +289,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
             BODY_REMINDER_INTERVAL -> reminderInterval(options[picker]).toString()
             RECOVERY_REFERENCE_HOURS -> recoveryReferenceHours(options[picker]).toString()
             "language" -> options[picker] ?: "ko"
+            "font" -> options[picker] ?: "jua"
             "restSettingStep" -> restAdjustment(options[picker], 10).toString()
             "restLiveStep" -> restAdjustment(options[picker], 5).toString()
             else -> options[picker]
@@ -309,15 +350,28 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         }
     }
     if (license.isNotEmpty()) AlertDialog(onDismissRequest = { license = "" },
-        title = { Text(if (license == "Pretendard-OFL.txt") "Pretendard · SIL OFL 1.1" else "exercises-dataset · MIT") },
+        title = {
+            Text(when (license) {
+                "licenses/Jua-OFL.txt" -> "Jua · SIL OFL 1.1"
+                "licenses/Pretendard-OFL.txt" -> "Pretendard · SIL OFL 1.1"
+                "workout_anatomy/LICENSE.txt" -> "MuscleMap · MIT"
+                "rest_audio_licenses.txt" -> "Pixabay Content License"
+                else -> "exercises-dataset · MIT"
+            })
+        },
         text = {
-            val legal = remember(license) { context.assets.open("licenses/$license").bufferedReader().use { it.readText() } }
+            val legal = remember(license) { context.assets.open(license).bufferedReader().use { it.readText() } }
             Text(legal, Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
         }, confirmButton = { TextButton(onClick = { license = "" }) { Text(gymString(R.string.close)) } })
 }
 
 @Composable
 internal fun PrefToggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+    val icon = LocalMenuRowIcon.current
+    if (icon != null) {
+        MenuSwitch(label, icon, checked, separator = true, change = change)
+        return
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -328,6 +382,11 @@ internal fun PrefToggle(label: String, checked: Boolean, change: (Boolean) -> Un
 
 @Composable
 internal fun PrefAction(label: String, value: String, action: (() -> Unit)?) {
+    val icon = LocalMenuRowIcon.current
+    if (icon != null) {
+        MenuAction(label, icon, value = value, separator = true, onClick = action)
+        return
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = action != null) { action?.invoke() }.padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -363,7 +422,7 @@ private suspend fun copyFont(context: android.content.Context, uri: Uri): String
 }
 
 internal val homeLabels = mapOf(
-    "weekly" to R.string.weekly, "routines" to R.string.routines, "recent" to R.string.recent,
+    "recent" to R.string.recent,
     "goals" to R.string.goals, "pr" to R.string.personal_records, "body" to R.string.body_summary,
     "recovery" to R.string.muscle_recovery
 )
@@ -371,7 +430,7 @@ internal fun homeOrder(options: Map<String, String>) =
     (options["homeOrder"].orEmpty().split(',').filter { it in homeLabels } + homeLabels.keys).distinct()
 
 internal fun homeVisible(widget: String, options: Map<String, String>): Boolean =
-    widget == "routines" || (options["home:$widget"]?.toBooleanStrictOrNull() ?: (widget == "weekly" || widget == "recent"))
+    options["home:$widget"]?.toBooleanStrictOrNull() ?: (widget == "recent")
 
 @Composable
 private fun HomePreferences(options: Map<String, String>, save: (String, String) -> Unit, reset: () -> Unit) {
@@ -388,8 +447,7 @@ private fun HomePreferences(options: Map<String, String>, save: (String, String)
         val moveLabel = gymString(R.string.move_widget, label)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f))
-            if (key != "routines") Switch(homeVisible(key, options), { save("home:$key", it.toString()) })
-            else Text(gymString(R.string.always_show), style = MaterialTheme.typography.labelSmall)
+            Switch(homeVisible(key, options), { save("home:$key", it.toString()) })
             for ((step, icon) in listOf(-1 to "↑", 1 to "↓")) {
                 TextButton(enabled = position + step in order.indices, onClick = { reorder(step) }) { Text(icon) }
             }
@@ -410,12 +468,15 @@ private fun HomePreferences(options: Map<String, String>, save: (String, String)
 @Composable
 private fun KeyboardPreferences(options: Map<String, String>, save: (String, String) -> Unit, change: (String) -> Unit) {
     var weight by rememberSaveable { mutableStateOf(true) }
-    val storedHeight = (options["keyHeight"]?.toIntOrNull() ?: 48).coerceIn(44, 64)
+    val storedHeight = (options["keyHeight"]?.toIntOrNull() ?: com.gymnote.app.training.WorkoutEntryDesign.keypadDefaultHeight).coerceIn(44, 64)
     var height by remember(storedHeight) { mutableFloatStateOf(storedHeight.toFloat()) }
     val amounts = keyAmounts(options, weight)
     val suffix = if (weight) "Weight" else "Reps"
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            MenuPage {
+                MenuCard(icon = "calculator") {
+                    Column(Modifier.padding(horizontal = GymDesign.menuInset)) {
             Text("키 높이 · ${height.toInt()} dp", modifier = Modifier.padding(vertical = 6.dp))
             Slider(height, { height = it }, valueRange = 44f..64f, steps = 19,
                 onValueChangeFinished = { save("keyHeight", height.toInt().toString()) })
@@ -425,6 +486,9 @@ private fun KeyboardPreferences(options: Map<String, String>, save: (String, Str
             }
             PrefAction(gymString(R.string.small_step), labelAmount(amounts.small)) { change("keySmall$suffix") }
             PrefAction(gymString(R.string.large_step), labelAmount(amounts.large)) { change("keyLarge$suffix") }
+                    }
+                }
+            }
         }
         WorkoutKeypad(weight, options + ("keyHeight" to height.toInt().toString()), amounts)
     }

@@ -2,15 +2,8 @@ package com.gymnote.app.training
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.ImageDecoder
-import android.graphics.Movie
-import android.graphics.PixelFormat
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
-import android.os.Build
-import android.os.SystemClock
 import android.util.LruCache
 import android.widget.ImageView
 import androidx.compose.foundation.Image
@@ -27,7 +20,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -36,7 +28,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
-import com.gymnote.app.data.EXERCISE_MEDIA_CREDIT
 import com.gymnote.app.data.ExerciseMediaStore
 import com.gymnote.app.data.ExerciseVisualAsset
 import com.gymnote.app.ui.gymString
@@ -50,8 +41,8 @@ private object VisualAssets {
     private val thumbnails = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
-    suspend fun image(file: File, maxPixels: Int, cache: Boolean): Bitmap? = withContext(decoding) {
-        val key = "${file.path}@$maxPixels"
+    suspend fun image(file: File, maxPixels: Int, cache: Boolean, neutralizeBackdrop: Boolean = false): Bitmap? = withContext(decoding) {
+        val key = "${file.path}@$maxPixels:$neutralizeBackdrop"
         if (cache) thumbnails.get(key)?.let { return@withContext it }
         try {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -62,20 +53,74 @@ private object VisualAssets {
             while (longest / (2 * sample) >= maxPixels) sample *= 2
             options.inJustDecodeBounds = false
             options.inSampleSize = sample
-            BitmapFactory.decodeFile(file.path, options)?.also { if (cache) thumbnails.put(key, it) }
+            BitmapFactory.decodeFile(file.path, options)?.let { decoded ->
+                if (neutralizeBackdrop) transparentBackdrop(decoded) else decoded
+            }?.also { if (cache) thumbnails.put(key, it) }
         } catch (_: IOException) {
             null
         }
     }
 
-    suspend fun animation(file: File): Drawable? = withContext(decoding) {
-        try {
-            if (Build.VERSION.SDK_INT >= 28) {
-                ImageDecoder.decodeDrawable(ImageDecoder.createSource(file))
-            } else {
-                file.inputStream().use { Movie.decodeStream(it)?.let(::GifDrawable) }
+    private fun transparentBackdrop(bitmap: Bitmap): Bitmap {
+        val d = WorkoutDesign
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        if (pixels.any { android.graphics.Color.alpha(it) < 255 }) return bitmap
+        val visited = BooleanArray(pixels.size)
+        val queue = IntArray(pixels.size)
+        var read = 0
+        var write = 0
+        fun enqueue(index: Int) {
+            if (visited[index]) return
+            visited[index] = true
+            val pixel = pixels[index]
+            val alpha = android.graphics.Color.alpha(pixel)
+            if (alpha != 0) {
+                val red = android.graphics.Color.red(pixel)
+                val green = android.graphics.Color.green(pixel)
+                val blue = android.graphics.Color.blue(pixel)
+                val low = minOf(red, green, blue)
+                if (low < d.backdropMin || maxOf(red, green, blue) - low > d.backdropMaxChroma) return
+                val remaining = (d.backdropSolid - low).toFloat() /
+                    (d.backdropSolid - d.backdropMin).coerceAtLeast(1)
+                pixels[index] = (pixel and 0x00FFFFFF) or ((alpha * remaining.coerceIn(0f, 1f)).toInt() shl 24)
             }
+            queue[write++] = index
+        }
+        for (x in 0 until width) {
+            enqueue(x)
+            enqueue((height - 1) * width + x)
+        }
+        for (y in 0 until height) {
+            enqueue(y * width)
+            enqueue(y * width + width - 1)
+        }
+        while (read < write) {
+            val index = queue[read++]
+            val column = index % width
+            if (column > 0) enqueue(index - 1)
+            if (column + 1 < width) enqueue(index + 1)
+            if (index >= width) enqueue(index - width)
+            if (index + width < pixels.size) enqueue(index + width)
+        }
+        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    private val animations = LruCache<String, WorkoutGifFrames>(2)
+
+    suspend fun workoutAnimation(file: File, loop: Boolean): Drawable? = withContext(decoding) {
+        val key = "${file.absolutePath}:${file.length()}:${file.lastModified()}"
+        try {
+            val frames = animations.get(key) ?: WorkoutGifFrames.read(file.readBytes()).also {
+                it.bitmap(0)
+                animations.put(key, it)
+            }
+            WorkoutGifDrawable(frames, frames.bitmap(0), loop)
         } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
             null
         }
     }
@@ -90,28 +135,26 @@ internal fun rememberExerciseVisuals(): Map<String, ExerciseVisualAsset> {
 }
 
 @Composable
-internal fun ExerciseThumbnail(asset: ExerciseVisualAsset?, size: Dp, modifier: Modifier = Modifier) {
+internal fun ExerciseThumbnail(
+    asset: ExerciseVisualAsset?, size: Dp, modifier: Modifier = Modifier, neutralizeBackdrop: Boolean = false
+) {
     val pixels = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
-    Box(modifier.size(size).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center) {
-        ExerciseStill(asset?.thumbnail, pixels, cache = true, fallback = asset?.image)
+    val backdrop = if (neutralizeBackdrop) Modifier
+        else Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+    Box(modifier.size(size).then(backdrop), contentAlignment = Alignment.Center) {
+        ExerciseStill(asset?.thumbnail, pixels, cache = true, fallback = asset?.image,
+            neutralizeBackdrop = neutralizeBackdrop)
     }
 }
 
 @Composable
-internal fun ExerciseVisualCredit(asset: ExerciseVisualAsset?) {
-    if (asset != null) {
-        Text(EXERCISE_MEDIA_CREDIT, style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun ExerciseStill(path: File?, pixels: Int, cache: Boolean, fallback: File? = null) {
-    key(path, pixels, fallback) {
+private fun ExerciseStill(
+    path: File?, pixels: Int, cache: Boolean, fallback: File? = null, neutralizeBackdrop: Boolean = false
+) {
+    key(path, pixels, fallback, neutralizeBackdrop) {
         val bitmap by produceState<Bitmap?>(null) {
-            value = path?.let { VisualAssets.image(it, pixels, cache) }
-                ?: fallback?.takeUnless { it == path }?.let { VisualAssets.image(it, pixels, cache) }
+            value = path?.let { VisualAssets.image(it, pixels, cache, neutralizeBackdrop) }
+                ?: fallback?.takeUnless { it == path }?.let { VisualAssets.image(it, pixels, cache, neutralizeBackdrop) }
         }
         val image = bitmap
         if (image == null) {
@@ -125,14 +168,42 @@ private fun ExerciseStill(path: File?, pixels: Int, cache: Boolean, fallback: Fi
 }
 
 @Composable
+internal fun WorkoutEntryAnimation(asset: ExerciseVisualAsset?, title: String, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val pixels = with(LocalDensity.current) { maxHeight.roundToPx().coerceAtLeast(1) }
+        key(asset?.gif) {
+            val animation by produceState<Drawable?>(null) {
+                value = asset?.gif?.let { VisualAssets.workoutAnimation(it, loop = true) }
+            }
+            val frame = animation
+            if (frame != null) ExerciseAnimationFrame(frame, title)
+            else if (asset != null) ExerciseStill(asset.image ?: asset.thumbnail, pixels, cache = true,
+                neutralizeBackdrop = true)
+        }
+    }
+}
+
+@Composable
+private fun ExerciseAnimationFrame(frame: Drawable, title: String) {
+    LifecycleResumeEffect(frame) {
+        (frame as? Animatable)?.start()
+        onPauseOrDispose { (frame as? Animatable)?.stop() }
+    }
+    AndroidView(factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
+        modifier = Modifier.fillMaxSize().testTag("exercise-gif"), update = {
+            it.contentDescription = title
+            if (it.drawable !== frame) it.setImageDrawable(frame)
+        })
+}
+
+@Composable
 internal fun ExerciseVisualPreview(asset: ExerciseVisualAsset?, exerciseId: String, title: String) {
     var playing by rememberSaveable(exerciseId) { mutableStateOf(false) }
-    val links = LocalUriHandler.current
     key(exerciseId, asset?.gif, playing) {
         var playbackFailed by remember { mutableStateOf(false) }
         val animation by produceState<Drawable?>(null) {
             if (playing) asset?.gif?.let { file ->
-                value = VisualAssets.animation(file)
+                value = VisualAssets.workoutAnimation(file, loop = false)
                 playbackFailed = value == null
             }
         }
@@ -140,27 +211,16 @@ internal fun ExerciseVisualPreview(asset: ExerciseVisualAsset?, exerciseId: Stri
         val size = if (asset == null) 64.dp else 208.dp
         val pixels = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(size).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+            Box(Modifier.size(size).clip(RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center) {
                 if (frame != null) {
-                    LifecycleResumeEffect(frame) {
-                        (frame as? Animatable)?.start()
-                        onPauseOrDispose { (frame as? Animatable)?.stop() }
-                    }
-                    AndroidView(factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-                        modifier = Modifier.fillMaxSize().testTag("exercise-gif"), update = {
-                            it.contentDescription = title
-                            it.setImageDrawable(frame)
-                        })
+                    ExerciseAnimationFrame(frame, title)
                 } else {
-                    ExerciseStill(asset?.image ?: asset?.thumbnail, pixels, cache = false)
+                    ExerciseStill(asset?.image ?: asset?.thumbnail, pixels, cache = true, neutralizeBackdrop = true)
                 }
             }
         }
         if (playbackFailed) Text(gymString(R.string.exercise_play_failed), style = MaterialTheme.typography.bodySmall)
-    }
-    asset?.let {
-        TextButton(onClick = { links.openUri("https://gymvisual.com/") }) { Text(EXERCISE_MEDIA_CREDIT) }
     }
     when {
         asset?.gif != null -> TextButton(onClick = { playing = !playing }) {
@@ -170,42 +230,4 @@ internal fun ExerciseVisualPreview(asset: ExerciseVisualAsset?, exerciseId: Stri
     }
 }
 
-/** Platform GIF fallback on Android 8.0 and 8.1. Timers are tied to Drawable attachment and the screen lifecycle. */
-@Suppress("DEPRECATION")
-private class GifDrawable(private val movie: Movie) : Drawable(), Animatable {
-    private var running = false
-    private var startedAt = 0L
-    private val tick = Runnable { invalidateSelf() }
 
-    override fun getIntrinsicWidth() = movie.width()
-    override fun getIntrinsicHeight() = movie.height()
-    override fun isRunning() = running
-    override fun start() {
-        if (running) return
-        running = true
-        startedAt = SystemClock.uptimeMillis()
-        invalidateSelf()
-    }
-
-    override fun stop() {
-        running = false
-        unscheduleSelf(tick)
-    }
-
-    override fun draw(canvas: Canvas) {
-        val now = SystemClock.uptimeMillis()
-        val progress = if (running) (now - startedAt) % movie.duration().coerceAtLeast(1) else 0L
-        movie.setTime(progress.toInt())
-        val state = canvas.save()
-        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
-        canvas.scale(bounds.width().toFloat() / intrinsicWidth, bounds.height().toFloat() / intrinsicHeight)
-        movie.draw(canvas, 0f, 0f)
-        canvas.restoreToCount(state)
-        if (running) scheduleSelf(tick, now + 33)
-    }
-
-    override fun setAlpha(alpha: Int) = Unit
-    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
-    @Deprecated("Drawable opacity is unused")
-    override fun getOpacity() = PixelFormat.TRANSLUCENT
-}

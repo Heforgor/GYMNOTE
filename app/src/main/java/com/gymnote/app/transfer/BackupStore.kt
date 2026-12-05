@@ -178,7 +178,8 @@ internal class BackupStore(private val context: Context, private val db: GymData
                 val local = sql.query("SELECT * FROM `$table` LIMIT 0").use { it.columnNames.toList() }
                 val schema = snapshot.manifest.getInt("schemaVersion")
                 val expected = when {
-                    table == "Workout" && schema < 3 -> local.toSet() - "timerMonotonicMs"
+                    table == "Workout" && schema < 3 -> local.toSet() - setOf("timerMonotonicMs", "estimatedKcal")
+                    table == "Workout" && schema < 5 -> local.toSet() - "estimatedKcal"
                     table == "WorkoutSet" && schema < 4 -> local.toSet() - setOf("startedAt", "actualRestMs")
                     else -> local.toSet()
                 }

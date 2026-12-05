@@ -19,10 +19,14 @@ import java.util.TreeMap
 
 internal const val SHOW_WORKOUT_ENERGY = "showWorkoutEnergy"
 
-// 2024 Adult Compendium, code 02054. Standard MET, with 5 kcal per litre of oxygen.
+// 2024 Adult Compendium의 근력운동 02054와 표준 kcal 환산식.
 private const val STRENGTH_MET = 3.5
-private const val OXYGEN_PER_MET = 3.5
-private const val KCAL_PER_LITRE = 5.0
+
+internal fun workoutEnergyKcal(weightKg: Double?, activeMs: Long): Double? {
+    val kg = weightKg?.takeIf { it.isFinite() && it > 0 } ?: return null
+    if (activeMs <= 0) return null
+    return (3.5 * STRENGTH_MET * kg / 200.0 * (activeMs / 60_000.0)).takeIf(Double::isFinite)
+}
 
 internal class WorkoutEnergyEstimator(weights: List<BodyRecord>) {
     private val byDate = TreeMap(
@@ -34,13 +38,13 @@ internal class WorkoutEnergyEstimator(weights: List<BodyRecord>) {
             .toMap()
     )
 
+    fun hasWeightOnOrBefore(date: String): Boolean = dateOrNull(date)?.let { byDate.floorEntry(it) != null } == true
+
     fun estimate(workout: Workout): Double? {
         if (workout.status != "FINISHED" || workout.deletedAt != null || workout.elapsedMs <= 0) return null
+        workout.estimatedKcal?.takeIf { it.isFinite() && it > 0 }?.let { return it }
         val date = dateOrNull(workout.date) ?: return null
-        val kg = byDate.lowerEntry(date)?.value ?: return null
-        val minutes = workout.elapsedMs / 60_000.0
-        val kcal = STRENGTH_MET * OXYGEN_PER_MET * kg * minutes / 1000.0 * KCAL_PER_LITRE
-        return kcal.takeIf { it.isFinite() }
+        return workoutEnergyKcal(byDate.floorEntry(date)?.value, workout.elapsedMs)
     }
 }
 

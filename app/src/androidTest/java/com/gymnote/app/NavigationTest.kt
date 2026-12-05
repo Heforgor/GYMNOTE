@@ -35,7 +35,7 @@ class NavigationTest {
     @Test
     fun installedLauncherActivityStarts() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { assertEquals("com.gymnote.app", it.packageName) }
+            scenario.onActivity { assertEquals("com.heforgor.gymnote", it.packageName) }
         }
     }
 

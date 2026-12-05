@@ -84,7 +84,8 @@ jobs:
           badging="$("$tools/aapt" dump badging "$apk" | sed -n '1p')"
           code="$(jq -r .versionCode <<< "$VERSION")"
           name="$(jq -r .versionName <<< "$VERSION")"
-          [[ "$badging" == "package: name='com.gymnote.app' versionCode='$code' versionName='$name'"* ]]
+          package="$(jq -r .applicationId <<< "$VERSION")"
+          [[ "$badging" == "package: name='$package' versionCode='$code' versionName='$name'"* ]]
           mkdir signed-output
           cp "$apk" "signed-output/GYMNOTE-$TAG.apk"
           jq --arg cert "$cert" --arg sha "$GITHUB_SHA"             'del(.previousTag) + {signerSha256: $cert, commit: $sha}' <<< "$VERSION" > signed-output/release-info.json

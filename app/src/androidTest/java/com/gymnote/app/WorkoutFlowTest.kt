@@ -43,13 +43,15 @@ class WorkoutFlowTest {
             db.dao().seedCatalog(Catalog.entries)
         }
         compose.setContent { GymRoot(db) }
-        compose.onNodeWithText("ϟ 자유운동").performClick()
-        clickWhenShown("＋ 운동 추가")
+        compose.onNodeWithText("자유운동").performClick()
+        clickWhenShown("운동 추가")
         compose.onNodeWithTag("exercise-query").performTextInput("barbell back squat")
         clickWhenShown("바벨 풀 스쿼트")
         compose.onNodeWithText("＋ 1 운동 추가").performClick()
-        clickWhenShown("▶ 시작")
         clickWhenShown("시작")
+        awaitText("운동을 시작하시겠습니까?")
+        assertEquals("DRAFT", runBlocking { db.dao().active()?.status })
+        clickWhenShown("확인")
         compose.waitUntil(8_000) {
             compose.onAllNodesWithContentDescription("세트 1 중량 (kg)").fetchSemanticsNodes().isNotEmpty()
         }
@@ -83,13 +85,15 @@ class WorkoutFlowTest {
     fun activeEntryOffersDemoAndCanReplaceAnExercise() {
         runBlocking { db.dao().save(Setting("notificationPermissionAsked", "true")) }
         compose.setContent { GymRoot(db) }
-        clickWhenShown("ϟ 자유운동")
-        clickWhenShown("＋ 운동 추가")
+        clickWhenShown("자유운동")
+        clickWhenShown("운동 추가")
         compose.onNodeWithTag("exercise-query").performTextInput("0043")
         clickWhenShown("바벨 풀 스쿼트")
         clickWhenShown("＋ 1 운동 추가")
-        clickWhenShown("▶ 시작")
         clickWhenShown("시작")
+        awaitText("운동을 시작하시겠습니까?")
+        assertEquals("DRAFT", runBlocking { db.dao().active()?.status })
+        clickWhenShown("확인")
         val menu = compose.onNodeWithContentDescription("더보기")
         compose.waitUntil(8_000) { menu.isDisplayed() }
         menu.performClick()
