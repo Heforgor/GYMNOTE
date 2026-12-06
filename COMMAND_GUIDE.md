@@ -60,12 +60,11 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\release.ps1
 ## 개발 완료 후 정식 출시 순서
 1. **Keep All** — Codex가 수정한 내용을 확정하고 저장한다.
 2. **커밋·푸시** — 수정된 코드를 로컬 Git과 GitHub에 저장한다.
-3. **GitHub Actions 확인** — build와 instrumented가 모두 성공했는지 확인한다. 실패했다면 오류를 수정한 후 다시 커밋·푸시한다.
+3. **GitHub에서 Actions 확인** — build와 instrumented가 모두 성공했는지 확인한다. 실패했다면 오류를 수정한 후 다시 커밋·푸시한다.
 4. **Terminal 실행 (`Alt + F12`)** — 아래 출시 명령어를 입력한다. 버전 번호는 자동으로 증가한다.
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\release.ps1
    ```
-5. **실기기 확인** — 생성된 정식 후보 APK를 기존 앱 위에 덮어쓰기 설치하고 주요 기능과 기존 운동 기록이 정상적으로 유지되는지 확인한다.
 6. **출시 승인** — 실기기 확인을 완료한 후 Terminal에서 요구하는 출시 태그를 입력한다.
 7. **출시 확인** — GitHub Releases와 Obtainium에서 신규 버전이 정상적으로 등록됐는지 확인한다.
 ※ 출시 자동화 개선 및 검증 완료를 전제로 한다.
