@@ -77,11 +77,11 @@ class NavigationTest {
         awaitDisplayed("Free workout")
         compose.onNodeWithTag("tab-1").performClick()
         compose.onNode(hasText("Body") and hasClickAction()).performClick().assertIsSelected()
-        awaitDisplayed("Chart")
-        awaitDisplayed("No measurements in this period.")
+        compose.onNodeWithContentDescription("Graph").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("No measurements to display.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("tab-3").performClick()
         compose.onNodeWithText("Exercises").performClick()
-        awaitDisplayed("Custom")
+        compose.onNode(hasText("Custom") and hasClickAction()).performScrollTo().assertIsDisplayed()
     }
 
     private fun awaitDisplayed(label: String) {

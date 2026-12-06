@@ -1,6 +1,11 @@
 # 검증 체크리스트
 아래는 테스트 계획과 이전 버전의 실제 기록이다. 결과에는 기기, OS, 빌드와 오류를 남긴다.
 
+## CI 실행 47622447116 언어 설정 테스트
+
+- [x] `Graph` 접근성 설명과 선택 상태, 그래프 빈 데이터 문구, `Custom` 필터 표시를 검증하도록 수정했다. Android Studio에서 `:app:compileDebugAndroidTestKotlin` 통과.
+- [ ] 수정한 계측 테스트의 실제 실행 결과는 푸시로 시작되는 CI에서 확인한다.
+
 ## v1.0.3 출시 후보 검증
 
 - [x] 기존 서명 프로필로 Kotlin 컴파일과 서명 Release 빌드 통과. 패키지 `com.heforgor.gymnote`, versionCode 25, v1.0.2와 인증서 일치를 확인했다. 후보 APK SHA-256은 `a95e1f6c3388af86ef6e55f1b617029c90e2ad8a719f8f10540702b57acfc95c`다.
