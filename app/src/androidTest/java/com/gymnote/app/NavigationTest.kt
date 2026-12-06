@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,8 +50,8 @@ class NavigationTest {
                 override fun openUri(uri: String) { opened = uri }
             }) { GymRoot(db) }
         }
-        compose.onNodeWithTag("tab-4").performClick()
-        compose.onNodeWithText("설정").performClick()
+        compose.onNodeWithTag("tab-3").performClick()
+        compose.onNodeWithContentDescription("설정").performClick()
         compose.onNodeWithText("앱 정보").performScrollTo().performClick()
         awaitDisplayed(version)
         compose.onNodeWithText("GitHub 릴리스 열기").performClick()
@@ -60,22 +61,23 @@ class NavigationTest {
     @Test
     fun languageSelectionUpdatesNavigationAndPersists() {
         compose.setContent { GymRoot(db) }
-        compose.onNodeWithTag("tab-4").performClick()
-        compose.onNodeWithText("설정").performClick()
+        compose.onNodeWithTag("tab-3").performClick()
+        compose.onNodeWithContentDescription("설정").performClick()
         compose.onNodeWithText("일반").performClick()
         compose.onNodeWithText("언어").performClick()
         compose.onNodeWithText("English").performClick()
         compose.waitUntil(5_000) { runBlocking { db.dao().setting("language") } == "en" }
         awaitDisplayed("Language")
-        repeat(2) { compose.onNodeWithText("‹ Back").performClick() }
+        repeat(2) { compose.onNodeWithContentDescription("Back").performClick() }
         awaitDisplayed("Exercises")
         compose.onNodeWithTag("tab-0").performClick()
         awaitDisplayed("My routines")
-        awaitDisplayed("ϟ Free workout")
-        compose.onNodeWithTag("tab-3").performClick()
+        awaitDisplayed("Free workout")
+        compose.onNodeWithTag("tab-1").performClick()
+        compose.onNodeWithText("Body").performClick()
         awaitDisplayed("Chart")
         awaitDisplayed("No measurements in this period.")
-        compose.onNodeWithTag("tab-4").performClick()
+        compose.onNodeWithTag("tab-3").performClick()
         compose.onNodeWithText("Exercises").performClick()
         awaitDisplayed("Custom")
     }
@@ -89,11 +91,11 @@ class NavigationTest {
     @Test
     fun allTabsAndPersistentTheme() {
         compose.setContent { GymRoot(db) }
-        compose.onNodeWithText("GYMNOTE").assertIsDisplayed()
-        for (index in 0..4) {
+        awaitDisplayed("홈")
+        for (index in 0..3) {
             compose.onNodeWithTag("tab-$index").performClick().assertIsSelected()
         }
-        compose.onNodeWithText("설정").performClick()
+        compose.onNodeWithContentDescription("설정").performClick()
         compose.onNodeWithText("테마").performClick()
         compose.onNodeWithText("화면 테마").performClick()
         compose.onNodeWithText("라이트").performClick()
@@ -101,8 +103,8 @@ class NavigationTest {
             runBlocking { db.dao().setting("theme") } == "light"
         }
         assertEquals("light", runBlocking { db.dao().setting("theme") })
-        compose.onNodeWithText("‹ 뒤로").performClick()
-        compose.onNodeWithText("‹ 뒤로").performClick()
-        compose.onNodeWithTag("tab-4").assertIsSelected()
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        compose.onNodeWithTag("tab-3").assertIsSelected()
     }
 }

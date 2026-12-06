@@ -220,9 +220,12 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                         val notesFlow = remember(item.row.exerciseId) { db.dao().exerciseNotes(item.row.exerciseId) }
                         val notes by notesFlow.collectAsStateWithLifecycle(emptyList())
                         val effectiveRest = item.row.restSeconds ?: defaultRest
-                        val prior by produceState<com.gymnote.app.training.RecentSetGroup?>(null, item.row.exerciseId, item.row.weightMode, value.base) {
-                            val original = value.base?.row
-                            this.value = training.recentSetGroups(item.row).firstOrNull {
+                        val original = value.base?.row
+                        var prior by remember(db, item.row.exerciseId, item.row.weightMode, original) {
+                            mutableStateOf<com.gymnote.app.training.RecentSetGroup?>(null)
+                        }
+                        LaunchedEffect(db, item.row.exerciseId, item.row.weightMode, original) {
+                            prior = training.recentSetGroups(item.row).firstOrNull {
                                 it.workoutId != original?.id && (original == null || it.date < original.date ||
                                     it.date == original.date && it.completedAt < (original.endedAt ?: original.createdAt))
                             }

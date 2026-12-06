@@ -1,5 +1,18 @@
 # GYMNOTE 개발 상태
 
+## 출시 자동화 개선 · v1.0.2 유지
+
+- Windows 출시 스크립트에서 최신 정식 버전 기준 패치 버전 선택과 분류된 출시 본문 생성을 지원한다. 게시 후 로컬 출시 노트와 README를 정리한다.
+- 과거 노트 3개에 대한 현재 작업의 삭제 요청은 자동 승인 검토에서 차단되어 파일이 남아 있다. 원격 후속 정리 커밋·푸시 자동화도 검토에서 차단되었다.
+- 다음 승인된 출시에서 실기기 업데이트, GitHub 게시 및 게시 후 로컬 정리까지 확인한다.
+
+## v1.0.2 출시 커밋 CI 후속 수정 · 미출시
+
+- GitHub Actions `47613750346`, `47613753872`에서 동일한 Lint 오류 4건과 Android 계측 테스트 실패 15건을 확인했다. 네 비동기 상태 로더는 이미 결과를 기록했지만 Lint가 이를 인식하지 못해 키가 지정된 상태와 `LaunchedEffect`로 상태 갱신을 명시했다.
+- 상세 통계와 운동 기록 상세에서 예상 열량 표시를 끄면 해당 항목도 숨긴다.
+- 카탈로그 테스트는 원본 1,324개와 앱 추가분을 구분하고, 통합된 스쿼트 ID와 즐겨찾기 보존을 확인하도록 수정했다. Room 앱 설정에 이미 있는 4→5를 테스트에도 등록하고 기존 설정·세트 보존과 열량 초기값을 단언한다. 화면 테스트는 현재 탐색 경로와 화면 문구에 맞췄다.
+- 로컬 `:app:compileDebugKotlin`, `:app:lintDebug`, `:app:compileDebugAndroidTestKotlin` 통과. Lint 오류 0건, 경고 145건. 수정 후 Android 계측 테스트 본문과 CI 재실행은 미검증이며, 다음 승인된 CI 실행에서 확인한다.
+
 ## v1.0.2 정식 출시
 
 - GitHub Latest로 게시했다. 패키지는 `com.heforgor.gymnote`, versionCode는 `24`, 출시 커밋은 `6d58d1c`다. 기존 v1.0.1 APK와 서명 인증서가 일치했으며 사용자가 실기기 덮어쓰기 확인 후 게시를 승인했다.
@@ -142,7 +155,7 @@
 ### 완료
 
 - 홈 위젯 표시·숨김, 순서 편집 및 구성 복원 설정을 제거했다. 기존 저장 설정이 홈 화면에 계속 적용된다.
-- 루틴과 자유운동의 공통 흐름, 운동 메모와 과거 기록 편집, 세트 스와이프 삭제, 휴식 타이머, CSV 통합 가져오기와 종목 관리, 통계·신체 기록 표시, 독립 1RM 계산기 및 메뉴 정리를 반영했다. [v1.0.1 출시 노트](release-notes/v1.0.1.md)
+- 루틴과 자유운동의 공통 흐름, 운동 메모와 과거 기록 편집, 세트 스와이프 삭제, 휴식 타이머, CSV 통합 가져오기와 종목 관리, 통계·신체 기록 표시, 독립 1RM 계산기 및 메뉴 정리를 반영했다. [v1.0.1 출시 노트](https://github.com/Heforgor/GYMNOTE/releases)
 - 출시 후보에서 JDK 21의 `:app:compileDebugKotlin`과 미서명 `:app:assembleRelease`가 통과했다. 미서명 APK에서 패키지명·버전명·versionCode를 확인했다. 산출물은 `app/build/outputs/apk/release/app-release-unsigned.apk`다. [검증 체크리스트](TEST_CHECKLIST.md)
 
 - 사용자가 Android Studio에서 기존 키로 서명한 APK를 검증했다. `apksigner`로 GitHub v1.0.0 APK와 인증서 SHA-256 일치를 확인했고, APK에서 버전명 `1.0.1`, versionCode `23`, 패키지 `com.heforgor.gymnote`를 확인했다. 재빌드 없이 `app/release/GYMNOTE-v1.0.1.apk`로 이름을 정리했다. APK 파일 SHA-256은 `b40c61e4bf15c707877ac0b9ef0f05f63779f13cf31b31c4f16b54e291453b07`다.
@@ -162,7 +175,7 @@
 
 ## v1.0.0 출시 준비
 
-- 1~10차 수정 내용을 반영하여 버전명을 `1.0.0`, versionCode를 `22`로 설정했다. 주요 기능은 [정식 출시 노트](release-notes/v1.0.0.md)에 정리했다.
+- 1~10차 수정 내용을 반영하여 버전명을 `1.0.0`, versionCode를 `22`로 설정했다. 주요 기능은 [정식 출시 노트](https://github.com/Heforgor/GYMNOTE/releases)에 정리했다.
 - 정식 패키지명을 `com.heforgor.gymnote`로 변경했다. 서명 설정, Room 스키마 및 마이그레이션을 유지했다. Google Drive Android OAuth는 새 ID와 실제 서명 SHA-1로 등록해야 한다.
 - 이 버전의 빌드, Lint, 자동 테스트, 실기기 업데이트 및 백그라운드 동작은 미검증이다. 기존 빌드 결과는 아래 이력에 해당한다. APK 서명과 게시는 대기 중이다.
 

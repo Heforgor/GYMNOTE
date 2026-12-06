@@ -1,9 +1,14 @@
 package com.gymnote.app
 
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,12 +45,19 @@ class WorkoutEnergyScreenTest {
             db.dao().save(BodyRecord(date = LocalDate.now().minusDays(1).toString(), weightKg = 70.0))
         }
         compose.setContent { GymTheme(emptyMap()) { StatsScreen(db) } }
-        awaitDisplayed("257 kcal")
-        awaitDisplayed("2회 중 1회의 추정값을 합산했습니다.")
+        val detail = "상세 통계"
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(detail))
+        compose.onNodeWithText(detail).performClick()
+        awaitDisplayed("257\u2009kcal")
+        val coverage = "2회 중 1회의 추정값을 합산했습니다."
+        compose.onNodeWithText(coverage).performScrollTo()
+        awaitDisplayed(coverage)
 
         runBlocking { db.dao().save(Setting(SHOW_WORKOUT_ENERGY, "false")) }
         compose.waitUntil(conditionDescription = "Hidden calorie estimate", timeoutMillis = 8_000) {
-            compose.onAllNodesWithText("예상 소비 열량").fetchSemanticsNodes().isEmpty()
+            listOf("예상 소비 열량", "257\u2009kcal", coverage).all { text ->
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+            }
         }
     }
 
@@ -57,10 +69,11 @@ class WorkoutEnergyScreenTest {
             GymTheme(emptyMap()) { HistoryDetail(db, workout.id, HistoryOptions(), onBack = {}) }
         }
         awaitDisplayed("예상 열량")
-        compose.onNodeWithText("257 kcal").assertDoesNotExist()
+        val estimate = "257\u2009KCAL"
+        compose.onNodeWithText(estimate).assertDoesNotExist()
 
         runBlocking { db.dao().save(BodyRecord(date = LocalDate.now().minusDays(1).toString(), weightKg = 70.0)) }
-        awaitDisplayed("257 kcal")
+        awaitDisplayed(estimate)
     }
 
     private fun finishedWorkout(elapsedMs: Long = 3_600_000) =

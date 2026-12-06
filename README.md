@@ -11,6 +11,8 @@ CSV에 쓰이는 일부 이름은 확인된 기본 운동에 연결되며, 사�
 
 기본 운동의 한국어 명칭과 설명은 카탈로그 생성 규칙으로 관리합니다. 앱에서 직접 검토한 기본 종목과 CSV 연결은 `ReviewedCatalog.kt`에서 관리합니다. 카탈로그 생성 스크립트는 검토 종목을 `reviewed-exercises.json`으로 생성합니다. 변경 전 한국어 명칭과 원본 영문 명칭으로도 검색할 수 있습니다.
 
+미출시 변경은 [변경 이력](CHANGELOG.md)에서, 출시 커밋 CI 후속 검증 상태는 [개발 상태](DEVELOPMENT_STATUS.md)에서 확인할 수 있습니다.
+
 ## 개발 시작 순서
 1. `AGENTS.md`를 먼저 읽고 변경 금지 사항 및 개발 규칙 확인.
 2. `REQUIREMENTS.md` → `UI_DESIGN.md` → `INTERACTIONS.md`로 기능/화면/행동 확인.
@@ -38,7 +40,7 @@ CSV에 쓰이는 일부 이름은 확인된 기본 운동에 연결되며, 사�
 
 ## 출시 및 업데이트
 
-홈·기록·통계·메뉴의 4개 탭에서 루틴과 자유운동, 운동·신체 기록, 통계·최고기록, 백업과 설정을 이용한다. 자세한 내용은 [v1.0.0 출시 노트](release-notes/v1.0.0.md), [v1.0.1 업데이트 노트](release-notes/v1.0.1.md), [변경 이력](CHANGELOG.md)에 있다.
+홈·기록·통계·메뉴의 4개 탭에서 루틴과 자유운동, 운동·신체 기록, 통계·최고기록, 백업과 설정을 이용한다. 자세한 내용은 [이전 GitHub 출시 노트](https://github.com/Heforgor/GYMNOTE/releases), [변경 이력](CHANGELOG.md)에 있다.
 
 정식 패키지명은 `com.heforgor.gymnote`다. 이전 `com.gymnote.app` APK는 별개의 앱으로 설치되며 데이터가 자동으로 이전되지 않는다. 기존 테스트 데이터가 있다면 외부 ZIP 백업으로 복원한다. Room 스키마와 기존 마이그레이션은 유지한다.
 

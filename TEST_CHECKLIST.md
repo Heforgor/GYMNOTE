@@ -1,6 +1,19 @@
 # 검증 체크리스트
 아래는 테스트 계획과 이전 버전의 실제 기록이다. 결과에는 기기, OS, 빌드와 오류를 남긴다.
 
+## 출시 자동화 문서 및 스크립트 검증
+
+- [x] Windows PowerShell에서 UTF-8로 노트 도우미를 파싱했다. 기본 실행 정책의 스크립트 실행 제한은 가이드대로 해당 프로세스의 `RemoteSigned`로 해결했다.
+- [x] `release.ps1 -ValidateOnly -Version 1.0.3 -NotesFile release-notes/UNRELEASED.md`와 `git diff --check` 통과. 현재 버전 v1.0.2 및 versionCode 24 확인.
+- [ ] GitHub 최신 출시 조회, 자동 버전 결정, 실기기 승인, 실제 게시 및 게시 후 정리는 다음 승인된 출시에서 검증한다. APK 빌드 및 원격 변경은 실행하지 않았다.
+- [ ] 기존 버전 노트 세 파일의 로컬 삭제는 자동 승인 검토에서 차단되었다.
+
+## v1.0.2 출시 커밋 CI 후속 검증
+
+- [x] `47613750346`, `47613753872`의 실패 로그를 대조했다. 두 실행에서 `ProduceStateDoesNotAssignValue` 4건과 Android 계측 실패 15건이 반복됐다. 카탈로그 합계 단언, Room 4→5 테스트용 마이그레이션 누락, 이전 화면 문구와 진입 경로를 구분해 처리했다.
+- [x] 로컬 JDK 21에서 `:app:compileDebugKotlin`, `:app:lintDebug`, `:app:compileDebugAndroidTestKotlin` 통과. Lint 오류는 0건이며 경고 145건이 남아 있다.
+- [ ] 수정 후 Android 계측 테스트를 CI에서 실행해 Room 1→5 데이터 보존, 카탈로그 설치 및 화면 흐름을 확인한다. 로컬에서 계측 테스트는 실행하지 않았다.
+
 ## v1.0.2 정식 출시 확인
 
 - [x] Kotlin 컴파일, 서명 Release 빌드, v1.0.1 인증서 일치, `com.heforgor.gymnote` 및 versionCode `24` 확인.

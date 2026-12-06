@@ -150,7 +150,8 @@ internal fun rememberExerciseVisuals(): Map<String, ExerciseVisualAsset> {
     val store = remember(context) { ExerciseMediaStore.get(context) }
     LaunchedEffect(store) { store.load() }
     val assets = store.assets.collectAsStateWithLifecycle().value
-    val guide by produceState(emptyMap(), context) { value = WorkoutGuideArtwork.load(context) }
+    var guide by remember(context) { mutableStateOf(emptyMap<String, WorkoutGuidePose>()) }
+    LaunchedEffect(context) { guide = WorkoutGuideArtwork.load(context) }
     return remember(assets, guide) {
         val resolved = assets.toMutableMap()
         for ((oldId, canonicalId) in catalogDuplicateSources) {

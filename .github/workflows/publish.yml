@@ -109,6 +109,18 @@ jobs:
         with:
           name: signed-gymnote
           path: signed-output
+      - name: Format the release body
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          . .github/scripts/release-notes.ps1
+          $manifest = $env:VERSION | ConvertFrom-Json
+          $changes = Format-ReleaseChanges (Get-Content -Raw -Encoding utf8 -LiteralPath "release-notes/$env:TAG.md")
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "signed-output/GYMNOTE-$env:TAG.apk").Hash.ToLowerInvariant()
+          $body = Format-ReleaseBody $changes $manifest.versionName $manifest.versionCode $manifest.applicationId $hash
+          Set-Content -LiteralPath "$env:RUNNER_TEMP/release-body.md" -Value $body -Encoding utf8 -NoNewline
       - name: Verify version and publish the tag and APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -130,5 +142,5 @@ jobs:
           flags=(--latest)
           if [[ "$TAG" == *-rc.* ]]; then flags=(--prerelease --latest=false); fi
           gh release create "$TAG" --target "$GITHUB_SHA" --title "GYMNOTE $TAG" \
-            --notes-file "release-notes/$TAG.md" "${flags[@]}" \
+            --notes-file "$RUNNER_TEMP/release-body.md" "${flags[@]}" \
             "signed-output/GYMNOTE-$TAG.apk" signed-output/SHA256SUMS signed-output/release-info.json

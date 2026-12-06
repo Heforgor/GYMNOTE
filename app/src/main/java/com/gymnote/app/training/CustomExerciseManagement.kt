@@ -81,8 +81,9 @@ internal fun MergeCustomExercise(
     if (selected == null) {
         MergeExercisePicker(targets, close) { target = it }
     } else {
-        val count by produceState<Int?>(null, source.id, selected.id) {
-            value = db.dao().countMergeWorkouts(source.id)
+        var count by remember(db, source.id, selected.id) { mutableStateOf<Int?>(null) }
+        LaunchedEffect(db, source.id, selected.id) {
+            count = db.dao().countMergeWorkouts(source.id)
         }
         val visuals = rememberExerciseVisuals()
         val title = selected.displayName()

@@ -152,8 +152,9 @@ internal fun WorkoutAnatomy(
 ) {
     val assets = LocalContext.current.applicationContext.assets
     var failed by remember(assets) { mutableStateOf(false) }
-    val art by produceState<List<AnatomyFigure>?>(null, assets) {
-        value = try {
+    var art by remember(assets) { mutableStateOf<List<AnatomyFigure>?>(null) }
+    LaunchedEffect(assets) {
+        art = try {
             assets.approvedAnatomy()
         } catch (_: java.io.IOException) {
             failed = true

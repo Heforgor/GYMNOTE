@@ -58,7 +58,7 @@ class FreeWorkoutStartDeviceTest {
             }
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                 scenario.onActivity { activity -> activity.setContent { GymRoot(db) } }
-                tap("시작 검증   작성 중   이어하기")
+                tap("이어하기")
                 tap("시작")
                 await("운동을 시작하시겠습니까?")
                 assertNull(runBlocking { db.dao().active()?.startedAt })

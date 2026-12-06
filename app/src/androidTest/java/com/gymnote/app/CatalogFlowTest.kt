@@ -65,7 +65,7 @@ class CatalogFlowTest {
         compose.onNodeWithText("표시할 운동이 없습니다").assertIsDisplayed()
         compose.onNodeWithText("좋아하는").performClick()
         movement.assertIsDisplayed()
-        compose.onNodeWithText("＋ 1 운동 추가").performClick()
+        compose.onNodeWithText("1 운동 추가").performClick()
         assertEquals(listOf("exercises-dataset:0043"), result)
     }
 
@@ -84,7 +84,7 @@ class CatalogFlowTest {
         query.performTextInput("바벨 스쿼트")
         val movement = compose.onNodeWithText("barbell full squat")
         compose.waitUntil(conditionDescription = "English exercise name", timeoutMillis = 8_000) { movement.isDisplayed() }
-        compose.onNodeWithText("Glutes · Barbell").assertIsDisplayed()
+        movement.assert(hasText("Glutes · Barbell"))
         movement.performClick()
 
         query.performTextClearance()
@@ -92,7 +92,7 @@ class CatalogFlowTest {
         val fallback = compose.onNode(hasText(custom.nameKo) and hasClickAction() and !hasTestTag("exercise-query"))
         compose.waitUntil(conditionDescription = "Custom exercise name", timeoutMillis = 8_000) { fallback.isDisplayed() }
         fallback.performClick()
-        compose.onNodeWithText("＋ Add 2 exercises").performClick()
+        compose.onNodeWithText("Add 2 exercises").performClick()
         assertEquals(listOf("exercises-dataset:0043", custom.id), selected)
         assertEquals("바벨 스쿼트", runBlocking { db.dao().exercise("gymnote-back-squat")?.nameKo })
     }
@@ -112,7 +112,8 @@ class CatalogFlowTest {
         dao.save(custom)
         dao.archiveCustomExercise(custom.id, 12)
         val catalog = ExerciseDataset.install(context, db)
-        assertEquals(1_324, catalog.size)
+        assertEquals(ExerciseDataset.SIZE + 14, catalog.size)
+        assertEquals(12, dao.catalogCount("gymnote-reviewed:%"))
         assertEquals(1_324, dao.catalogCount("exercises-dataset:%"))
         assertEquals(80, dao.catalogCount("gymnote:%"))
         assertEquals(29, catalog.values.count { it.exercise.isCardio })
@@ -124,11 +125,12 @@ class CatalogFlowTest {
         assertTrue(squat.secondaryMuscles.isNotEmpty())
         assertTrue(squat.instructionsKo.isNotBlank())
         assertTrue(squat.instructionsEn.isNotBlank())
+        assertEquals(true, dao.exercise(squat.exercise.id)?.favorite)
         dao.toggleFavorite(squat.exercise.id, 13)
         ExerciseDataset.install(context, db)
-        assertEquals("gymnote-back-squat", dao.items(workout).single().exerciseId)
-        assertEquals(true, dao.exercise("gymnote-back-squat")?.favorite)
-        assertEquals(true, dao.exercise(squat.exercise.id)?.favorite)
+        assertEquals(squat.exercise.id, dao.items(workout).single().exerciseId)
+        assertNotNull(dao.exercise("gymnote-back-squat")?.deletedAt)
+        assertEquals(false, dao.exercise(squat.exercise.id)?.favorite)
         val standard = requireNotNull(dao.exercise(standardId))
         assertEquals("랫 풀다운", standard.nameKo)
         assertTrue(standard.favorite)
@@ -148,9 +150,9 @@ class CatalogFlowTest {
         val running = compose.onNodeWithText("달리기")
         compose.waitUntil(8_000) { running.isDisplayed() }
         running.performClick()
-        compose.onNodeWithText("원본 ID 0685").assertIsDisplayed()
-        compose.onNodeWithText("등록된 시범 이미지가 없습니다.").assertIsDisplayed()
-        compose.onNodeWithText("운동 방법").assertExists()
+        compose.onNodeWithText("운동 방법").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("상세 운동 정보").performScrollTo().performClick()
+        compose.onNodeWithText("원본 ID 0685").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("이 운동 1개 더 선택").assertDoesNotExist()
         assertNull(selection)
         runBlocking {

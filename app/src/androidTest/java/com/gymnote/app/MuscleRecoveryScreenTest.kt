@@ -1,19 +1,22 @@
 package com.gymnote.app
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gymnote.app.data.Exercise
 import com.gymnote.app.data.GymDatabase
-import com.gymnote.app.data.Setting
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
@@ -46,10 +49,13 @@ class MuscleRecoveryScreenTest {
             dao.save(exercise)
             dao.save(workout)
             dao.save(movement)
-            dao.save(WorkoutSet(instanceId = movement.id, reps = 10, done = true))
-            dao.save(Setting("statsTab", "근육별"))
+            dao.save(WorkoutSet(instanceId = movement.id, weightMg = 60_000_000L, reps = 10, done = true))
         }
         compose.setContent { GymTheme(emptyMap()) { StatsScreen(db) } }
+        val detail = "근육군별 실제 수치"
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(detail))
+        compose.onNodeWithText(detail).performClick()
+        compose.onNodeWithText("주동근·보조근 상세").performScrollTo().performClick()
         val slider = compose.onNodeWithContentDescription("회복 기준 미리보기")
         compose.waitUntil(conditionDescription = "Recovery preview slider", timeoutMillis = 8_000) {
             compose.onAllNodesWithText("기준 48시간").fetchSemanticsNodes().isNotEmpty()

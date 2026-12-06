@@ -30,6 +30,8 @@
 
 사용자가 `GYMNOTE v1.0.2 출시해줘` 또는 이와 유사하게 요청하면 [release.ps1](release.ps1)과 [RELEASE_GUIDE.md](RELEASE_GUIDE.md)를 사용한다. 최초 설정에서 저장한 JDK와 기존 서명 프로필을 재사용한다. 프로필이 없거나 경로가 실제로 바뀐 경우에만 다시 설정한다. 앱 변경사항을 검토해 출시 노트 원본을 준비하고, 스크립트의 요약과 실기기 확인 후 사용자에게 최종 승인 한 번을 받는다. 자동 검증만 요청된 경우 `-ValidateOnly`를 사용한다.
 
+버전 없이 출시를 요청하면 `release.ps1`에서 GitHub 최신 정식 버전의 마지막 숫자를 1 올린다. 명시한 버전을 우선하며 앱의 versionCode는 로컬과 이전 정식 APK의 값 중 큰 값에서 1 올린다. `release-notes/UNRELEASED.md`에 변경사항을 지정된 섹션으로 정리한다. 게시 성공 후 최신 노트만 남기고 미출시 노트를 초기화하며 README를 갱신한다. 정리 결과의 커밋과 푸시는 별도 승인 범위에 따른다.
+
 1. 작업 시작 시 확인한 개발 상태와 검증 기록을 바탕으로 `app/build.gradle.kts`의 버전 설정과 출시 대상 변경 내역을 검토한다.
 2. 출시 작업에 들어가기 전 [GitHub Releases](https://github.com/Heforgor/GYMNOTE/releases)에서 대상 버전의 게시 여부와 이전 APK의 versionCode를 확인한다. 대상 버전이 이미 게시되어 있으면 기존 게시물을 덮어쓰지 말고 사용자에게 알린다.
 3. 정식 APK는 이전 출시 APK와 같은 applicationId 및 서명 인증서를 사용하며 versionCode는 이전보다 높아야 한다. 실행 절차와 실기기 확인 항목은 [RELEASE_GUIDE.md](RELEASE_GUIDE.md)를 따른다.

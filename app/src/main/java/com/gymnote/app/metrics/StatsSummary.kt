@@ -201,7 +201,7 @@ internal fun DetailedStats(db: GymDatabase, back: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.detailGap)) {
                 StatTile(gymString(R.string.workout_duration), detailNumber((sessions.sumOf { it.elapsedMs } / 60_000L).toDouble()),
                     gymString(R.string.stats_count_minutes), Modifier.weight(1f), "time")
-                StatTile(gymString(R.string.stats_estimated_calories), energy.takeIf { it.isNotEmpty() }?.sum()?.fmt(0) ?: "—",
+                if (energyEnabled) StatTile(gymString(R.string.stats_estimated_calories), energy.takeIf { it.isNotEmpty() }?.sum()?.fmt(0) ?: "—",
                     "kcal", Modifier.weight(1f), "fire", d.bodyYellow)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.detailGap)) {

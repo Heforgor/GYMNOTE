@@ -3,10 +3,10 @@
 param(
     [Parameter(Mandatory,ParameterSetName='Setup')][switch]$Setup,
     [Parameter(Mandatory,ParameterSetName='Validate')][switch]$ValidateOnly,
-    [Parameter(Mandatory,ParameterSetName='Release')]
+    [Parameter(ParameterSetName='Release')]
     [Parameter(Mandatory,ParameterSetName='Validate')]
     [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')][string]$Version,
-    [Parameter(Mandatory,ParameterSetName='Release')]
+    [Parameter(ParameterSetName='Release')]
     [Parameter(ParameterSetName='Validate')][string]$NotesFile
 )
 Set-StrictMode -Version Latest
@@ -134,6 +134,19 @@ try {
     $current = GradleValue $originalGradle versionName '"[0-9]+\.[0-9]+\.[0-9]+"'
     $currentCode = [int](GradleValue $originalGradle versionCode '[0-9]+')
     if ((GradleValue $originalGradle applicationId '"[^"]+"') -ne $packageId) { throw 'Unexpected applicationId.' }
+    . ([scriptblock]::Create((ReadText (Join-Path $PSScriptRoot '.github/scripts/release-notes.ps1'))))
+    if (!$ValidateOnly) {
+        $gh = ResolveGitHubCli
+        $latest = Run $gh @('api',"repos/$repo/releases/latest") 'Read latest published release' | ConvertFrom-Json
+        $previousTag = $latest.tag_name
+        $previousVersion = PublishedVersion $previousTag
+        if (!$Version) {
+            $published = [version]$previousVersion
+            $Version = '{0}.{1}.{2}' -f $published.Major,$published.Minor,($published.Build + 1)
+        }
+        if ([version]$Version -le [version]$previousVersion) { throw "Choose a version newer than $previousTag." }
+        if (!$NotesFile) { $NotesFile = Join-Path $PSScriptRoot 'release-notes/UNRELEASED.md' }
+    }
     if ([version]$Version -le [version]$current) { throw "Choose a version newer than $current." }
     $tag = "v$Version"
     $notesPath = Join-Path $PSScriptRoot "release-notes\$tag.md"
@@ -142,8 +155,7 @@ try {
     $changelog = ReadText $changelogPath
     if ($changelog -match "(?m)^##[ \t]+$([regex]::Escape($tag))(?=\s|$)") { throw 'The version already exists in CHANGELOG.' }
     if ($NotesFile) {
-        $changes = (ReadText (RequirePath $NotesFile)).Trim()
-        if ($changes -notmatch '(?m)^\s*[-*]\s+\S') { throw 'Use Markdown bullet points in the notes source.' }
+        $changes = Format-ReleaseChanges (ReadText (RequirePath $NotesFile))
         if ($changes -match '(?i)-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:ghp_|github_pat_|gho_)[A-Za-z0-9_]+|(?:password|passwd|token|secret)\s*[:=]\s*\S') {
             throw 'The notes appear to contain credentials.'
         }
@@ -155,7 +167,6 @@ try {
     }
 
     $null = Get-Command git
-    $gh = ResolveGitHubCli
     $lockDirectory = Join-Path $PSScriptRoot 'app\build\release-tool'
     [IO.Directory]::CreateDirectory($lockDirectory) | Out-Null
     $releaseLock = [IO.File]::Open((Join-Path $lockDirectory 'active.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
@@ -171,10 +182,6 @@ try {
         throw 'Origin and its push destination must be Heforgor/GYMNOTE.'
     }
     $null = Run $gh @('api','user','--silent') 'Check GitHub authentication'
-    $latest = Run $gh @('api',"repos/$repo/releases/latest") 'Read latest published release' | ConvertFrom-Json
-    $previousTag = $latest.tag_name
-    $previousVersion = PublishedVersion $previousTag
-    if ([version]$Version -le [version]$previousVersion) { throw "Choose a version newer than $previousTag." }
     $branchRef = "refs/heads/$branch"
     $tagRef = "refs/tags/$tag"
     $legacyTagRef = "refs/tags/$Version"
@@ -256,8 +263,19 @@ try {
         if (!$header.Success) { throw 'Unrecognized CHANGELOG header.' }
         $originalFiles[$changelogPath] = [IO.File]::ReadAllBytes($changelogPath)
         $originalFiles[$notesPath] = $null
-        $expectedFiles[$changelogPath] = $header.Value + "## $tag$nl$nl$changes$nl$nl" + $changelog.Substring($header.Length)
-        $expectedFiles[$notesPath] = "# GYMNOTE $tag$nl$nl$changes$nl$nl" + "versionCode: $code$nl$nl" + "APK SHA-256: $sha$nl"
+        $history = $changelog.Substring($header.Length)
+        $pending = [regex]::Match($history,'(?ms)\A## ' + [regex]::Escape($releaseHeadings[7]) + '[ \t]*\r?\n(.*?)(?=^## |\z)')
+        $extra = ''
+        if ($pending.Success) {
+            $history = $history.Substring($pending.Length)
+            $lines = @($pending.Groups[1].Value.Trim() -split '\r?\n' | Where-Object {
+                $_.Trim() -and $_ -notin ($changes -split '\r?\n') -and $_ -notmatch '^\[.*\]\(release-notes/UNRELEASED\.md\)$'
+            })
+            if ($lines.Count) { $extra = $nl + ($lines -join $nl) }
+        }
+        $archive = $changes -replace '(?m)^## ', '### '
+        $expectedFiles[$changelogPath] = $header.Value + "## $($releaseHeadings[7])$nl$nl## $tag$nl$nl$archive$extra$nl$nl" + $history
+        $expectedFiles[$notesPath] = Format-ReleaseBody $changes $Version $code $packageId $sha
         WriteText $changelogPath $expectedFiles[$changelogPath]
         WriteText $notesPath $expectedFiles[$notesPath]
         $allowed = @('app/build.gradle.kts','CHANGELOG.md',"release-notes/$tag.md")
@@ -315,6 +333,9 @@ try {
         Run $gh @('release','edit',$tag,'--repo',$repo,'--draft=false','--latest') 'Publish GitHub release'
         Write-Host "Published: https://github.com/$repo/releases/tag/$tag"
         Write-Host "APK: $finalApk"
+        CheckWorktree @()
+        Update-PublishedReleaseNotes $tag $code
+        Write-Host 'Release documentation cleanup is ready in the working tree.'
     } catch {
         if ($startedPublishing) { Write-Warning "Check the commit, tag and draft before retrying. Candidate and supporting files: $work" }
         throw

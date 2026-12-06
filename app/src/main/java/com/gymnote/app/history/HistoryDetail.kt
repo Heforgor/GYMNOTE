@@ -116,7 +116,7 @@ internal fun HistoryDetail(
                             HistoryMetric(gymString(R.string.history_cumulative_workouts), (index + 1).toString(),
                                 gymString(R.string.history_workouts_unit))
                             HistoryMetric(gymString(R.string.rating), "—", stars = workout.rating)
-                            HistoryMetric(gymString(R.string.estimated_energy_short), kcal?.fmt(0) ?: "—", if (kcal != null) "KCAL" else "")
+                            if (options.showWorkoutEnergy) HistoryMetric(gymString(R.string.estimated_energy_short), kcal?.fmt(0) ?: "—", if (kcal != null) "KCAL" else "")
                             HistoryMetric(gymString(R.string.history_total_duration), (workout.elapsedMs / 60_000).toString(),
                                 gymString(R.string.history_duration_unit))
                         }

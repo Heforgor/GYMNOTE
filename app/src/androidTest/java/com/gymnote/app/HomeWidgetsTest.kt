@@ -5,10 +5,13 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -55,7 +58,7 @@ class HomeWidgetsTest {
                 endDate = today.plusDays(6).toString()))
         }
         compose.setContent { GymRoot(db) }
-        compose.waitUntil(5_000) { exists("내 루틴") && exists("더보기") }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("내 루틴").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("이번 주").assertDoesNotExist()
         compose.onNodeWithText("빈도").performClick()
         compose.onNodeWithText("최근").performClick()
@@ -73,16 +76,16 @@ class HomeWidgetsTest {
             dao.save(Setting("home:pr", "true"))
             dao.save(Setting("home:recovery", "true"))
         }
-        compose.onNodeWithText("더보기").performClick()
-        compose.waitUntil(5_000) { exists("기준 48시간") }
+        compose.onNodeWithContentDescription("운동 검색").performTouchInput { longClick() }
+        compose.onNodeWithText("홈 위젯").performClick()
         for (label in listOf("기준 48시간", "71 kg", "102 kg")) {
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(label))
             compose.onNodeWithText(label).assertIsDisplayed()
         }
         compose.onNodeWithText("이번 주").assertDoesNotExist()
         compose.onNodeWithText("95 kg").assertDoesNotExist()
-        compose.onNodeWithTag("tab-4").performClick()
-        compose.onNodeWithText("설정").performClick()
+        compose.onNodeWithTag("tab-3").performClick()
+        compose.onNodeWithContentDescription("설정").performClick()
         compose.onNodeWithText("홈 화면").assertDoesNotExist()
         compose.onNodeWithText("기본 구성 복원").assertDoesNotExist()
         val savedWidgets = runBlocking {
@@ -92,5 +95,4 @@ class HomeWidgetsTest {
         org.junit.Assert.assertEquals("recovery,weekly,body,pr,routines,recent", runBlocking { dao.setting("homeOrder") })
     }
 
-    private fun exists(text: String): Boolean = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 }
