@@ -1,6 +1,7 @@
 package com.gymnote.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -62,7 +63,12 @@ class HomeWidgetsTest {
         compose.onNodeWithText("이번 주").assertDoesNotExist()
         compose.onNodeWithText("빈도").performClick()
         compose.onNodeWithText("최근").performClick()
-        compose.onNodeWithText("최근").assertIsDisplayed()
+        compose.waitUntil(5_000) {
+            runBlocking { dao.setting("homeRoutineSort") } == "recent" &&
+                compose.onAllNodesWithText("루틴 정렬").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNode(hasText("최근") and hasClickAction()).assertIsDisplayed()
+        compose.onNodeWithText("빈도").assertDoesNotExist()
         compose.onNodeWithText("요약").performClick()
         compose.onNodeWithText("간략").performClick()
         compose.onNodeWithText("간략").assertIsDisplayed()

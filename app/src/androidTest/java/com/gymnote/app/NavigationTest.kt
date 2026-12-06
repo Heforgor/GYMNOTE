@@ -5,6 +5,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -63,7 +65,7 @@ class NavigationTest {
         compose.setContent { GymRoot(db) }
         compose.onNodeWithTag("tab-3").performClick()
         compose.onNodeWithContentDescription("설정").performClick()
-        compose.onNodeWithText("일반").performClick()
+        compose.onNode(hasText("일반") and hasClickAction()).performClick()
         compose.onNodeWithText("언어").performClick()
         compose.onNodeWithText("English").performClick()
         compose.waitUntil(5_000) { runBlocking { db.dao().setting("language") } == "en" }
@@ -91,7 +93,7 @@ class NavigationTest {
     @Test
     fun allTabsAndPersistentTheme() {
         compose.setContent { GymRoot(db) }
-        awaitDisplayed("홈")
+        compose.onNodeWithTag("tab-0").assertIsDisplayed().assertIsSelected()
         for (index in 0..3) {
             compose.onNodeWithTag("tab-$index").performClick().assertIsSelected()
         }

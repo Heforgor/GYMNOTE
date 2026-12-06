@@ -65,6 +65,7 @@ class WorkoutFlowTest {
         compose.onNodeWithContentDescription("8").performClick()
         compose.onNodeWithContentDescription("확인").performClick()
         compose.onNodeWithContentDescription("세트 1 완료").performClick()
+        compose.onNodeWithContentDescription("뒤로").performClick()
         clickWhenShown("운동 완료")
         awaitText("1개 완료 세트를 포함해 운동을 저장하시겠습니까?")
         clickWhenShown("저장")
