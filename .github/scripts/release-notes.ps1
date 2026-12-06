@@ -41,20 +41,26 @@ function Format-ReleaseBody([string]$Changes,[string]$Version,[long]$Code,[strin
     "$Changes`n`n## $($releaseHeadings[5])`n`n- versionName: $Version`n- versionCode: $Code`n- applicationId: $Package`n`n## $($releaseHeadings[6])`n`n$Hash`n"
 }
 
+function Format-PublishedReadme([string]$Readme,[string]$Tag,[long]$Code) {
+    $pattern = '(?m)^(?<bom>\uFEFF)?정식 출시 `[0-9]+\.[0-9]+\.[0-9]+` · versionCode `[0-9]+` · \[출시 노트\]\(release-notes/v[0-9]+\.[0-9]+\.[0-9]+\.md\) · \[GitHub 릴리스\]\(https://github\.com/Heforgor/GYMNOTE/releases/tag/v[0-9]+\.[0-9]+\.[0-9]+\)(?=\r?$)'
+    $matches = [regex]::Matches($Readme,$pattern)
+    if ($matches.Count -ne 1) { throw 'Expected exactly one README release information line.' }
+
+    $line = $matches[0]
+    $version = $Tag.Substring(1)
+    $updated = $line.Groups['bom'].Value + ('정식 출시 `{0}` · versionCode `{1}` · [출시 노트](release-notes/{2}.md) · [GitHub 릴리스](https://github.com/Heforgor/GYMNOTE/releases/tag/{2})' -f $version,$Code,$Tag)
+    $Readme.Remove($line.Index,$line.Length).Insert($line.Index,$updated)
+}
+
 function Update-PublishedReleaseNotes([string]$Tag,[long]$Code) {
     $readmePath = Join-Path (Get-Location).Path 'README.md'
     $unreleasedPath = Join-Path (Get-Location).Path 'release-notes/UNRELEASED.md'
-    $readme = [IO.File]::ReadAllText($readmePath)
-    $version = $Tag.Substring(1)
-    $pattern = '(?m)^.*versionCode `[0-9]+`.*\(release-notes/v[0-9.]+\.md\).*\(https://github\.com/Heforgor/GYMNOTE/releases/tag/v[0-9.]+\)[^\r\n]*'
-    $match = [regex]::Match($readme,$pattern)
-    if (!$match.Success) { throw 'Unable to locate the README release links.' }
-    $updated = [regex]::Replace($match.Value,'(?<=release-notes/)v[0-9.]+(?=\.md)', $Tag)
-    $updated = [regex]::Replace($updated,'(?<=/releases/tag/)v[0-9.]+', $Tag)
-    $updated = [regex]::Replace($updated,'(?<=versionCode `)[0-9]+', [string]$Code)
-    $updated = [regex]::Replace($updated,'(?<=`)[0-9]+\.[0-9]+\.[0-9]+(?=`)', $version)
     if (!(Test-Path -LiteralPath "release-notes/$Tag.md" -PathType Leaf)) { throw 'Missing published release notes.' }
-    [IO.File]::WriteAllText($readmePath,$readme.Remove($match.Index,$match.Length).Insert($match.Index,$updated))
+    # Decode the bytes directly so a UTF-8 BOM is retained along with all line endings.
+    $encoding = [Text.UTF8Encoding]::new($false,$true)
+    $readme = $encoding.GetString([IO.File]::ReadAllBytes($readmePath))
+    $updated = Format-PublishedReadme $readme $Tag $Code
+    if ($updated -cne $readme) { [IO.File]::WriteAllBytes($readmePath,$encoding.GetBytes($updated)) }
     [IO.File]::WriteAllText($unreleasedPath,"# GYMNOTE $($releaseHeadings[7])`n")
     Get-ChildItem -LiteralPath 'release-notes' -File | Where-Object {
         $_.Name -match '^v[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[0-9]+)?\.md$' -and $_.Name -ne "$Tag.md"
