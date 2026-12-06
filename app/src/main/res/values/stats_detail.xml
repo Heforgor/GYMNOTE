@@ -18,7 +18,7 @@
     <string name="stats_summary_hint">운동 요약, 출석, 시간, 칼로리</string>
     <string name="stats_estimated_calories">예상 소비 열량</string>
     <string name="stats_goal_set">목표 설정하기</string>
-    <string name="stats_goal_progress">%1$s / %2$s · %3$d%%</string>
+    <string name="stats_goal_progress">%1$s / %2$s · %3$s%%</string>
     <string name="stats_previous_same">직전 같은 기간 대비</string>
     <string name="stats_select_exercise">운동 종목 선택</string>
     <string name="stats_growth_change">%1$s%% %2$s</string>

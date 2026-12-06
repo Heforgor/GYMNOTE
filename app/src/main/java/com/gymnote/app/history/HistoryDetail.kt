@@ -106,7 +106,7 @@ internal fun HistoryDetail(
             }
         }
         if (workout != null) BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val anatomyHeight = (maxWidth * d.historyDetailBodyFraction).coerceAtMost(d.historyDetailBodyMax)
+            val anatomyHeight = (this.maxWidth * d.historyDetailBodyFraction).coerceAtMost(d.historyDetailBodyMax)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = d.inset)) {
                 item {
                     WorkoutAnatomy(loads, height = anatomyHeight, gap = d.historyDetailBodyGap, showNote = false)
@@ -116,7 +116,7 @@ internal fun HistoryDetail(
                             HistoryMetric(gymString(R.string.history_cumulative_workouts), (index + 1).toString(),
                                 gymString(R.string.history_workouts_unit))
                             HistoryMetric(gymString(R.string.rating), "—", stars = workout.rating)
-                            if (options.showWorkoutEnergy) HistoryMetric(gymString(R.string.estimated_energy_short), kcal?.fmt(0) ?: "—", if (kcal != null) "KCAL" else "")
+                            if (options.showWorkoutEnergy) HistoryMetric(gymString(R.string.estimated_energy_short), kcal?.fmt() ?: "—", if (kcal != null) "KCAL" else "")
                             HistoryMetric(gymString(R.string.history_total_duration), (workout.elapsedMs / 60_000).toString(),
                                 gymString(R.string.history_duration_unit))
                         }
@@ -194,7 +194,7 @@ private fun HistoryMetricValue(value: String, unit: String) {
     val measure = rememberTextMeasurer()
     val style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val available = with(LocalDensity.current) { maxWidth.roundToPx() }
+        val available = with(LocalDensity.current) { this@BoxWithConstraints.maxWidth.roundToPx() }
         val fitted = remember(value, unit, available, measure, style) {
             var number = d.historyDetailMetricText
             fun line() = buildAnnotatedString {

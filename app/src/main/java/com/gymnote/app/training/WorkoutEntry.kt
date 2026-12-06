@@ -1,16 +1,16 @@
 package com.gymnote.app.training
 
 import com.gymnote.app.ui.exerciseName
+import com.gymnote.app.ui.MenuIcon
 import com.gymnote.app.ui.currentGymResources
 import com.gymnote.app.ui.displayName
+import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.scaleOut
 import com.gymnote.app.ui.GymMotion
 import androidx.compose.animation.core.Animatable
@@ -19,8 +19,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -68,15 +66,34 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.room.withTransaction
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private class PendingSetInput(val weight: Boolean, val amount: Long?) {
+    val saved = CompletableDeferred<Boolean>()
+    fun apply(row: WorkoutSet) = if (weight) row.copy(weightMg = amount) else row.copy(reps = amount?.toInt())
+}
+
+internal data class PendingSetChange(
+    val setIds: Set<String>,
+    val done: Boolean,
+    val preview: Workout,
+    val rest: SetRestDeadline?,
+    val trace: RestTimerTrace?,
+    val committed: Workout? = null,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WorkoutEntry(
     workout: Workout, item: WorkoutExercise, allItems: List<WorkoutExercise>, allSets: List<WorkoutSet>,
     repo: GymRepository, edits: TrainingEdits, back: () -> Unit,
     nextExercise: () -> Unit, previous: () -> Unit, selectItem: (String) -> Unit,
-    notifyPr: (String) -> Unit, add: () -> Unit, replace: () -> Unit, stop: () -> Unit
+    notifyPr: (String) -> Unit, add: () -> Unit, replace: () -> Unit, stop: () -> Unit,
+    persist: (suspend () -> Unit) -> Unit,
+    pendingSetChange: MutableState<PendingSetChange?>,
+    openStats: () -> Unit = {},
 ) {
     val options = LocalOptions.current
     val write = rememberWrite()
@@ -121,7 +138,9 @@ internal fun WorkoutEntry(
     val boot = remember(context) { deviceBootCount(context) }
     var error by remember { mutableStateOf("") }
     var directInput by rememberSaveable(current) { mutableStateOf(false) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var holdClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var lastRestTrace by remember(workout.id) { mutableStateOf<RestTimerTrace?>(null) }
+    val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     val restSeconds = options["restSeconds"]?.toIntOrNull()?.coerceIn(0, 600) ?: 60
     val restStep = restAdjustment(options["restLiveStep"], 5)
     val editable = workout.status != "PAUSED"
@@ -133,23 +152,73 @@ internal fun WorkoutEntry(
     LaunchedEffect(smart, item.exerciseId, item.weightMode) { recent = smart.recentSetGroups(item, includeIncomplete = true) }
     val field = sets.find { it.id == fieldId }
     LaunchedEffect(current) { listState.scrollToItem(0) }
-    LaunchedEffect(fieldId) {
-        val index = sets.indexOfFirst { it.id == fieldId }
-        if (index >= 0) listState.scrollToItem(index + 1)
-    }
+    val keypadField = field?.let { KeypadField(it.id, fieldWeight) }
+    val keypadViewport = rememberKeypadViewport(listState, keypadField, sets.indexOf(field) + 1)
     LaunchedEffect(showPrior, item.id, otherPlace, workout.gymId) {
         if (showPrior) prior = smart.previous(workout, item, otherPlace)
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var workoutClock by remember(workout.id) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(lifecycle, workout.id, workout.status) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            do {
+                workoutClock = System.currentTimeMillis()
+                if (workout.status != "ACTIVE") break
+                delay(1_000L.milliseconds)
+            } while (true)
+        }
+    }
+    val entryPresent = remember(current) { mutableStateOf(true) }
+    DisposableEffect(entryPresent) { onDispose { entryPresent.value = false } }
+    val pendingInputs = remember(current) { mutableMapOf<Pair<String, Boolean>, PendingSetInput>() }
+    val observedInputs by rememberUpdatedState(sets.associateBy { it.id })
+    LaunchedEffect(sets) {
+        val observed = observedInputs
+        pendingInputs.entries.removeAll { (key, input) ->
+            input.saved.isCompleted && observed[key.first]?.let { input.apply(it) == it } == true
+        }
+    }
+    var pendingChange by pendingSetChange
+    val displayedChange = pendingChange?.takeIf { workout.status == "ACTIVE" }
+    val timerWorkout = displayedChange?.let { it.committed ?: it.preview } ?: workout
+    val wallDeadline = timerWorkout.timerEndsAt
+    val monotonicDeadline = timerWorkout.timerMonotonicMs
+        ?.takeIf { displayedChange != null || (boot != null && timerWorkout.bootCount == boot) }
+    fun remainingRest(sample: RestClockSample): Long? =
+        monotonicDeadline?.minus(sample.monotonicMs)
+            ?: wallDeadline?.minus(sample.wallMs) ?: timerWorkout.timerRemainingMs
+
+    val restClock = remember(wallDeadline, monotonicDeadline) { mutableStateOf(RestClockSample.now()) }
+    val timerTrace = displayedChange?.trace ?: lastRestTrace?.takeIf {
+        it.matches(wallDeadline, timerWorkout.timerMonotonicMs)
+    }
+    val latestTimerTrace by rememberUpdatedState(timerTrace)
+    LaunchedEffect(lifecycle, wallDeadline, monotonicDeadline) {
+        if (wallDeadline == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var previousSecond: Int? = null
+            while (true) {
+                val sample = RestClockSample.now()
+                val remaining = remainingRest(sample) ?: break
+                restClock.value = sample
+                val seconds = restDisplaySeconds(remaining, running = remaining > 0L)
+                latestTimerTrace?.mark("countdown_first_sample", sample.monotonicMs)
+                if (previousSecond != null && previousSecond != seconds) {
+                    latestTimerTrace?.mark("countdown_first_change", sample.monotonicMs)
+                }
+                previousSecond = seconds
+                if (remaining <= 0L) break
+                delay(((remaining % 1_000L).takeIf { it > 0L } ?: 1_000L).milliseconds)
+            }
+        }
+    }
     val holdRunning = item.isTimedHold && workout.status == "ACTIVE" && sets.any { !it.done && it.startedAt != null }
-    LaunchedEffect(lifecycle, workout.timerEndsAt, workout.timerMonotonicMs, holdRunning) {
-        if (workout.timerEndsAt == null && !holdRunning) return@LaunchedEffect
+    LaunchedEffect(lifecycle, holdRunning) {
+        if (!holdRunning) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                now = System.currentTimeMillis()
-                val remaining = workout.restRemaining(now, SystemClock.elapsedRealtime(), boot) ?: 0L
-                if (remaining <= 0L && !holdRunning) break
-                delay((remaining % 1_000L).takeIf { it > 0L } ?: 1_000L)
+                holdClock = System.currentTimeMillis()
+                delay(1_000L.milliseconds)
             }
         }
     }
@@ -179,8 +248,34 @@ internal fun WorkoutEntry(
         if (!validSetNumber(value, weight)) return
         input = value
         selectAll = false
-        write {
-            smart.applyInput(id, unit, value, weight, changeScope)
+        val amount = if (weight) weightMg(value, unit) else value.toLongOrNull()
+        if (amount == null && value.isNotBlank()) return
+        val row = sets.firstOrNull { it.id == id } ?: return
+        val affected = when (changeScope) {
+            "all" -> sets.filterNot { it.done }
+            "next" -> sets.filter { !it.done && it.position >= row.position }
+            else -> listOf(row).filterNot {
+                it.done && (if (weight) value.isBlank() && item.weightMode != "bodyweight" else (amount ?: 0) <= 0)
+            }
+        }
+        val edit = PendingSetInput(weight, amount)
+        val keys = affected.map { it.id to weight }
+        for (key in keys) pendingInputs[key] = edit
+        val inputUnit = unit
+        persist {
+            var saved = false
+            try {
+                smart.applyInput(id, inputUnit, value, weight, changeScope)
+                saved = true
+            } finally {
+                edit.saved.complete(saved)
+                for (key in keys) {
+                    val observed = observedInputs[key.first]
+                    if (pendingInputs[key] === edit && (!saved || observed?.let { edit.apply(it) == it } == true)) {
+                        pendingInputs.remove(key)
+                    }
+                }
+            }
         }
     }
     suspend fun undoable(before: List<WorkoutSet>, message: String) {
@@ -196,13 +291,12 @@ internal fun WorkoutEntry(
         if (snapshot != null) write { undoable(snapshot, "미완료 세트를 변경했습니다.") }
     }
     fun moveField(step: Int) {
-        val available = sets
-        val index = available.indexOfFirst { it.id == fieldId }
+        val index = sets.indexOfFirst { it.id == fieldId }
         if (index < 0) return
         val offset = index * 2 + (if (fieldWeight) 0 else 1) + step
-        if (offset in 0 until available.size * 2) {
+        if (offset in 0 until sets.size * 2) {
             closeKeyboard()
-            focus(available[offset / 2], offset % 2 == 0)
+            focus(sets[offset / 2], offset % 2 == 0)
         }
     }
     suspend fun reportCompletion(moveWithinPair: Boolean = false) {
@@ -229,6 +323,70 @@ internal fun WorkoutEntry(
             selectItem(target)
         }
     }
+    fun submitSetChange(rows: List<WorkoutSet>, done: Boolean, wholeExercise: Boolean = false, afterSave: suspend () -> Unit) {
+        if (pendingChange != null || workout.status != "ACTIVE" || rows.isEmpty()) return
+        val wall = System.currentTimeMillis()
+        val monotonic = SystemClock.elapsedRealtime()
+        val trace = if (debuggable) RestTimerTrace(monotonic).apply { mark("click", monotonic) } else null
+        val ids = rows.mapTo(mutableSetOf()) { it.id }
+        if (done && fieldId in ids && !validFinalInput(input)) {
+            error = invalidNumberLabel
+            return
+        }
+        val editsToSave = pendingInputs.filterKeys { it.first in ids }
+        val last = rows.last()
+        val rest = if (done) {
+            val projected = rows.map { row ->
+                val weighted = editsToSave[row.id to true]?.apply(row) ?: row
+                editsToSave[row.id to false]?.apply(weighted) ?: weighted
+            }
+            try {
+                requireSetCompletion(item, projected, wall)
+            } catch (invalid: IllegalArgumentException) {
+                error = invalid.message ?: invalidNumberLabel
+                return
+            }
+            val unfinished = allSets.filter { !it.done && it.id !in ids }
+            val partner = item.groupId?.let { group ->
+                allItems.filter { it.groupId == group }.takeIf { it.size == 2 }?.firstOrNull { it.id != item.id }
+            }
+            setRestDeadline(effectiveRestSeconds(last.restSeconds, item.restSeconds, restSeconds), wall, monotonic,
+                hasNextSet = unfinished.isNotEmpty(),
+                waitingForPartner = unfinished.any { it.instanceId == partner?.id && it.position <= last.position })
+        } else null
+        val preview = if (done || workout.timerSetId in ids) workout.withSetRest(last.id, rest) else workout
+        trace?.deadline(preview.timerEndsAt, preview.timerMonotonicMs)
+        val request = PendingSetChange(ids, done, preview, rest, trace)
+        val wasExpanded = expandedTimer
+        lastRestTrace = trace
+        pendingChange = request
+        trace?.mark("pending_set")
+        if (rest != null && options["timerFull"] == "true") expandedTimer = true
+        persist {
+            try {
+                for (edit in editsToSave.values.toSet()) {
+                    check(edit.saved.await()) { invalidNumberLabel }
+                }
+                trace?.mark("db_transaction_requested")
+                val saved = if (wholeExercise) repo.completeExercise(item.id, restSeconds, wall, monotonic)
+                    else repo.toggleSet(last.id, restSeconds, wall, monotonic, requestedDone = done)
+                trace?.mark("db_transaction_complete")
+                trace?.deadline(saved.timerEndsAt, saved.timerMonotonicMs)
+                if (pendingChange === request) {
+                    pendingChange = request.copy(committed = saved)
+                    if (rest != null && saved.timerEndsAt == null) expandedTimer = wasExpanded
+                }
+            } finally {
+                if (pendingChange === request) {
+                    pendingChange = null
+                    if (lastRestTrace === trace) lastRestTrace = null
+                    trace?.mark("pending_cleared_rollback")
+                    if (rest != null) expandedTimer = wasExpanded
+                }
+            }
+            if (entryPresent.value) afterSave()
+        }
+    }
     fun remove(row: WorkoutSet) = write {
         if (edits.deleteSet(row.id) != null && fieldId == row.id) {
             fieldId = null
@@ -246,46 +404,55 @@ internal fun WorkoutEntry(
         val r = set.reps ?: return@mapNotNull null
         FitnessMath.oneRm(w.toDouble(), r, options["formula"] ?: "Epley")?.toLong()
     }.maxOrNull() }
-    val restMs = workout.restRemaining(now, SystemClock.elapsedRealtime(), boot)
-    val expired = workout.timerEndsAt != null && restMs != null && restMs <= 0L
-    val ready = restReady(workout, options[REST_NOTICE_MARKER])
+    val ready = displayedChange == null && restReady(workout, options[REST_NOTICE_MARKER])
     LaunchedEffect(ready) {
         if (ready && options["timerMinimize"] != "false") expandedTimer = false
     }
-    LaunchedEffect(workout.timerSetId, options["timerFull"]) {
-        if (workout.timerEndsAt != null && options["timerFull"] == "true" && !expired) expandedTimer = true
+    LaunchedEffect(timerWorkout.timerSetId, options["timerFull"]) {
+        if (wallDeadline != null && options["timerFull"] == "true" &&
+            (remainingRest(RestClockSample.now()) ?: 0L) > 0L) expandedTimer = true
     }
     val d = WorkoutEntryDesign
     val type = MaterialTheme.typography
-    val configuredRest = (sets.firstOrNull { !it.done }?.restSeconds ?: item.restSeconds ?: restSeconds) * 1_000L
-    val storedRest = restBudget(workout, options[REST_BUDGET])
+    val configuredRest = effectiveRestSeconds(sets.firstOrNull { !it.done }?.restSeconds, item.restSeconds, restSeconds) * 1_000L
+    val timerSet = allSets.firstOrNull { it.id == timerWorkout.timerSetId }
+    val timerHasTime = wallDeadline != null || timerWorkout.timerRemainingMs != null
+    val completedWithoutRest = displayedChange?.done == true && !timerHasTime
+    val storedRest = restBudget(workout, options[REST_BUDGET]).takeIf {
+        !completedWithoutRest && (timerSet == null || timerSet.instanceId == current || timerHasTime)
+    }
     val defaultRest = storedRest ?: configuredRest
-    val visibleRest = restMs?.coerceAtLeast(0L) ?: defaultRest
-    val running = workout.timerEndsAt != null && !expired
     val showVolume = options["showVolume"] != "false"
     val previousVolume = remember(recent) {
         recent.firstOrNull()?.sets?.filter { it.done }?.sumOf { (it.weightMg ?: 0L) * (it.reps ?: 0).toDouble() }
     }
     var timerSettings by rememberSaveable { mutableStateOf(false) }
-    var selectedPreset by rememberSaveable(workout.id, workout.timerSetId) { mutableStateOf<Int?>(null) }
-    val timerSet = allSets.firstOrNull { it.id == workout.timerSetId }
-    val initialSeconds = timerSet?.restSeconds ?: allItems.firstOrNull { it.id == timerSet?.instanceId }?.restSeconds ?: restSeconds
-    val initialBudget = if (restMs == null || timerSet == null) defaultRest else initialSeconds * 1_000L
-    val ringDuration = if (expired || ready) visibleRest.coerceAtLeast(1L)
-        else maxOf(storedRest ?: initialBudget, visibleRest, 1L)
-    val secondCount = ((visibleRest + 999) / 1_000).toInt()
-    val timerActions = EntryTimerActions(running, workout.status == "ACTIVE",
-        restMs != null || workout.status == "ACTIVE", restStep,
+    val initialSeconds = effectiveRestSeconds(timerSet?.restSeconds,
+        allItems.firstOrNull { it.id == timerSet?.instanceId }?.restSeconds, restSeconds)
+    val initialBudget = if (!timerHasTime || timerSet == null) defaultRest else initialSeconds * 1_000L
+    val budget = displayedChange?.rest?.takeIf { it.monotonicMs == monotonicDeadline }?.durationMs
+        ?: storedRest ?: initialBudget
+    val restDisplay = remember(restClock, wallDeadline, monotonicDeadline, timerWorkout.timerRemainingMs, defaultRest, budget, ready) {
+        derivedStateOf {
+            restTimerDisplay(wallDeadline != null, remainingRest(restClock.value), defaultRest, budget, ready)
+        }
+    }
+    val timerSource = when {
+        displayedChange?.committed != null -> "committed"
+        displayedChange != null -> "pending"
+        else -> "room"
+    }
+    val timerActions = EntryTimerActions(workout.status == "ACTIVE", timerHasTime || workout.status == "ACTIVE",
+        pendingChange != null, restStep,
         adjust = { seconds -> write {
             edits.timer(workout.id, "adjustRest", seconds * 1_000L, boot, defaultRest)
-            selectedPreset = null
         } },
         playPause = { write {
+            val running = wallDeadline != null && (remainingRest(RestClockSample.now()) ?: 0L) > 0
             edits.timer(workout.id, if (running) "pause" else "startRest", defaultRest, boot)
         } },
         stop = { write {
             edits.timer(workout.id, "stop", currentBoot = boot)
-            selectedPreset = null
         } })
     val exerciseIndex = allItems.indexOfFirst { it.id == current }.coerceAtLeast(0)
     Surface(color = d.background, contentColor = d.text) {
@@ -314,12 +481,14 @@ internal fun WorkoutEntry(
                 },
             )
         }) {
-            EntryHeader(if (isLive) elapsed(workout.elapsed(now, SystemClock.elapsedRealtime(), boot)) else workout.title,
+            EntryHeader(if (isLive) elapsed(workout.elapsed(workoutClock, SystemClock.elapsedRealtime(), boot)) else workout.title,
                 exerciseIndex, allItems.size, workout.status == "PAUSED", back) { showMenu = true }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().graphicsLayer { translationX = slide.value * size.width }, state = listState,
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().then(keypadViewport.measure())
+            .graphicsLayer { translationX = slide.value * size.width }, state = listState,
             contentPadding = PaddingValues(horizontal = d.inset, vertical = d.headingGap)) {
             item {
-                if (fieldId == null) {
+                // Hiding the visual while editing must not move the set rows above the keypad.
+                Box(if (fieldId == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }) {
                     if (showDemo && demonstration != null) ExerciseStill(demonstration,
                         Modifier.fillMaxWidth().height(d.mediaHeight).padding(bottom = d.mediaGap))
                     else if (options["showMedia"] != "false") {
@@ -380,9 +549,9 @@ internal fun WorkoutEntry(
             }
             items(sets, key = { it.id }) { row ->
                 val selected = row.id == fieldId
-                EntrySetSwipe(editable, { remove(row) }, Modifier.animateItem(
-                    fadeInSpec = tween(GymMotion.sets), placementSpec = tween(GymMotion.sets), fadeOutSpec = tween(GymMotion.sets))) {
-                    Column(Modifier.fillMaxWidth().background(d.background).padding(bottom = d.cellRowGap)) {
+                Column(Modifier.fillMaxWidth().animateItem(
+                    fadeInSpec = tween(GymMotion.sets), placementSpec = tween(GymMotion.sets), fadeOutSpec = tween(GymMotion.sets))
+                    .background(d.background).padding(bottom = d.cellRowGap)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(d.cellGap)) {
                             val corner = RoundedCornerShape(d.cellCorner)
@@ -399,18 +568,20 @@ internal fun WorkoutEntry(
                             }
                             if (item.isTimedHold) {
                                 Spacer(Modifier.weight(d.inputWeight))
-                                val duration = row.holdMillis(now)?.let(::elapsed).orEmpty()
+                                val duration = row.holdMillis(holdClock)?.let(::elapsed).orEmpty()
                                 Text(duration.ifBlank { "—" }, Modifier.weight(d.inputWeight), textAlign = TextAlign.Center,
                                     color = d.text, style = type.titleMedium)
                             } else {
                             SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit),
                                 gymString(R.string.set_weight_description, setNumber, unit),
                                 selected && fieldWeight, editable, { focus(row, true) },
-                                { bulkDialog = row to true }, Modifier.weight(d.inputWeight))
+                                { bulkDialog = row to true }, Modifier.weight(d.inputWeight).then(
+                                    if (selected && fieldWeight) keypadViewport.measureField(KeypadField(row.id, true)) else Modifier))
                             SetCell(if (selected && !fieldWeight) input else row.reps?.toString().orEmpty(),
                                 gymString(R.string.set_reps_description, setNumber),
                                 selected && !fieldWeight, editable, { focus(row, false) },
-                                { bulkDialog = row to false }, Modifier.weight(d.inputWeight))
+                                { bulkDialog = row to false }, Modifier.weight(d.inputWeight).then(
+                                    if (selected && !fieldWeight) keypadViewport.measureField(KeypadField(row.id, false)) else Modifier))
                             }
                             if (isLive && item.isTimedHold && !row.done && row.startedAt == null) {
                                 val start = gymString(R.string.next_set_start)
@@ -418,11 +589,14 @@ internal fun WorkoutEntry(
                                     enabled = workout.status == "ACTIVE" && !holdRunning, modifier = Modifier.weight(d.doneWeight)) {
                                     EntryMark("play", d.accent, Modifier.size(d.setMenuIcon).semantics { contentDescription = start })
                                 }
-                            } else if (isLive) SetDoneCell(row.done, editable, completion, Modifier.weight(d.doneWeight)) {
-                                write {
-                                    repo.toggleSet(row.id, restSeconds)
-                                    if (fieldId == row.id) closeKeyboard()
-                                    if (!row.done) reportCompletion(moveWithinPair = options["autoNext"] != "false")
+                            } else if (isLive) {
+                                val change = pendingChange?.takeIf { row.id in it.setIds }
+                                SetDoneCell(change?.done ?: row.done, editable && pendingChange == null, completion,
+                                    Modifier.weight(d.doneWeight)) {
+                                    submitSetChange(listOf(row), !row.done) {
+                                        if (fieldId == row.id) closeKeyboard()
+                                        if (!row.done) reportCompletion(moveWithinPair = options["autoNext"] != "false")
+                                    }
                                 }
                             } else Spacer(Modifier.weight(d.doneWeight))
                             IconButton(onClick = { setMenu = row }, enabled = editable, modifier = Modifier.width(d.menuWidth)) {
@@ -431,12 +605,11 @@ internal fun WorkoutEntry(
                         }
                         if (details) EntrySetSummary(row, item.restSeconds ?: restSeconds, editable,
                             edit = { detailSet = row.id to it })
-                    }
                 }
             }
             item {
                 val pending = sets.filterNot { it.done }
-                val canComplete = workout.status == "ACTIVE" && pending.isNotEmpty() &&
+                val canComplete = pendingChange == null && workout.status == "ACTIVE" && pending.isNotEmpty() &&
                     (!item.isTimedHold || pending.singleOrNull()?.startedAt != null)
                 Row(Modifier.fillMaxWidth()) {
                     EntryAction(gymString(R.string.entry_add_set), "plus", d.accent, editable,
@@ -446,16 +619,14 @@ internal fun WorkoutEntry(
                 }
                 Row(Modifier.fillMaxWidth()) {
                     EntryAction(gymString(R.string.entry_complete_sets), "doubleCheck", d.green, canComplete, {
-                        write {
-                            repo.completeExercise(current, restSeconds)
+                        submitSetChange(pending, done = true, wholeExercise = true) {
                             closeKeyboard()
                             reportCompletion()
                         }
                     }, Modifier.weight(1f))
                     EntryAction(gymString(R.string.entry_complete_exercise), "check", d.text,
-                        workout.status == "ACTIVE" && sets.isNotEmpty() && (pending.isEmpty() || canComplete), {
-                            if (sets.any { !it.done }) write {
-                                repo.completeExercise(current, restSeconds)
+                        pendingChange == null && workout.status == "ACTIVE" && sets.isNotEmpty() && (pending.isEmpty() || canComplete), {
+                            if (pending.isNotEmpty()) submitSetChange(pending, done = true, wholeExercise = true) {
                                 closeKeyboard()
                                 reportCompletion()
                                 back()
@@ -519,6 +690,11 @@ internal fun WorkoutEntry(
                     }
                 }
                 EntryRecentRecords(recent, unit, workout.status == "ACTIVE") { replaceSets = it }
+                TextButton(onClick = openStats) {
+                    MenuIcon("chart", d.accent, Modifier.size(d.icon))
+                    Spacer(Modifier.width(d.cellGap))
+                    Text(gymString(R.string.stats_exercise_detail))
+                }
             }
         }
         }
@@ -529,15 +705,10 @@ internal fun WorkoutEntry(
             }
         }
         if (isLive) {
-            EntryRestBar(secondCount, { expandedTimer = true }, timerActions)
+            EntryRestBar(restDisplay, timerWorkout.timerSetId, { expandedTimer = true }, timerActions, timerTrace, timerSource)
         }
         val step = options["stepMg:${item.exerciseId}"]?.toLongOrNull()
-        AnimatedVisibility(field != null,
-            enter = slideInVertically(tween(GymMotion.keypad)) { it } +
-                expandVertically(tween(GymMotion.keypad), expandFrom = Alignment.Bottom, clip = false),
-            exit = slideOutVertically(tween(GymMotion.keypad)) { it } +
-                shrinkVertically(tween(GymMotion.keypad), shrinkTowards = Alignment.Bottom, clip = false),
-        ) {
+        AnimatedWorkoutKeypad(keypadViewport) {
             WorkoutKeypad(
                 fieldWeight, options, keyAmounts(options, fieldWeight, displayWeight(step, unit).toDoubleOrNull()),
                 digit = { character -> update(if (selectAll) character else input + character) },
@@ -547,7 +718,9 @@ internal fun WorkoutEntry(
                     update((currentValue + amount.toBigDecimal()).max(java.math.BigDecimal.ZERO).stripTrailingZeros().toPlainString())
                 },
                 move = ::moveField, confirm = {
-                    if (!validFinalInput(input)) error = invalidNumberLabel else closeKeyboard()
+                    if (!validFinalInput(input)) error = invalidNumberLabel
+                    else if (!fieldWeight && sets.lastOrNull()?.id == fieldId) closeKeyboard()
+                    else moveField(1)
                 }
             )
         }
@@ -651,22 +824,19 @@ internal fun WorkoutEntry(
         }
     }
     ExpandedEntryRestTimer(
-        expandedTimer && isLive, secondCount, visibleRest, ringDuration,
-        workout.timerEndsAt, workout.timerMonotonicMs?.takeIf { boot != null && workout.bootCount == boot },
-        selectedPreset, timerActions,
+        expandedTimer && isLive, restDisplay,
+        wallDeadline, monotonicDeadline, timerWorkout.timerSetId,
+        item.restSeconds, timerActions, timerTrace, timerSource,
         close = { expandedTimer = false; timerSettings = false },
         settings = { timerSettings = true },
         preset = { seconds ->
-            selectedPreset = seconds
-            if (seconds != null) write {
-                edits.timer(workout.id, "set", seconds * 1_000L, boot)
-            }
+            write { edits.setExerciseRest(item.id, seconds ?: 0, restSeconds, boot) }
         }
     )
-    if (timerSettings && expandedTimer && isLive) RestSetting(gymString(R.string.rest_time), restSeconds,
+    if (timerSettings && expandedTimer && isLive) RestSetting(gymString(R.string.rest_time), item.restSeconds,
         { timerSettings = false }) { value ->
         write {
-            repo.dao.save(Setting("restSeconds", (value ?: 60).toString()))
+            edits.setExerciseRest(item.id, value, restSeconds, boot)
             timerSettings = false
         }
     }
@@ -712,7 +882,7 @@ internal fun WorkoutEntry(
     detailSet?.let { (id, mode) ->
         val row = sets.find { it.id == id }
         if (mode == "exerciseRest") RestSetting("운동별 휴식 시간", item.restSeconds, { detailSet = null }) { value ->
-            write { edits.changeExercise(item.id) { it.copy(restSeconds = value) }; detailSet = null }
+            write { edits.setExerciseRest(item.id, value, restSeconds, boot); detailSet = null }
         } else if (row != null) SetDetails(row, mode, options["useRir"] == "true", item.restSeconds ?: restSeconds,
             { detailSet = null }) { edit ->
             write {
@@ -725,20 +895,7 @@ internal fun WorkoutEntry(
 }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun EntrySetSwipe(
-    enabled: Boolean, remove: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit,
-) {
-    val canRemove by rememberUpdatedState(enabled)
-    val onRemove by rememberUpdatedState(remove)
-    val dismissal = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
-        if (value == SwipeToDismissBoxValue.EndToStart && canRemove) onRemove()
-        false
-    })
-    SwipeToDismissBox(dismissal, backgroundContent = {}, modifier = modifier,
-        enableDismissFromStartToEnd = false, enableDismissFromEndToStart = enabled, content = content)
-}
+
 
 @Composable
 internal fun EntryPinnedNotes(notes: List<Note>) {
@@ -763,7 +920,7 @@ internal fun EntrySetSummary(
     val d = WorkoutEntryDesign
     Row(Modifier.fillMaxWidth().heightIn(min = d.detailHeight),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        val grip = row.grip?.let { optionLabel(it) }.orEmpty()
+        val grip = optionLabel(row.grip)
         val gripLabel = gymString(R.string.grip_type_label)
         Row(Modifier.heightIn(min = d.detailHeight).clickable(enabled = editable, role = Role.Button) {
             edit("grip")
@@ -800,7 +957,7 @@ internal fun EntrySetMenu(
     val title = gymString(R.string.entry_set_sheet_title, exercise, number, weight.ifBlank { "—" }, unit, reps.ifBlank { "—" })
     EntryOptionSheet(title, close) {
         EntryOptionRow("dumbbell", gymString(R.string.set_type_label), optionLabel(row.type)) { edit("type") }
-        EntryOptionRow("hand", gymString(R.string.grip_type_label), row.grip?.let { optionLabel(it) }.orEmpty()) { edit("grip") }
+        EntryOptionRow("hand", gymString(R.string.grip_type_label), optionLabel(row.grip)) { edit("grip") }
         val exertion = row.rpe?.let { labelAmount(if (rir) 10 - it else it) }.orEmpty()
         EntryOptionRow("rpe", if (rir) "RIR" else gymString(R.string.entry_rpe_label), exertion) { edit("rpe") }
         val targetRest = gymString(R.string.duration_seconds, (row.restSeconds ?: effectiveRest).toString())
@@ -818,7 +975,7 @@ internal fun EntrySetMenu(
 internal fun SetCell(
     value: String, label: String, selected: Boolean, enabled: Boolean,
     click: () -> Unit, longClick: (() -> Unit)?, modifier: Modifier,
-    fontSize: TextUnit = WorkoutEntryDesign.cellText
+    fontSize: TextUnit = WorkoutEntryDesign.cellText,
 ) {
     val d = WorkoutEntryDesign
     val empty = gymString(R.string.set_empty_description)

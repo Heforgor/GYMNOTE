@@ -1,6 +1,21 @@
 package com.gymnote.app.training
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListState
+import com.gymnote.app.ui.GymMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -27,6 +42,84 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymnote.app.R
 import com.gymnote.app.ui.currentGymResources
+
+internal data class KeypadField(val setId: String, val weight: Boolean)
+
+internal data class KeypadVerticalBounds(val top: Float, val bottom: Float)
+
+internal fun keypadRevealDistance(field: KeypadVerticalBounds, viewport: KeypadVerticalBounds): Float = when {
+    field.top >= viewport.top && field.bottom <= viewport.bottom -> 0f
+    field.bottom > viewport.bottom -> field.bottom - viewport.bottom
+    else -> field.top - viewport.top
+}
+
+private fun LayoutCoordinates.verticalBounds(): KeypadVerticalBounds {
+    val top = positionInRoot().y
+    return KeypadVerticalBounds(top, top + size.height)
+}
+
+internal class KeypadViewport {
+    val visibility = MutableTransitionState(false)
+    var bounds by mutableStateOf<KeypadVerticalBounds?>(null)
+        private set
+    private var activeField: KeypadField? = null
+    private var measuredField by mutableStateOf<KeypadVerticalBounds?>(null)
+
+    fun select(field: KeypadField?) {
+        if (activeField != field) {
+            activeField = field
+            measuredField = null
+        }
+        visibility.targetState = field != null
+    }
+
+    fun measure() = Modifier.onGloballyPositioned { bounds = it.verticalBounds() }
+
+    fun measureField(field: KeypadField) = Modifier.onGloballyPositioned {
+        if (activeField == field) measuredField = it.verticalBounds()
+    }
+
+    fun boundsOf(field: KeypadField) = measuredField?.takeIf { activeField == field }
+}
+
+@Composable
+internal fun rememberKeypadViewport(list: LazyListState, field: KeypadField?, itemIndex: Int): KeypadViewport {
+    val viewport = remember(list) { KeypadViewport() }
+    SideEffect { viewport.select(field) }
+    LaunchedEffect(list, field, itemIndex) {
+        if (field == null || itemIndex < 0) return@LaunchedEffect
+        snapshotFlow { viewport.visibility.currentState && viewport.visibility.targetState && viewport.visibility.isIdle }
+            .first { it }
+        // Measure the final list viewport, which excludes the keypad and any fixed controls.
+        withFrameNanos { }
+        val layout = list.layoutInfo
+        val visible = layout.visibleItemsInfo
+        if (visible.none { it.index == itemIndex }) {
+            // A lazy item outside the viewport has no coordinates. Bring only its leading edge into view.
+            val bottomOffset = if (itemIndex > (visible.lastOrNull()?.index ?: -1))
+                (layout.viewportEndOffset - layout.afterContentPadding - 1).coerceAtLeast(0) else 0
+            list.scrollToItem(itemIndex, -bottomOffset)
+            withFrameNanos { }
+        }
+        val distance = snapshotFlow {
+            val fieldBounds = viewport.boundsOf(field)
+            val viewportBounds = viewport.bounds
+            if (fieldBounds != null && viewportBounds != null) keypadRevealDistance(fieldBounds, viewportBounds) else null
+        }.filterNotNull().first()
+        if (distance != 0f) list.scrollBy(distance)
+    }
+    return viewport
+}
+
+@Composable
+internal fun AnimatedWorkoutKeypad(viewport: KeypadViewport, content: @Composable () -> Unit) {
+    AnimatedVisibility(visibleState = viewport.visibility,
+        enter = slideInVertically(tween(GymMotion.keypad)) { it } +
+            expandVertically(tween(GymMotion.keypad), expandFrom = Alignment.Bottom, clip = false),
+        exit = slideOutVertically(tween(GymMotion.keypad)) { it } +
+            shrinkVertically(tween(GymMotion.keypad), shrinkTowards = Alignment.Bottom, clip = false),
+    ) { content() }
+}
 
 internal data class KeyAmounts(val small: Double, val large: Double)
 
@@ -126,7 +219,7 @@ private fun RowWithConstraints(
     content: @Composable (Key, Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = (maxWidth - gap * 4) / 5
+        val width = (this.maxWidth - gap * 4) / 5
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             keys.forEach { key ->
                 content(key, Modifier.width(width * key.span + gap * (key.span - 1f)).height(height))

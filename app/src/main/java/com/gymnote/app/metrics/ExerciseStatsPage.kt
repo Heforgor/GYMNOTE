@@ -56,7 +56,9 @@ private enum class ExerciseValue(val label: Int) {
 }
 
 @Composable
-internal fun ExerciseStatsPage(db: GymDatabase, back: () -> Unit, onEnterWeight: (String) -> Unit) {
+internal fun ExerciseStatsPage(
+    db: GymDatabase, back: () -> Unit, onEnterWeight: (String) -> Unit, initialExerciseId: String? = null,
+) {
     val data = rememberDetailData(db, includeUsage = true)
     val catalog by remember(db) { db.dao().exercises() }.collectAsStateWithLifecycle(emptyList())
     val settings by remember(db) { db.dao().settings() }.collectAsStateWithLifecycle(emptyList())
@@ -67,8 +69,8 @@ internal fun ExerciseStatsPage(db: GymDatabase, back: () -> Unit, onEnterWeight:
         eligible.maxWithOrNull(compareBy<String> { data.usage.getValue(it).first }
             .thenBy { data.usage.getValue(it).second }.thenByDescending { it })
     }
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
-    val exerciseId = (chosen ?: data.prefs["statsLastExercise"])?.takeIf { it in eligible } ?: firstExercise
+    var chosen by rememberSaveable(initialExerciseId) { mutableStateOf(initialExerciseId) }
+    val exerciseId = (chosen ?: data.prefs["statsLastExercise"])?.takeIf { it == initialExerciseId || it in eligible } ?: firstExercise
     val write = WriteAction()
     var picking by rememberSaveable { mutableStateOf(false) }
     var selectedHistory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -192,7 +194,7 @@ internal fun ExerciseStatsPage(db: GymDatabase, back: () -> Unit, onEnterWeight:
                 }
                 MeasurementChart(points, d.lime, trendUnit)
                 rows.mapNotNull { it.set.rpe }.takeIf { it.isNotEmpty() }?.let { values ->
-                    LineItem(gymString(R.string.avg_rpe), values.average().fmt(1))
+                    LineItem(gymString(R.string.avg_rpe), values.average().fmt())
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(d.detailGap)) {

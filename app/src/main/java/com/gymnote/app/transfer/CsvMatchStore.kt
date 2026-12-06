@@ -33,6 +33,8 @@ internal data class CsvMatch(
 
 internal fun gymnoteMappingKey(exerciseId: String) = "csv:gymnote:exercise:$exerciseId"
 
+internal fun Exercise.isExactCsvCardio(sourceId: String) = isCardio && id == canonicalExerciseId(sourceId)
+
 private fun csvMatchKind(value: String?) = CsvMatchKind.entries.find { it.name == value?.substringBefore('\n') }
 
 // Explicit CSV connections are separate from searchable catalogue aliases.
@@ -61,7 +63,8 @@ private val defaultCsvExerciseIds = (mapOf(
 ) + reviewedCsvTargets).mapKeys { (name, _) -> exerciseCsvNameKey(name) }
 
 internal class CsvExerciseMatcher(exercises: List<Exercise>, private val settings: Map<String, String>) {
-    private val active = exercises.filter { it.deletedAt == null }.associateBy { it.id }
+    private val byId = exercises.associateBy { it.id }
+    private val active = byId.filterValues { it.deletedAt == null }
     private val provisionalIds = buildSet {
         for ((key, value) in settings) {
             if (key.startsWith(provisionalPrefix)) add(key.removePrefix(provisionalPrefix))
@@ -92,8 +95,12 @@ internal class CsvExerciseMatcher(exercises: List<Exercise>, private val setting
             ?: defaultMatch(name)
             ?: fleekIndex.automatic(name)
 
+    fun exactGymnoteCardio(sourceId: String): Exercise? =
+        byId[canonicalExerciseId(sourceId)]?.takeIf { it.isExactCsvCardio(sourceId) }
+
     fun gymnote(item: WorkoutExercise): Exercise? =
-        confirmed(gymnoteMappingKey(item.exerciseId))?.takeUnless { it.isCardio }
+        exactGymnoteCardio(item.exerciseId)
+            ?: confirmed(gymnoteMappingKey(item.exerciseId))?.takeUnless { it.isCardio }
             ?: exercise(item.exerciseId)?.takeUnless { it.isCardio }
             ?: defaultMatch(item.nameKo)?.takeIf { !it.isCardio && it.weightMode == item.weightMode }
             ?: strengthIndexes[item.weightMode]?.automatic(item.nameKo)

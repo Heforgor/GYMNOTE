@@ -8,9 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.ui.MenuCard
@@ -96,7 +94,7 @@ internal fun GoalSummary(db: GymDatabase, compact: Boolean, statsLayout: Boolean
         if (statsLayout) DetailCard(Modifier.fillMaxWidth()) {
             Text(label, color = StatsDesign.text, fontSize = StatsDesign.body, fontWeight = FontWeight.Bold)
             Text(gymString(R.string.stats_goal_progress, number?.fmt() ?: "—", goal.target.fmt(),
-                (ratio * 100).roundToInt()), color = StatsDesign.muted,
+                (ratio * 100.0).fmt()), color = StatsDesign.muted,
                 fontSize = StatsDesign.axis, fontWeight = FontWeight.SemiBold)
             if (met) Text(gymString(R.string.goal_met), color = StatsDesign.lime, fontSize = StatsDesign.axis)
             LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth(),

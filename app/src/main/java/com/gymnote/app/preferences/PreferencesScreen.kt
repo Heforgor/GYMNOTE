@@ -1,6 +1,8 @@
 package com.gymnote.app.preferences
 
 import android.Manifest
+import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
@@ -21,6 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.gymnote.app.R
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.ui.MenuAction
@@ -84,6 +88,10 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
     }
     fun save(key: String, value: String) = write { dao.save(Setting(key, value)) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    var exactRestAlarmAllowed by remember { mutableStateOf(SessionNotifications.canScheduleExactRestAlarm(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        exactRestAlarmAllowed = SessionNotifications.canScheduleExactRestAlarm(context)
+    }
     val font = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) write {
             val name = copyFont(context, uri)
@@ -166,6 +174,14 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                         }
                     }
                     PrefToggle(gymString(R.string.rest_notifications), enabled(options, "timerEndSound"), { save("timerEndSound", it.toString()) })
+                    if (Build.VERSION.SDK_INT >= 31 && !exactRestAlarmAllowed) {
+                        PrefAction(gymString(R.string.exact_rest_alarm), gymString(R.string.alarms_and_reminders)) {
+                            write {
+                                context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    Uri.fromParts("package", context.packageName, null)))
+                            }
+                        }
+                    }
                     PrefToggle(gymString(R.string.end_vibration), enabled(options, "timerVibration"), { save("timerVibration", it.toString()) })
                 }
                 "운동·루틴" -> {
@@ -311,7 +327,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         if (picker == BODY_REMINDER_INTERVAL) {
             Options(title, { picker = "" }) {
                 choices.forEach { (value, label) ->
-                    PrefAction(label, if (selected == value) gymString(R.string.selected) else "") { choose(value) }
+                    PrefAction(label, if (selected == value) gymString(R.string.gym_selected) else "") { choose(value) }
                 }
             }
         } else if (picker in listOf("font", "accent")) {

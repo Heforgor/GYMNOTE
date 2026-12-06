@@ -304,9 +304,9 @@ fun TransferScreen(db: GymDatabase) {
 private fun CsvPreview(rows: List<CsvTransfer.Row>, exercises: List<Exercise>, settings: Map<String, String>, busy: Boolean, close: () -> Unit,
     confirm: (Map<String, String>, Set<String>) -> Unit) {
     val strength = remember(exercises) { exercises.filter { it.deletedAt == null && !it.isCardio } }
-    val known = remember(strength) { strength.associateBy { it.id } }
+    val known = remember(exercises) { exercises.associateBy { it.id } }
     val missing = rows.map { it.item }.distinctBy { it.exerciseId }
-    val matcher = remember(strength, settings) { CsvExerciseMatcher(strength, settings) }
+    val matcher = remember(exercises, settings) { CsvExerciseMatcher(exercises, settings) }
     val automatic = remember(missing, matcher) {
         missing.mapNotNull { source -> matcher.gymnote(source)?.let { source.exerciseId to it.id } }.toMap()
     }

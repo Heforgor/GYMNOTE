@@ -1,5 +1,7 @@
 package com.gymnote.app.training
 
+import com.gymnote.app.metrics.fmt
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -56,7 +58,7 @@ internal fun PriorPanel(
             val before = previous.sets.sumOf { (it.weightMg ?: 0) * (it.reps ?: 0).toDouble() }
             val current = comparison.sumOf { (it.weightMg ?: 0) * (it.reps ?: 0).toDouble() }
             if (before > 0 && comparison.isNotEmpty()) {
-                Text("이전 대비 완료 볼륨 ${"%.1f".format(java.util.Locale.KOREAN, (current / before - 1) * 100)}%",
+                Text("이전 대비 완료 볼륨 ${((current / before - 1) * 100).fmt()}%",
                     style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = apply) { Text(gymString(R.string.use_previous)) }

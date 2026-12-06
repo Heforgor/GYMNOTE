@@ -27,6 +27,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
+import com.gymnote.app.metrics.ExerciseStatsPage
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -123,6 +124,23 @@ fun TrainingScreen(
         rows.filter { it.instanceId in ids }
     }
     val item = sessionItems.find { it.id == itemId }
+    val pendingSetChange = remember(workoutId) { mutableStateOf<PendingSetChange?>(null) }
+    LaunchedEffect(pendingSetChange, selected, sessionSets) {
+        val observed = selected ?: return@LaunchedEffect
+        snapshotFlow { pendingSetChange.value }.collect { request ->
+            val saved = request?.committed ?: return@collect
+            val rowsObserved = request.setIds.all { id -> sessionSets.firstOrNull { it.id == id }?.done == request.done }
+            val alreadyExpired = observed.timerSetId == saved.timerSetId && observed.timerEndsAt == null &&
+                saved.timerMonotonicMs?.let { it <= SystemClock.elapsedRealtime() } == true
+            if (rowsObserved && (observed.hasSameRest(saved) || observed.updatedAt > saved.updatedAt || alreadyExpired)) {
+                request.trace?.mark("room_flow_observed")
+                if (pendingSetChange.value === request) {
+                    pendingSetChange.value = null
+                    request.trace?.mark("pending_cleared")
+                }
+            }
+        }
+    }
 
     LaunchedEffect(page) { onFocusChange(page != "home") }
     fun back() {
@@ -221,9 +239,12 @@ fun TrainingScreen(
                         page = "overview"
                     }
                 })
-                "pick-overview" -> ExercisePicker(db, ::back, onAdd = { ids ->
-                    workoutId?.let { id -> write { repo.addExercises(id, ids); page = returnPage } }
-                })
+                "pick-overview" -> {
+                    val freeWorkout = selected != null && selected.routineId == null && selected.status != "ROUTINE"
+                    ExercisePicker(db, ::back, allowCardioSelection = freeWorkout, onAdd = { ids ->
+                        workoutId?.let { id -> write { repo.addExercises(id, ids, allowCardio = freeWorkout); page = returnPage } }
+                    })
+                }
                 "replace-exercise" -> ExercisePicker(db, ::back, single = true, onAdd = { ids ->
                     sessionItems.find { it.id == replacingId }?.let { item ->
                         write {
@@ -283,22 +304,35 @@ fun TrainingScreen(
                 }
                 "sets" -> if (selected != null && item != null) {
                     val current = item
-                    WorkoutEntry(
-                        selected, current, sessionItems, sessionSets, repo, edits, ::back,
-                        nextExercise = {
-                            val index = sessionItems.indexOfFirst { it.id == current.id }
-                            val next = sessionItems.getOrNull(index + 1)
-                            if (next == null) page = "overview" else selectItem(next)
-                        },
-                        previous = {
-                            sessionItems.getOrNull(sessionItems.indexOfFirst { it.id == current.id } - 1)?.let(::selectItem)
-                        },
-                        selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
-                        notifyPr = { prBanner = it },
-                        add = { returnPage = "sets"; page = "pick-overview" },
-                        replace = { replacingId = current.id; returnPage = "sets"; page = "replace-exercise" },
-                        stop = { stopRequest = WorkoutStopRequest(selected.id) }
-                    )
+                    var showExerciseStats by rememberSaveable(current.id) { mutableStateOf(false) }
+                    Box(Modifier.fillMaxSize()) {
+                        WorkoutEntry(
+                            selected, current, sessionItems, sessionSets, repo, edits, ::back,
+                            nextExercise = {
+                                val index = sessionItems.indexOfFirst { it.id == current.id }
+                                val next = sessionItems.getOrNull(index + 1)
+                                if (next == null) page = "overview" else selectItem(next)
+                            },
+                            previous = {
+                                sessionItems.getOrNull(sessionItems.indexOfFirst { it.id == current.id } - 1)?.let(::selectItem)
+                            },
+                            selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
+                            notifyPr = { prBanner = it },
+                            add = { returnPage = "sets"; page = "pick-overview" },
+                            replace = { replacingId = current.id; returnPage = "sets"; page = "replace-exercise" },
+                            stop = { stopRequest = WorkoutStopRequest(selected.id) },
+                            persist = write,
+                            pendingSetChange = pendingSetChange,
+                            openStats = { showExerciseStats = true }
+                        )
+                        if (showExerciseStats) {
+                            val closeStats = { showExerciseStats = false }
+                            BackHandler(onBack = closeStats)
+                            Surface(Modifier.fillMaxSize()) {
+                                ExerciseStatsPage(db, closeStats, onEnterWeight, initialExerciseId = current.exerciseId)
+                            }
+                        }
+                    }
                 }
                 "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back, onEnterWeight) }
             }
@@ -702,7 +736,7 @@ private fun ActiveWorkoutBar(workout: Workout, open: () -> Unit, toggle: () -> U
         Row(Modifier.fillMaxWidth().heightIn(min = d.homeWorkoutBarHeight)
             .padding(horizontal = d.homeWorkoutBarInset), verticalAlignment = Alignment.CenterVertically) {
             val openLabel = gymString(R.string.resume_workout)
-            HomeLogo(GymHomeSecondary, Modifier.size(d.homeWorkoutLogo)
+            HomeLogo(if (workout.status == "ACTIVE") GymHomeAccent else GymHomeSecondary, Modifier.size(d.homeWorkoutLogo)
                 .clickable(onClick = open).semantics { contentDescription = openLabel })
             Column(Modifier.weight(1f).padding(start = d.homeWorkoutGap).clickable(onClick = open)) {
                 Text(workout.title, Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE), color = Color.White, style = type.titleMedium, fontWeight = FontWeight.Bold,

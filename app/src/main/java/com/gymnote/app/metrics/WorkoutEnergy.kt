@@ -56,7 +56,7 @@ internal fun rememberWorkoutEnergyEstimator(db: GymDatabase): WorkoutEnergyEstim
 
 @Composable
 internal fun workoutEnergyLabel(kcal: Double?): String =
-    kcal?.let { gymString(R.string.energy_kcal, it.fmt(0)) } ?: "—"
+    kcal?.let { gymString(R.string.energy_kcal, it.fmt()) } ?: "—"
 
 @Composable
 internal fun WorkoutEnergyMethod() {

@@ -16,6 +16,8 @@ import com.gymnote.app.transfer.changeCsvMatch
 import com.gymnote.app.transfer.csvMatches
 import com.gymnote.app.transfer.csvSetOriginKey
 import com.gymnote.app.transfer.fleekMappingKey
+import com.gymnote.app.transfer.gymnoteMappingKey
+import java.io.StringWriter
 import com.gymnote.app.transfer.saveCsvMatchSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -25,6 +27,47 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CsvMatchPersistenceTest {
+    @Test
+    fun gymnoteCsvRoundTripKeepsExactCardioDespiteAnEarlierAutomaticMatch() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
+        val target = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
+        try {
+            val cardio = Exercise(id = "test-cardio", nameKo = "실내 자전거", category = "유산소")
+            val strength = Exercise(id = "test-strength", nameKo = cardio.nameKo, custom = true)
+            val workout = Workout(title = "유산소", status = "FINISHED", date = "2025-01-12")
+            val item = WorkoutExercise(workoutId = workout.id, exerciseId = cardio.id, nameKo = cardio.nameKo)
+            val set = WorkoutSet(instanceId = item.id, reps = 8, done = true)
+            val sourceDao = source.dao()
+            sourceDao.save(cardio)
+            sourceDao.save(workout)
+            sourceDao.save(item)
+            sourceDao.save(set)
+            val output = StringWriter()
+            CsvTransfer(source).export("세트", null, null, output)
+
+            val targetDao = target.dao()
+            targetDao.save(cardio)
+            targetDao.save(strength)
+            val key = gymnoteMappingKey(cardio.id)
+            targetDao.save(Setting(key, strength.id))
+            saveCsvMatchSource(targetDao, key, cardio.nameKo, CsvMatchKind.AUTOMATIC)
+
+            val csv = CsvTransfer(target)
+            val rows = csv.parse(output.toString().reader())
+            val stalePreview = mapOf(cardio.id to strength.id)
+            val imported = csv.importGymnote(rows, stalePreview, manual = emptySet())
+            assertEquals(CsvTransfer.GymnoteImportResult(1, 1, 0, 0), imported)
+            assertEquals(cardio.id, targetDao.instance(item.id)?.exerciseId)
+            assertEquals(set, targetDao.set(set.id))
+            assertEquals(cardio.id, targetDao.setting(key))
+            assertEquals(CsvTransfer.GymnoteImportResult(0, 0, 0, 1), csv.importGymnote(rows, emptyMap()))
+        } finally {
+            target.close()
+            source.close()
+        }
+    }
+
     @Test
     fun catalogueUpdateRelinksOnlyReviewedUnmatchedCsvSets() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

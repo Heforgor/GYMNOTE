@@ -2,7 +2,6 @@ package com.gymnote.app.metrics
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -87,7 +86,7 @@ internal fun DetailValue(
     val measure = rememberTextMeasurer()
     val style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
-        val width = with(LocalDensity.current) { maxWidth.roundToPx() }
+        val width = with(LocalDensity.current) { this@BoxWithConstraints.maxWidth.roundToPx() }
         val line = remember(value, unit, width, measure, style, ink, unitColor, size) {
             var font = size
             fun make() = buildAnnotatedString {

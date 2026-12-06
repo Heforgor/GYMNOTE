@@ -87,9 +87,9 @@ private fun MeasurementPlot(
     val measurer = rememberTextMeasurer()
     val axisStyle = LocalTextStyle.current.copy(fontSize = d.axis)
     val density = LocalDensity.current
-    fun tickLabel(tick: Double) = if (abs(tick) >= 1000) "${(tick / 1000).fmt(1)}k" else tick.fmt(2)
+    fun tickLabel(tick: Double) = if (abs(tick) >= 1000) "${(tick / 1000).fmt()}k" else tick.fmt(2)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxWidth
+        val width = this.maxWidth
         val height = (width * d.measurementRatio).coerceIn(d.minChart, d.maxChart)
         val xStart = if (volumePeriods) with(density) {
             val widest = (0..ticks).maxOf { i ->
@@ -151,7 +151,7 @@ private fun MeasurementPlot(
             }
             if (bars) for (i in points.indices) {
                 val p = points[i]
-                val label = p.value.fmt(1)
+                val label = p.value.fmt()
                 val valueWidth = if (volumePeriods) spanX / points.size else labelWidth
                 if (p.value <= 0 || (!volumePeriods && points.size > 7 && i !in labelIndices) ||
                     (volumePeriods && with(density) { measurer.measure(label, axisStyle).size.width.toDp() } + 4.dp > valueWidth)) continue
@@ -170,7 +170,7 @@ private fun MeasurementPlot(
                     val through = p.through?.takeIf { it != p.date }
                     Text(if (through == null) p.date.statsDate(true) else "${p.date.statsDate(true)} ~ ${through.statsDate(through.year != p.date.year)}",
                         color = d.text, fontSize = d.axis, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                    Text("${p.value.fmt(6)} $unit", color = ink, fontSize = d.body, fontWeight = FontWeight.Bold)
+                    Text("${p.value.fmt()} $unit", color = ink, fontSize = d.body, fontWeight = FontWeight.Bold)
                     p.workouts?.let { Text("$it ${gymString(R.string.stats_count_workouts)}", color = d.text, fontSize = d.axis) }
                 }
             }

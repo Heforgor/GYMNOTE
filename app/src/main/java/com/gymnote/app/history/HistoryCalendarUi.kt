@@ -2,7 +2,11 @@ package com.gymnote.app.history
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import com.gymnote.app.ui.GymMotion
 import androidx.compose.foundation.background
@@ -140,12 +144,8 @@ internal fun HistoryCalendar(
     onMonth: (YearMonth) -> Unit, onDay: (String) -> Unit, toggle: () -> Unit,
 ) {
     val context = LocalContext.current
-    val first = month.atDay(1)
-    val offset = first.dayOfWeek.value % 7
-    val rowCount = (offset + month.lengthOfMonth() + 6) / 7
     val prevMonth = gymString(R.string.history_previous_month)
     val nextMonth = gymString(R.string.history_next_month)
-    val switchMode = gymString(R.string.history_switch_mode)
     val monthLabel = gymString(R.string.history_month_label, month.year, month.monthValue)
     val weekdays = gymString(R.string.history_weekdays).split('|')
     fun move(amount: Long): Boolean {
@@ -175,11 +175,11 @@ internal fun HistoryCalendar(
                 customActions = listOf(CustomAccessibilityAction(prevMonth) { move(-1) },
                     CustomAccessibilityAction(nextMonth) { move(1) })
             }, color = d.text, fontSize = d.historyCalendarTitle, fontWeight = FontWeight.Bold, maxLines = 2)
-            HistoryIconButton("back", switchMode, d.muted, toggle, d.historyMonthArrow)
+            HistoryIconButton("back", prevMonth, d.muted, { move(-1) }, d.historyMonthArrow)
             Text(gymString(if (showMuscles) R.string.history_muscle_mode else R.string.history_count_mode),
                 Modifier.clickable(role = Role.Button, onClick = toggle).padding(vertical = d.historyCalendarInset),
                 color = d.text, fontWeight = FontWeight.Bold, fontSize = d.historyCalendarControl)
-            HistoryIconButton("next", switchMode, d.muted, toggle, d.historyMonthArrow)
+            HistoryIconButton("next", nextMonth, d.muted, { move(1) }, d.historyMonthArrow)
         }
         Row {
             weekdays.forEachIndexed { index, label ->
@@ -188,14 +188,25 @@ internal fun HistoryCalendar(
                 }
             }
         }
-        repeat(rowCount) { week ->
-            Row {
-                repeat(7) { index ->
-                    val date = first.plusDays((week * 7 + index - offset).toLong())
-                    val iso = date.toString()
-                    HistoryCalendarDay(date, date.month == month.month, marks[iso] ?: HistoryDay(), selected == iso,
-                        showMuscles, index, Modifier.weight(1f)) {
-                        if (YearMonth.from(date) in firstMonth..lastMonth) onDay(iso)
+        AnimatedContent(month, label = "Calendar month", transitionSpec = {
+            val direction = if (targetState > initialState) 1 else -1
+            slideInHorizontally(tween(250)) { it * direction } togetherWith
+                slideOutHorizontally(tween(250)) { -it * direction }
+        }) { displayedMonth ->
+            val first = displayedMonth.atDay(1)
+            val offset = first.dayOfWeek.value % 7
+            val rowCount = (offset + displayedMonth.lengthOfMonth() + 6) / 7
+            Column(Modifier.fillMaxWidth()) {
+                repeat(rowCount) { week ->
+                    Row {
+                        repeat(7) { index ->
+                            val date = first.plusDays((week * 7 + index - offset).toLong())
+                            val iso = date.toString()
+                            HistoryCalendarDay(date, date.month == displayedMonth.month, marks[iso] ?: HistoryDay(), selected == iso,
+                                showMuscles, index, Modifier.weight(1f)) {
+                                if (YearMonth.from(date) in firstMonth..lastMonth) onDay(iso)
+                            }
+                        }
                     }
                 }
             }

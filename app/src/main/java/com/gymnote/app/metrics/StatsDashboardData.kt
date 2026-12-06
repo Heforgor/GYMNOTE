@@ -87,6 +87,7 @@ internal fun List<StatsRecord>.total(metric: StatsMetric, group: StatsMuscle?): 
 
 internal data class WeeklyGrowth(
     val current: List<Double>, val previous: List<Double>, val previousAtSameTime: Double, val weekday: DayOfWeek,
+    val currentRecordedDays: Set<Int>,
 )
 
 internal fun weeklyGrowth(records: List<StatsRecord>, now: ZonedDateTime, metric: StatsMetric, group: StatsMuscle?): WeeklyGrowth {
@@ -99,8 +100,11 @@ internal fun weeklyGrowth(records: List<StatsRecord>, now: ZonedDateTime, metric
             total + (daily[start.plusDays(offset.toLong())] ?: 0.0)
         }.drop(1)
     val lastCutoff = now.minusWeeks(1)
+    val recordedDays = records.asSequence()
+        .filter { it.date >= thisWeek && it.date <= now.toLocalDate() && (group == null || group in it.muscles) }
+        .map { it.date.dayOfWeek.value % 7 }.toSet()
     return WeeklyGrowth(curve(thisWeek, now.dayOfWeek.value % 7 + 1), curve(lastWeek, 7),
-        records.filter { it.date >= lastWeek && it.beforeOrAt(lastCutoff) }.total(metric, group), now.dayOfWeek)
+        records.filter { it.date >= lastWeek && it.beforeOrAt(lastCutoff) }.total(metric, group), now.dayOfWeek, recordedDays)
 }
 
 internal data class StatsPeriod(val start: LocalDate, val value: Double) {

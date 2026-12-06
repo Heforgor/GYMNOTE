@@ -25,7 +25,9 @@ import com.gymnote.app.training.EntryLoggingTips
 import com.gymnote.app.training.EntryPinnedNotes
 import com.gymnote.app.training.EntrySetMenu
 import com.gymnote.app.training.EntrySetSummary
-import com.gymnote.app.training.EntrySetSwipe
+import com.gymnote.app.training.AnimatedWorkoutKeypad
+import com.gymnote.app.training.KeypadField
+import com.gymnote.app.training.rememberKeypadViewport
 import com.gymnote.app.training.ExerciseNotes
 import com.gymnote.app.training.copySetForInsertion
 import com.gymnote.app.training.ExerciseVisualPreview
@@ -100,6 +102,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
     val fontScale = if (compact) 1.10f else 1f
     val options = LocalOptions.current
     val rir = options["useRir"] == "true"
+    val invalidNumber = gymString(R.string.entry_number_required)
     val defaultRest = options["restSeconds"]?.toIntOrNull()?.coerceIn(0, 600) ?: 60
     val training = remember(db) { SmartTraining(db) }
     var field by remember { mutableStateOf<HistoryField?>(null) }
@@ -121,16 +124,19 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
     }
     fun back() {
         if (saving) return
-        if (draft != initial) discard = true else onBack()
-    }
-    if (id == null) BackHandler { if (picker) picker = false else if (field != null) field = null else back() }
-    val value = draft
-    LaunchedEffect(field?.exercise) {
-        val index = value?.exercises?.indexOfFirst { it.row.id == field?.exercise } ?: -1
-        if (index >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == index + 1 }) {
-            listState.scrollToItem(index + 1)
+        when {
+            picker -> picker = false
+            field != null -> field = null
+            draft != initial -> discard = true
+            else -> onBack()
         }
     }
+    val latestBack by rememberUpdatedState(::back)
+    if (id == null) BackHandler(onBack = latestBack)
+    val value = draft
+    val keypadField = field?.let { KeypadField(it.set, it.weight) }
+    val keypadIndex = value?.exercises?.indexOfFirst { it.row.id == field?.exercise } ?: -1
+    val keypadViewport = rememberKeypadViewport(listState, keypadField, keypadIndex + 1)
     fun save() {
         if (saving || draft == null) return
         saving = true
@@ -193,7 +199,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
             if (value == null) {
                 if (problem == null) CircularProgressIndicator(Modifier.padding(16.dp))
             } else {
-                LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                LazyColumn(Modifier.weight(1f).then(keypadViewport.measure()), state = listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
@@ -285,36 +291,38 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                                 val load = HistoryField(item.row.id, set.row.id, true)
                                 val reps = load.copy(weight = false)
                                 fun focus(next: HistoryField) { field = next; selectAll = true }
-                                EntrySetSwipe(!saving, { updateSets(item.sets.filterNot { it.row.id == set.row.id }) }) {
-                                    Column(Modifier.fillMaxWidth().background(d.background),
-                                        verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else d.cellGap)) {
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(setGap)) {
-                                            SetCell(if (set.row.type == "일반") (n + 1).toString() else optionLabel(set.row.type),
-                                                gymString(R.string.set), false, !saving,
-                                                { editingSet = Triple(item.row.id, set.row.id, "type") }, null, Modifier.weight(indexWeight), fontSize = d.cellText * fontScale)
-                                            SetCell(set.weight, gymString(R.string.set_weight_description, n + 1, unit), field == load,
-                                                !saving, { focus(load) }, null, Modifier.weight(d.inputWeight), fontSize = d.cellText * fontScale)
-                                            SetCell(set.reps, gymString(R.string.set_reps_description, n + 1), field == reps,
-                                                !saving, { focus(reps) }, null, Modifier.weight(d.inputWeight), fontSize = d.cellText * fontScale)
-                                            SetDoneCell(set.row.done, !saving, gymString(R.string.set_done_description, n + 1),
-                                                Modifier.weight(doneWeight)) {
-                                                updateSets(item.sets.map { if (it != set) it else it.copy(row = it.row.copy(done = !it.row.done)) })
-                                            }
-                                            val menuLabel = gymString(R.string.set_menu_description, n + 1)
-                                            IconButton(onClick = { editingSet = Triple(item.row.id, set.row.id, "menu") },
-                                                modifier = Modifier.width(d.menuWidth).then(if (compact) Modifier.height(44.dp) else Modifier), enabled = !saving) {
-                                                EntryMark("more", d.muted, Modifier.size(d.setMenuIcon)
-                                                    .semantics { contentDescription = menuLabel })
-                                            }
+                                Column(Modifier.fillMaxWidth().background(d.background),
+                                    verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else d.cellGap)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(setGap)) {
+                                        SetCell(if (set.row.type == "일반") (n + 1).toString() else optionLabel(set.row.type),
+                                            gymString(R.string.set), false, !saving,
+                                            { editingSet = Triple(item.row.id, set.row.id, "type") }, null, Modifier.weight(indexWeight), fontSize = d.cellText * fontScale)
+                                        SetCell(set.weight, gymString(R.string.set_weight_description, n + 1, unit), field == load,
+                                            !saving, { focus(load) }, null, Modifier.weight(d.inputWeight).then(
+                                            if (field == load) keypadViewport.measureField(KeypadField(set.row.id, true)) else Modifier),
+                                        fontSize = d.cellText * fontScale)
+                                        SetCell(set.reps, gymString(R.string.set_reps_description, n + 1), field == reps,
+                                            !saving, { focus(reps) }, null, Modifier.weight(d.inputWeight).then(
+                                            if (field == reps) keypadViewport.measureField(KeypadField(set.row.id, false)) else Modifier),
+                                        fontSize = d.cellText * fontScale)
+                                        SetDoneCell(set.row.done, !saving, gymString(R.string.set_done_description, n + 1),
+                                            Modifier.weight(doneWeight)) {
+                                            updateSets(item.sets.map { if (it != set) it else it.copy(row = it.row.copy(done = !it.row.done)) })
                                         }
-                                        AnimatedVisibility(recordsOpen, enter = expandVertically(tween(GymMotion.expand)) + fadeIn(),
-                                            exit = shrinkVertically(tween(GymMotion.expand)) + fadeOut()) {
-                                            Column {
-                                                EntrySetSummary(set.row, effectiveRest, !saving,
-                                                    edit = { mode -> editingSet = Triple(item.row.id, set.row.id, mode) },
-                                                    showTypeAndRpe = true, rir = rir)
-                                            }
+                                        val menuLabel = gymString(R.string.set_menu_description, n + 1)
+                                        IconButton(onClick = { editingSet = Triple(item.row.id, set.row.id, "menu") },
+                                            modifier = Modifier.width(d.menuWidth).then(if (compact) Modifier.height(44.dp) else Modifier), enabled = !saving) {
+                                            EntryMark("more", d.muted, Modifier.size(d.setMenuIcon)
+                                                .semantics { contentDescription = menuLabel })
+                                        }
+                                    }
+                                    AnimatedVisibility(recordsOpen, enter = expandVertically(tween(GymMotion.expand)) + fadeIn(),
+                                        exit = shrinkVertically(tween(GymMotion.expand)) + fadeOut()) {
+                                        Column {
+                                            EntrySetSummary(set.row, effectiveRest, !saving,
+                                                edit = { mode -> editingSet = Triple(item.row.id, set.row.id, mode) },
+                                                showTypeAndRpe = true, rir = rir)
                                         }
                                     }
                                 }
@@ -331,21 +339,34 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                         }
                     }
                 }
-                val target = field
-                if (target != null) {
-                    WorkoutKeypad(target.weight, options,
-                        digit = { digit -> changeField { it + digit } },
-                        erase = { changeField { it.dropLast(1) } },
-                        increment = { delta -> changeField {
-                            ((it.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) + delta.toBigDecimal())
-                                .max(java.math.BigDecimal.ZERO).stripTrailingZeros().toPlainString()
-                        } },
-                        move = { shift ->
-                            val fields = value.exercises.flatMap { exercise -> exercise.sets.flatMap { set ->
-                                listOf(HistoryField(exercise.row.id, set.row.id, true), HistoryField(exercise.row.id, set.row.id, false))
-                            } }
-                            fields.getOrNull(fields.indexOf(target) + shift)?.let { field = it; selectAll = true }
-                        }, confirm = { field = null })
+                var keypadTarget by remember { mutableStateOf<HistoryField?>(null) }
+                val target = field ?: keypadTarget
+                SideEffect { field?.let { keypadTarget = it } }
+                AnimatedWorkoutKeypad(keypadViewport) {
+                    if (target != null) {
+                        val fields = value.exercises.flatMap { exercise -> exercise.sets.flatMap { set ->
+                            listOf(HistoryField(exercise.row.id, set.row.id, true), HistoryField(exercise.row.id, set.row.id, false))
+                        } }
+                        fun move(shift: Int, closeAtEnd: Boolean = false) {
+                            val next = fields.getOrNull(fields.indexOf(target) + shift)
+                            if (next != null) { field = next; selectAll = true }
+                            else if (closeAtEnd) field = null
+                        }
+                        WorkoutKeypad(target.weight, options,
+                            digit = { digit -> changeField { it + digit } },
+                            erase = { changeField { it.dropLast(1) } },
+                            increment = { delta -> changeField {
+                                ((it.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) + delta.toBigDecimal())
+                                    .max(java.math.BigDecimal.ZERO).stripTrailingZeros().toPlainString()
+                            } },
+                            move = { move(it) }, confirm = {
+                                val set = draft?.exercises?.firstOrNull { it.row.id == target.exercise }
+                                    ?.sets?.firstOrNull { it.row.id == target.set }
+                                val raw = if (target.weight) set?.weight else set?.reps
+                                if (validSetNumber(raw.orEmpty(), target.weight, final = true)) move(1, closeAtEnd = true)
+                                else problem = invalidNumber
+                            })
+                    }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
                     EntryAction(gymString(R.string.add_exercises).removePrefix("＋ "), "plus", Color(0xFF32C979), !saving, {
@@ -363,7 +384,8 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
         }
     }
     if (id == null) panel() else ModalBottomSheet(
-        onDismissRequest = { if (picker) picker = false else back() },
+        onDismissRequest = latestBack,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
             confirmValueChange = { target ->
                 if (target != SheetValue.Hidden) true
@@ -378,6 +400,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
         containerColor = d.background, contentColor = d.text,
         dragHandle = { BottomSheetDefaults.DragHandle(color = d.accent) },
     ) {
+        BackHandler(onBack = latestBack)
         Box(Modifier.fillMaxWidth().fillMaxHeight(.93f).imePadding()) { panel() }
     }
     if (naming && value != null) RoutineNameDialog(value.row.title, { naming = false }) { title ->

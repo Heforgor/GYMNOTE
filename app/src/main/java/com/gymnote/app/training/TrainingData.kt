@@ -3,7 +3,6 @@ package com.gymnote.app.training
 import android.os.SystemClock
 import androidx.room.withTransaction
 import com.gymnote.app.data.*
-import kotlinx.coroutines.flow.first
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDateTime
@@ -177,6 +176,19 @@ internal class TrainingEdits(private val db: GymDatabase) {
         ))
         dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
+    suspend fun setExerciseRest(itemId: String, seconds: Int?, defaultSeconds: Int, currentBoot: Int?) = db.withTransaction {
+        val item = requireNotNull(dao.instance(itemId))
+        changeExercise(itemId) { it.copy(restSeconds = seconds) }
+        val workout = requireNotNull(dao.workout(item.workoutId))
+        if (workout.status == "ACTIVE") {
+            val timerOwner = workout.timerSetId?.let { dao.set(it)?.instanceId }
+            if (timerOwner == null || timerOwner == itemId) {
+                val duration = seconds ?: defaultSeconds
+                timer(workout.id, if (duration == 0) "stop" else "set", duration * 1_000L, currentBoot)
+            }
+        }
+    }
+
     suspend fun timer(
         id: String, operation: String, value: Long = 0, currentBoot: Int? = null, fallbackMs: Long = 0
     ) = db.withTransaction {

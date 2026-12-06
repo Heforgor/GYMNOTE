@@ -48,14 +48,14 @@ class WorkoutEnergyScreenTest {
         val detail = "상세 통계"
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(detail))
         compose.onNodeWithText(detail).performClick()
-        awaitDisplayed("257\u2009kcal")
+        awaitDisplayed("257.25\u2009kcal")
         val coverage = "2회 중 1회의 추정값을 합산했습니다."
         compose.onNodeWithText(coverage).performScrollTo()
         awaitDisplayed(coverage)
 
         runBlocking { db.dao().save(Setting(SHOW_WORKOUT_ENERGY, "false")) }
         compose.waitUntil(conditionDescription = "Hidden calorie estimate", timeoutMillis = 8_000) {
-            listOf("예상 소비 열량", "257\u2009kcal", coverage).all { text ->
+            listOf("예상 소비 열량", "257.25\u2009kcal", coverage).all { text ->
                 compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
             }
         }
@@ -69,7 +69,7 @@ class WorkoutEnergyScreenTest {
             GymTheme(emptyMap()) { HistoryDetail(db, workout.id, HistoryOptions(), onBack = {}) }
         }
         awaitDisplayed("예상 열량")
-        val estimate = "257\u2009KCAL"
+        val estimate = "257.25\u2009KCAL"
         compose.onNodeWithText(estimate).assertDoesNotExist()
 
         runBlocking { db.dao().save(BodyRecord(date = LocalDate.now().minusDays(1).toString(), weightKg = 70.0)) }

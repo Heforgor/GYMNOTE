@@ -74,7 +74,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\release.ps1
 ## 출시 없이 수정사항만 GitHub에 저장하는 순서
 1. **Keep All** — Codex가 수정한 내용을 확정하고 저장한다. 개발 문서 갱신과 필요한 검증이 완료됐는지 확인한다.
 2. **Commit and Push** — `Alt + 0`으로 Commit 창을 열고 변경 파일 선택 및 커밋 메시지 작성 후 직접 커밋·푸시한다.
-3. **GitHub Actions 확인** — build와 instrumented가 모두 성공했는지 확인한다.
+3. **GitHub Actions 확인** — build와 instrumented(깃헙브 액션에서 확인가능)가 모두 성공했는지 확인한다.
 4. **오류 발생 시** — 실패 로그를 Codex에 전달하여 수정한 후 다시 커밋·푸시한다.
 5. **저장 완료** — 모든 검사가 성공하면 작업을 종료하거나 다음 개발 작업을 진행한다.
 ※ 버전 변경, Release APK 빌드 및 신규 출시는 진행하지 않는다.

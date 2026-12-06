@@ -7,7 +7,6 @@ import com.gymnote.app.ui.displayMuscles
 import com.gymnote.app.ui.displayName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
@@ -193,7 +192,7 @@ import kotlinx.coroutines.launch
         }
     }
     menu?.let { row ->
-        val addAnother = onAdd != null && !single && duplicates && !row.isCardio
+        val addAnother = onAdd != null && !single && duplicates && (!row.isCardio || allowCardioSelection)
         val mergedCount = mergedByTarget[row.id].orEmpty().size
         val openNotes = { notesFor = row.id; menu = null }
         val toggleFavorite = {
@@ -211,7 +210,7 @@ import kotlinx.coroutines.launch
             merge = { mergeSource = row; menu = null }.takeIf { row.custom && stageCustomExercise == null },
             delete = { confirmDelete = row; menu = null }.takeIf { row.custom && stageCustomExercise == null },
             mergedCount = mergedCount, manage = manage,
-            details = { CatalogDetails(row, dataset?.get(row.id), language == "en") },
+            details = { CatalogDetails(row, dataset?.get(row.id), language == "en", allowCardioSelection) },
         )
     }
     mergeSource?.let { source ->
@@ -245,7 +244,7 @@ import kotlinx.coroutines.launch
 }
 
 @Composable
-private fun CatalogDetails(row: Exercise, entry: DatasetEntry?, english: Boolean) {
+private fun CatalogDetails(row: Exercise, entry: DatasetEntry?, english: Boolean, allowCardioSelection: Boolean) {
     val colors = MaterialTheme.colorScheme
     val primary = if (english && entry != null) entry.target else displayMuscles(row.primaryMuscle)
     val secondary = if (english && entry != null) entry.secondaryMuscles.joinToString(", ") else displayMuscles(row.secondaryMuscle)
@@ -268,7 +267,7 @@ private fun CatalogDetails(row: Exercise, entry: DatasetEntry?, english: Boolean
             if (index < info.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
         }
     }
-    if (row.isCardio) Text(gymString(R.string.catalog_cardio_read_only), color = colors.primary)
+    if (row.isCardio && !allowCardioSelection) Text(gymString(R.string.catalog_cardio_read_only), color = colors.primary)
     val instructions = if (english) entry?.instructionsEn else entry?.instructionsKo
     val steps = instructions.orEmpty().split(Regex("(?<=[.!?])\\s+|\\n+"))
         .map(String::trim).filter(String::isNotEmpty)
@@ -381,7 +380,7 @@ private fun CustomExerciseEditor(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .heightIn(min = maxHeight).padding(horizontal = 8.dp, vertical = 8.dp),
+                    .heightIn(min = this.maxHeight).padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {

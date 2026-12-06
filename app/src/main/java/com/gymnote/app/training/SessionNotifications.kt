@@ -65,22 +65,32 @@ internal object SessionNotifications {
 
     fun token(row: Workout?): String? = row?.timerEndsAt?.let { "${row.id}:${row.timerSetId}:$it" }
 
-    fun scheduleFallback(context: Context, row: Workout?) {
+    fun canScheduleExactRestAlarm(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+    suspend fun refreshExactRestAlarm(context: Context, db: GymDatabase) {
+        if (!canScheduleExactRestAlarm(context)) return
+        db.withTransaction {
+            scheduleFallback(context, db.dao().active(), cancelIfInactive = false)
+        }
+    }
+
+    fun scheduleFallback(context: Context, row: Workout?, cancelIfInactive: Boolean = true) {
         val alarms = context.getSystemService(AlarmManager::class.java)
         val mono = SystemClock.elapsedRealtime()
         val wall = System.currentTimeMillis()
         val boot = deviceBootCount(context)
-        val pending = alarm(context, token(row))
-        alarms.cancel(pending)
         val rest = row?.restRemaining(wall, mono, boot)
-        if (row?.status == "ACTIVE" && row.timerEndsAt != null && rest != null && rest > 0) {
-            val deadline = mono + rest + 2_000L
-            val scheduled = if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
-                runCatching { alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, pending) }
-                    .isSuccess
-            } else false
-            if (!scheduled) alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, pending)
+        if (row?.status != "ACTIVE" || row.timerEndsAt == null || rest == null || rest <= 0) {
+            if (cancelIfInactive) alarms.cancel(alarm(context, null))
+            return
         }
+        val pending = alarm(context, token(row))
+        val deadline = mono + rest + 2_000L
+        // Setting an alarm with the same PendingIntent replaces the previous reservation.
+        val scheduled = canScheduleExactRestAlarm(context) &&
+            runCatching { alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, pending) }.isSuccess
+        if (!scheduled) alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, pending)
     }
 
     fun progress(context: Context, row: Workout?, part: SessionProgress?, options: Map<String, String>): Notification {
@@ -205,7 +215,9 @@ class RestReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val db = GymDatabase.open(context)
-                if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+                if (intent.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED) {
+                    SessionNotifications.refreshExactRestAlarm(context, db)
+                } else if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
                     val dao = db.dao()
                     val row = dao.active()
                     val token = SessionNotifications.token(row)

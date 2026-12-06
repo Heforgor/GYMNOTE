@@ -7,6 +7,7 @@ import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.reconcileCatalogDuplicates
+import com.gymnote.app.data.resetUnfinishedTimedHolds
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -306,6 +307,10 @@ internal class BackupStore(private val context: Context, private val db: GymData
                     }
                     load(sql, snapshot, merge)
                     db.reconcileCatalogDuplicates()
+                    val activeIds = sql.query("SELECT id FROM Workout WHERE status='ACTIVE'").use { cursor ->
+                        buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+                    }
+                    for (id in activeIds) db.dao().resetUnfinishedTimedHolds(id)
                     sql.execSQL("""UPDATE Workout SET status='PAUSED',
                         elapsedMs=elapsedMs + MAX(0, ? - COALESCE(activeSince, ?)),
                         timerRemainingMs=CASE WHEN timerEndsAt IS NOT NULL THEN MAX(0, timerEndsAt - ?) ELSE timerRemainingMs END,

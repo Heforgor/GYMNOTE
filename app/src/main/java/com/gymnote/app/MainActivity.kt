@@ -17,12 +17,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.data.ExerciseDataset
@@ -49,13 +49,26 @@ import com.gymnote.app.transfer.CsvMatchScreen
 import com.gymnote.app.transfer.UpdateScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val openWorkout = MutableStateFlow(false)
+    private var exactRestAlarmAllowed = false
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == SessionNotifications.OPEN_WORKOUT) openWorkout.value = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val allowed = SessionNotifications.canScheduleExactRestAlarm(this)
+        if (Build.VERSION.SDK_INT >= 31 && allowed && !exactRestAlarmAllowed) {
+            lifecycleScope.launch {
+                SessionNotifications.refreshExactRestAlarm(applicationContext, GymDatabase.open(applicationContext))
+            }
+        }
+        exactRestAlarmAllowed = allowed
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

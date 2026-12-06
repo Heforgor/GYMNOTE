@@ -34,6 +34,8 @@
     <string name="body_reminder">Measurement reminders</string>
     <string name="reminder_interval">Measurement interval</string>
     <string name="rest_notifications">Rest completion alerts</string>
+    <string name="exact_rest_alarm">Precise background rest alerts</string>
+    <string name="alarms_and_reminders">Alarms &amp; reminders</string>
     <string name="end_vibration">Vibrate when rest ends</string>
     <string name="allow_duplicates">Allow duplicate exercises</string>
     <string name="swipe_set_delete">Swipe to delete sets</string>
@@ -84,7 +86,7 @@
     <string name="open_source_image_licenses">Open source and image licenses</string>
     <string name="workout_anatomy_license">Anatomy images and muscle masks</string>
     <string name="choose">Select</string>
-    <string name="selected">Selected</string>
+    <string name="gym_selected">Selected</string>
     <string name="weekly">This week</string>
     <string name="routines">My routines</string>
     <string name="routine_frequency">Frequency</string>
@@ -182,7 +184,7 @@
     <string name="stop_workout">Discard workout</string>
     <string name="stop_button">Discard</string>
     <string name="stop_prompt">Discard this workout? The current session will be lost.</string>
-    <string name="in_progress">Workout in progress</string>
+    <string name="gym_in_progress">Workout in progress</string>
     <string name="switch_prompt">You can resume %1$s. Starting a new workout will discard the current one.</string>
     <string name="switch_workout">Discard and start new</string>
     <string name="switch_confirm">Discard this workout and start a new one?</string>

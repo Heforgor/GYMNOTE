@@ -97,7 +97,7 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
     val records = remember(rows, now, secondary) { statsRecords(rows, now, secondary) }
     val locale = if (options["language"] == "en") Locale.ENGLISH else Locale.KOREAN
     val format = remember(locale) {
-        NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 }
+        resultNumberFormat(locale)
     }
     val shortDay = (0..6).map { DayOfWeek.SUNDAY.plus(it.toLong()).getDisplayName(TextStyle.NARROW, locale) }
 
@@ -169,7 +169,7 @@ private fun FatigueSection(records: List<StatsRecord>, now: ZonedDateTime, hours
     Column(verticalArrangement = Arrangement.spacedBy(d.contentGap)) {
         StatsHeading(gymString(R.string.stats_fatigue))
         BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = d.contentGap)) {
-            WorkoutAnatomy(loads, height = (maxWidth * d.anatomyRatio).coerceIn(d.minChart, d.maxChart), showNote = false)
+            WorkoutAnatomy(loads, height = (this.maxWidth * d.anatomyRatio).coerceIn(d.minChart, d.maxChart), showNote = false)
         }
         Text(latest?.title ?: gymString(R.string.stats_no_workout), Modifier.fillMaxWidth(),
             color = d.text, fontSize = d.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -194,17 +194,13 @@ private fun ComparisonSection(records: List<StatsRecord>, now: ZonedDateTime, fo
     val labels = StatsMuscle.entries.map { gymString(it.label) }
     val unit = gymString(R.string.stats_kg)
     val kFormat = remember(locale) {
-        NumberFormat.getNumberInstance(locale).apply {
-            minimumFractionDigits = 1
-            maximumFractionDigits = 3
-            isGroupingUsed = false
-        }
+        resultNumberFormat(locale, grouping = false)
     }
     Column(verticalArrangement = Arrangement.spacedBy(d.contentGap)) {
         StatsHeading(gymString(if (monthly) R.string.stats_this_month else R.string.stats_this_week))
         for (i in listOfNotNull(increase, decrease)) {
             val positive = deltas[i] > 0.0
-            val amount = gymString(R.string.stats_quantity, format.format(abs(deltas[i])), unit)
+            val amount = gymString(R.string.stats_quantity, format.formatResult(abs(deltas[i])), unit)
             val name = labels[i]
             val particle = if (locale != Locale.KOREAN) "" else if ((name.last().code - 0xAC00) % 28 == 0) "를" else "을"
             val change = gymString(if (positive) R.string.stats_amount_more else R.string.stats_amount_less, amount)
@@ -215,7 +211,7 @@ private fun ComparisonSection(records: List<StatsRecord>, now: ZonedDateTime, fo
             Text(gymString(R.string.stats_no_change), color = d.muted, fontSize = d.body)
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { PeriodToggle(monthly) { monthly = it } }
-        ChangePlot(deltas, labels, formatK = { value -> if (value == 0.0) "0.0k" else kFormat.format(value / 1000) + "k" })
+        ChangePlot(deltas, labels, formatK = { value -> kFormat.formatResult(value / 1000) + "k" })
         ChartLegend(listOf(gymString(R.string.stats_increase) to d.green, gymString(R.string.stats_decrease) to d.red))
     }
 }
@@ -230,7 +226,7 @@ private fun WeeklySection(
     val group = StatsMuscle.entries.getOrNull(part)
     val graph = remember(records, now, metric, group) { weeklyGrowth(records, now, metric, group) }
     val unit = gymString(metric.unit)
-    fun quantity(value: Double) = "${format.format(value)} $unit"
+    fun quantity(value: Double) = "${format.formatResult(value)} $unit"
     val today = graph.current.lastOrNull() ?: 0.0
     val diff = today - graph.previousAtSameTime
     val day = graph.weekday.getDisplayName(TextStyle.FULL, locale)
@@ -260,7 +256,7 @@ private fun PeriodSection(records: List<StatsRecord>, now: ZonedDateTime, format
         periodTrend(records, now.toLocalDate(), count, monthly, metric, group)
     }
     val unit = gymString(metric.unit)
-    fun quantity(value: Double) = "${format.format(value)} $unit"
+    fun quantity(value: Double) = "${format.formatResult(value)} $unit"
     val month = DateTimeFormatter.ofPattern("MMM", locale)
     val labels = periods.map { period ->
         if (monthly) month.format(period.start) else {
@@ -324,7 +320,7 @@ private fun RadarSection(records: List<StatsRecord>, now: ZonedDateTime, format:
                 StatsMetric.entries.forEachIndexed { m, metric ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(gymString(metric.legend), color = colors[m], fontSize = d.axis, fontWeight = FontWeight.SemiBold)
-                        Text(gymString(R.string.stats_quantity, format.format(series[m][i]), gymString(metric.unit)),
+                        Text(gymString(R.string.stats_quantity, format.formatResult(series[m][i]), gymString(metric.unit)),
                             color = d.text, fontSize = d.axis)
                     }
                 }

@@ -64,7 +64,7 @@ private fun StatsPlot(
     ratio: Float, left: Dp = d.plotInset, content: @Composable BoxScope.(Plot) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val height = (maxWidth * ratio).coerceIn(d.minChart, d.maxChart) + d.axisFooter
+        val height = (this.maxWidth * ratio).coerceIn(d.minChart, d.maxChart) + d.axisFooter
         val plot = Plot(maxWidth, height, left)
         Box(Modifier.fillMaxWidth().height(height)) { content(plot) }
     }
@@ -157,23 +157,27 @@ private fun Plot.curve(draw: DrawScope, points: List<Double>, ceiling: Double): 
 @Composable
 internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Double) -> String) {
     var selected by remember(data.current, data.previous) { mutableIntStateOf(-1) }
-    val select by rememberUpdatedState<(Int) -> Unit> { selected = it.coerceAtMost(data.current.lastIndex) }
+    val select by rememberUpdatedState<(Int) -> Unit> { selected = it }
     val onSelect = remember { { index: Int -> select(index) } }
     val ceiling = maxOf(1.0, data.current.lastOrNull() ?: 0.0, data.previous.lastOrNull() ?: 0.0) * 1.06
+    val currentValue = data.current.getOrNull(selected)?.takeIf { selected in data.currentRecordedDays }
+    val previousValue = data.previous.getOrNull(selected)
     StatsPlot(d.chartRatio) { plot ->
         Canvas(Modifier.matchParentSize().chartTouch(7, plot.left, plot.right, true, true, onSelect)) {
-            listOf(data.previous to d.orange, data.current to d.lime).forEach { (series, color) ->
+            val seriesToDraw = listOf(data.previous to d.orange) +
+                listOfNotNull((data.current to d.lime).takeIf { data.currentRecordedDays.isNotEmpty() })
+            seriesToDraw.forEach { (series, color) ->
                 if (series.size == 1) {
                     drawCircle(color, d.point.toPx() / 2, Offset(plot.x(0, 7, true).toPx(), plot.y(series[0], ceiling).toPx()))
                 } else drawPath(plot.curve(this, series, ceiling), color, style = Stroke(d.lineWidth.toPx(), cap = StrokeCap.Round))
             }
-            if (selected in data.current.indices) {
+            if (previousValue != null) {
                 val x = plot.x(selected, 7, true).toPx()
-                val actual = plot.y(data.current[selected], ceiling).toPx()
-                val prior = plot.y(data.previous[selected], ceiling).toPx()
-                drawLine(d.muted, Offset(x, minOf(actual, prior)), Offset(x, plot.baseline.toPx()), d.lineWidth.toPx() / 2)
+                val actual = currentValue?.let { plot.y(it, ceiling).toPx() }
+                val prior = plot.y(previousValue, ceiling).toPx()
+                drawLine(d.muted, Offset(x, minOf(actual ?: prior, prior)), Offset(x, plot.baseline.toPx()), d.lineWidth.toPx() / 2)
                 drawCircle(d.orange, d.point.toPx() * 1.28f, Offset(x, prior))
-                drawCircle(d.lime, d.point.toPx(), Offset(x, actual))
+                if (actual != null) drawCircle(d.lime, d.point.toPx(), Offset(x, actual))
             }
         }
         labels.forEachIndexed { index, label ->
@@ -181,11 +185,11 @@ internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Dou
             val center = plot.x(index, 7, true)
             PlotTick(label, center, plot.baseline + d.contentGap, slot)
         }
-        if (selected in data.current.indices) {
+        if (previousValue != null) {
             val x = plot.x(selected, 7, true)
-            val y = plot.y(maxOf(data.current[selected], data.previous[selected]), ceiling)
+            val y = plot.y(maxOf(currentValue ?: 0.0, previousValue), ceiling)
             Box(Modifier.align(Alignment.TopStart)) {
-                ChartTooltip(plot, x, y, listOf(quantity(data.current[selected]) to d.lime, quantity(data.previous[selected]) to d.orange))
+                ChartTooltip(plot, x, y, listOf(quantity(currentValue ?: 0.0) to d.lime, quantity(previousValue) to d.orange))
             }
         }
     }
@@ -244,7 +248,7 @@ private fun ChartTooltip(plot: Plot, x: Dp, y: Dp, lines: List<Pair<String, Colo
 @Composable
 internal fun RadarPlot(series: List<List<Double>>, colors: List<Color>, labels: List<String>, description: String) {
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = description }) {
-        val height = (maxWidth * d.radarRatio).coerceIn(d.minChart, d.maxChart)
+        val height = (this.maxWidth * d.radarRatio).coerceIn(d.minChart, d.maxChart)
         val width = maxWidth
         val radius = minOf(width, height) * .34f
         val labelBand = width / 4

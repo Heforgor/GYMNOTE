@@ -4,7 +4,12 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gymnote.app.data.BodyRecord
+import com.gymnote.app.data.Exercise
 import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.Workout
+import com.gymnote.app.data.WorkoutExercise
+import com.gymnote.app.data.WorkoutSet
+import com.gymnote.app.data.holdMillis
 import com.gymnote.app.data.Setting
 import com.gymnote.app.transfer.ArchiveFiles
 import com.gymnote.app.transfer.BackupStore
@@ -17,6 +22,59 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BackupRoundTripTest {
+    @Test
+    fun activeBackupResetsOnlyUnfinishedPlankOnRestore() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
+        val target = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
+        val archive = File.createTempFile("gym-active-backup-", ".zip", context.cacheDir)
+        try {
+            val dao = source.dao()
+            val time = System.currentTimeMillis()
+            val workout = Workout(title = "운동", status = "ACTIVE", startedAt = time, activeSince = time)
+            val plank = Exercise(id = "gymnote-plank", nameKo = "플랭크")
+            val other = Exercise(id = "test-other", nameKo = "다른 종목")
+            val item = WorkoutExercise(workoutId = workout.id, exerciseId = plank.id, nameKo = plank.nameKo)
+            val otherItem = item.copy(id = "other-item", exerciseId = other.id, nameKo = other.nameKo, position = 1)
+            val inProgress = WorkoutSet(instanceId = item.id, startedAt = time, actualRestMs = 2_000)
+            val completed = inProgress.copy(id = "completed", position = 1, done = true, completedAt = time + 1_000)
+            val otherSet = inProgress.copy(id = "other-set", instanceId = otherItem.id)
+            dao.save(plank)
+            dao.save(other)
+            dao.save(workout)
+            dao.save(item)
+            dao.save(otherItem)
+            dao.save(inProgress)
+            dao.save(completed)
+            dao.save(otherSet)
+
+            BackupStore(context, source).create(archive)
+            val store = BackupStore(context, target)
+            val snapshot = store.inspect(archive)
+            try {
+                val recovery = store.restore(snapshot, merge = false)
+                try {
+                    val restored = target.dao()
+                    assertEquals("PAUSED", restored.active()?.status)
+                    val unfinished = requireNotNull(restored.set(inProgress.id))
+                    assertEquals(inProgress.copy(startedAt = null, actualRestMs = null), unfinished)
+                    assertNull(unfinished.holdMillis(time + 60_000))
+                    assertEquals(completed, restored.set(completed.id))
+                    assertEquals(otherSet, restored.set(otherSet.id))
+                    assertEquals(inProgress, dao.set(inProgress.id))
+                } finally {
+                    recovery.delete()
+                }
+            } finally {
+                snapshot.close()
+            }
+        } finally {
+            archive.delete()
+            target.close()
+            source.close()
+        }
+    }
+
     @Test
     fun missingAttachmentLeavesPreviousVerifiedArchiveInPlace() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

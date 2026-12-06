@@ -34,6 +34,8 @@
     <string name="body_reminder">신체 측정 알림</string>
     <string name="reminder_interval">신체 측정 주기</string>
     <string name="rest_notifications">휴식 종료 알림</string>
+    <string name="exact_rest_alarm">정확한 백그라운드 휴식 알림</string>
+    <string name="alarms_and_reminders">알람 및 리마인더</string>
     <string name="end_vibration">종료 진동</string>
     <string name="allow_duplicates">중복 운동 추가</string>
     <string name="swipe_set_delete">스와이프로 세트 삭제</string>
@@ -84,7 +86,7 @@
     <string name="open_source_image_licenses">오픈소스 및 이미지 라이선스</string>
     <string name="workout_anatomy_license">인체 이미지 및 근육 마스크</string>
     <string name="choose">선택</string>
-    <string name="selected">선택됨</string>
+    <string name="gym_selected">선택됨</string>
     <string name="weekly">이번 주</string>
     <string name="routines">내 루틴</string>
     <string name="routine_frequency">빈도</string>
@@ -182,7 +184,7 @@
     <string name="stop_workout">운동 중단</string>
     <string name="stop_button">중단</string>
     <string name="stop_prompt">운동을 중단하면 현재 기록이 저장되지 않습니다.</string>
-    <string name="in_progress">진행 중인 운동</string>
+    <string name="gym_in_progress">진행 중인 운동</string>
     <string name="switch_prompt">%1$s을 이어서 할 수 있습니다. 새로 시작하면 현재 운동을 중단합니다.</string>
     <string name="switch_workout">중단 후 새 운동</string>
     <string name="switch_confirm">현재 운동을 중단하고 새 운동을 준비하시겠습니까?</string>

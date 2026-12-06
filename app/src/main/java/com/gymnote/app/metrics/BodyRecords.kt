@@ -112,7 +112,7 @@ internal fun BodyRecords(db: GymDatabase, records: List<BodyRecord>, unit: Strin
                             if (mode != 0) write { db.dao().save(Setting("bodyMode", "차트")) }
                         }) {
                         Spacer(Modifier.weight(1f))
-                        DetailValue(latest?.fmt(1) ?: "—", metric.unit(unit), unitColor = metric.color, center = true)
+                        DetailValue(latest?.fmt() ?: "—", metric.unit(unit), unitColor = metric.color, center = true)
                         Text(gymString(metric.label), Modifier.fillMaxWidth(), color = d.muted, fontSize = d.axis,
                             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                         Spacer(Modifier.weight(1f))
@@ -174,7 +174,7 @@ private fun BodyTable(items: List<Pair<LocalDate, BodyRecord>>, unit: String, in
     Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         BodyTableRow(labels, widths, heading = true)
         for ((date, record) in items) {
-            BodyTableRow(listOf(date.statsDate(true)) + BodyMetric.entries.map { it.value(record, unit)?.fmt(1) ?: "—" },
+            BodyTableRow(listOf(date.statsDate(true)) + BodyMetric.entries.map { it.value(record, unit)?.fmt() ?: "—" },
                 widths, heading = false) { inspect(record.id) }
         }
     }
@@ -199,7 +199,7 @@ private fun BodyTableRow(
 private fun BodyGrid(items: List<Pair<LocalDate, BodyRecord>>, unit: String, inspect: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fontScale = LocalDensity.current.fontScale
-        val cols = ((maxWidth + d.detailGap) / (d.bodyGridMin * fontScale + d.detailGap)).toInt().coerceIn(1, 3)
+        val cols = ((this.maxWidth + d.detailGap) / (d.bodyGridMin * fontScale + d.detailGap)).toInt().coerceIn(1, 3)
         Column(verticalArrangement = Arrangement.spacedBy(d.detailGap)) {
             items.chunked(cols).forEach { line ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.detailGap)) {
@@ -208,7 +208,7 @@ private fun BodyGrid(items: List<Pair<LocalDate, BodyRecord>>, unit: String, ins
                             Text(date.statsDate(true), Modifier.fillMaxWidth(), color = d.muted, fontSize = d.axis,
                                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                             BodyMetric.entries.forEach { metric ->
-                                DetailValue(metric.value(row, unit)?.fmt(1) ?: "—", metric.unit(unit),
+                                DetailValue(metric.value(row, unit)?.fmt() ?: "—", metric.unit(unit),
                                     unitColor = metric.color, size = d.body, center = true)
                             }
                         }

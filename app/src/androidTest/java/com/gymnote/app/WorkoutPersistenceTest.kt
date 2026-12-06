@@ -28,6 +28,43 @@ class WorkoutPersistenceTest {
     }
 
     @Test
+    fun delayedAndRepeatedCompletionUsesTheOriginalEventDeadline() = runBlocking {
+        val file = "gym-check-${UUID.randomUUID()}.db"
+        try {
+            withDatabase(file) { db ->
+                var wall = 30_000L
+                var mono = 5_000L
+                val repo = GymRepository(db, { wall }, { mono }, { 3 })
+                val exercise = Exercise(nameKo = "스쿼트", weightMode = "bodyweight")
+                db.dao().save(exercise)
+                val id = repo.createDraft("운동")
+                repo.addExercises(id, listOf(exercise.id, exercise.id))
+                val row = db.dao().rows(db.dao().items(id).first().id).single()
+                TrainingEdits(db).changeSet(row.id) { it.copy(reps = 8, restSeconds = 90) }
+                repo.start(id)
+
+                val tappedWall = wall + 1_000L
+                val tappedMono = mono + 1_000L
+                wall += 4_000L
+                mono += 4_000L
+                val completed = repo.toggleSet(row.id, restStartedAt = tappedWall,
+                    restStartedMonotonic = tappedMono, requestedDone = true)
+                assertEquals(tappedWall + 90_000L, completed.timerEndsAt)
+                assertEquals(tappedMono + 90_000L, completed.timerMonotonicMs)
+                assertEquals(tappedWall, db.dao().set(row.id)?.completedAt)
+
+                wall += 1_000L
+                mono += 1_000L
+                assertEquals(completed, repo.toggleSet(row.id, requestedDone = true))
+                assertTrue(requireNotNull(db.dao().set(row.id)).done)
+                assertEquals(completed, db.dao().active())
+            }
+        } finally {
+            context.deleteDatabase(file)
+        }
+    }
+
+    @Test
     fun activeAndCompletedWorkoutSurviveReopeningWithoutMutatingRoutine() = runBlocking {
         val file = "gym-session-${UUID.randomUUID()}.db"
         try {

@@ -18,7 +18,7 @@
     <string name="stats_summary_hint">Summary, attendance, time and calories</string>
     <string name="stats_estimated_calories">Estimated calories</string>
     <string name="stats_goal_set">Set a goal</string>
-    <string name="stats_goal_progress">%1$s / %2$s · %3$d%%</string>
+    <string name="stats_goal_progress">%1$s / %2$s · %3$s%%</string>
     <string name="stats_previous_same">Compared with the preceding period</string>
     <string name="stats_select_exercise">Select an exercise</string>
     <string name="stats_growth_change">%1$s%% %2$s</string>

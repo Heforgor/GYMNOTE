@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FitnessMathTest {
+    @Test fun calculatedResultsRoundHalfUpAndTrimTrailingZeros() {
+        val grouped = resultNumberFormat(java.util.Locale.US)
+        for ((number, expected) in listOf(44.80 to "44.8", 52.333 to "52.33", 60.0 to "60", 1.005 to "1.01")) {
+            assertEquals(expected, number.fmt())
+            assertEquals(expected, grouped.formatResult(number))
+        }
+    }
+
     @Test fun standardOneRmAndUnitRoundTrip() {
         assertEquals(101.333333, FitnessMath.oneRm(80.0, 8) ?: 0.0, 0.000001)
         assertEquals(80.0, FitnessMath.oneRm(80.0, 1, "Brzycki") ?: 0.0, 0.0)

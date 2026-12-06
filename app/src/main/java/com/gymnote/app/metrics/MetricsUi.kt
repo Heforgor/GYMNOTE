@@ -14,8 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -32,10 +30,20 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-internal fun Double.fmt(digits: Int = 1): String {
+internal fun Double.fmt(digits: Int = 2): String {
     if (!isFinite()) return "—"
     return String.format(Locale.US, "%." + digits + "f", this).let { if (digits == 0) it else it.trimEnd('0').trimEnd('.') }
 }
+internal fun resultNumberFormat(locale: Locale = Locale.getDefault(), grouping: Boolean = true) =
+    java.text.NumberFormat.getNumberInstance(locale).apply {
+        maximumFractionDigits = 2
+        roundingMode = java.math.RoundingMode.HALF_UP
+        isGroupingUsed = grouping
+    }
+
+internal fun java.text.NumberFormat.formatResult(value: Double): String =
+    if (value.isFinite()) format(value.toBigDecimal()) else "—"
+
 internal fun String.number() = trim().toDoubleOrNull()?.takeIf { it.isFinite() }
 internal fun String.positive() = number()?.takeIf { it > 0 }
 internal fun dateOrNull(s: String) = runCatching { LocalDate.parse(s) }.getOrNull()
@@ -56,7 +64,7 @@ internal fun WriteAction(): (suspend () -> Unit) -> Unit {
         try { save() } catch (e: CancellationException) { throw e } catch (_: Exception) {
             error = "저장하지 못했습니다. 입력값과 기기의 저장 공간을 확인하고 다시 시도해 주세요."
         }
-    }; Unit }
+    } }
 }
 
 @Composable

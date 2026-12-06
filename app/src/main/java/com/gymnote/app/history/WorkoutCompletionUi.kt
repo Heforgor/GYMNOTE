@@ -57,7 +57,7 @@ internal fun WorkoutCompletionContent(
     val shape = RoundedCornerShape(design.completionCorner)
     val noteLabel = gymString(R.string.completion_memo_hint)
     BoxWithConstraints(Modifier.fillMaxSize().background(design.background)) {
-        val noteHeight = (maxHeight * design.completionMemoHeightFraction).coerceAtLeast(design.completionMemoMin)
+        val noteHeight = (this.maxHeight * design.completionMemoHeightFraction).coerceAtLeast(design.completionMemoMin)
         Column(Modifier.fillMaxSize().padding(horizontal = design.inset)) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())

@@ -11,6 +11,14 @@ import java.time.ZoneId
 internal data class RoutineChange(val title: String, val values: List<RoutineValueChange> = emptyList())
 internal data class RoutineValueChange(val before: String, val after: String, val label: String? = null)
 
+internal suspend fun GymDao.resetUnfinishedTimedHolds(workoutId: String) {
+    for (item in items(workoutId).filter { it.isTimedHold }) {
+        for (set in rows(item.id).filter { !it.done && it.startedAt != null }) {
+            save(set.copy(startedAt = null, actualRestMs = null))
+        }
+    }
+}
+
 class GymRepository(
     val db: GymDatabase,
     private val now: () -> Long = System::currentTimeMillis,
@@ -70,7 +78,7 @@ class GymRepository(
         }
     }
 
-    suspend fun addExercises(workoutId: String, exerciseIds: List<String>) = db.withTransaction {
+    suspend fun addExercises(workoutId: String, exerciseIds: List<String>, allowCardio: Boolean = false) = db.withTransaction {
         val workout = requireNotNull(dao.workout(workoutId))
         check(workout.deletedAt == null && workout.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
         val start = (dao.items(workoutId).maxOfOrNull { it.position } ?: -1) + 1
@@ -78,7 +86,9 @@ class GymRepository(
             val exercise = requireNotNull(dao.exercise(id)?.takeIf { it.deletedAt == null }) {
                 "삭제된 운동이 있습니다. 운동을 다시 선택해 주세요."
             }
-            require(!exercise.isCardio) { "유산소 종목은 근력 세트에 추가할 수 없습니다." }
+            require(!exercise.isCardio || allowCardio && workout.routineId == null && workout.status != "ROUTINE") {
+                "유산소 종목은 자유운동에서 추가해 주세요."
+            }
             val item = WorkoutExercise(
                 workoutId = workoutId, exerciseId = id, nameKo = exercise.nameKo,
                 nameEn = exercise.nameEn, primaryMuscle = exercise.primaryMuscle,
@@ -162,11 +172,7 @@ class GymRepository(
         if (workout.status != "ACTIVE") return@withTransaction
         val timestamp = now()
         val remaining = workout.restRemaining(timestamp, monotonic(), boot())?.takeIf { it > 0 && workout.timerEndsAt != null }
-        for (item in dao.items(id).filter { it.isTimedHold }) {
-            for (set in dao.rows(item.id).filter { !it.done && it.startedAt != null }) {
-                dao.save(set.copy(startedAt = null, actualRestMs = null))
-            }
-        }
+        dao.resetUnfinishedTimedHolds(id)
         dao.save(workout.copy(
             status = "PAUSED", elapsedMs = workout.elapsed(timestamp, monotonic(), boot()),
             activeSince = null, activeMonotonicMs = null, updatedAt = timestamp,
@@ -217,27 +223,37 @@ class GymRepository(
         dao.save(workout.copy(deletedAt = if (deleted) timestamp else null, updatedAt = timestamp))
     }
 
-    suspend fun toggleSet(setId: String, restSeconds: Int = 60) = db.withTransaction {
+    suspend fun toggleSet(
+        setId: String, restSeconds: Int = 60, restStartedAt: Long = now(),
+        restStartedMonotonic: Long = monotonic(), requestedDone: Boolean? = null,
+    ) = db.withTransaction {
         val row = requireNotNull(dao.set(setId))
         val item = requireNotNull(dao.instance(row.instanceId))
         val workout = runningWorkout(item.workoutId)
+        if (requestedDone == row.done) return@withTransaction workout
         val timestamp = now()
         if (row.done) {
             dao.save(row.copy(done = false, completedAt = null, completionIntervalMs = null,
                 startedAt = if (item.isTimedHold) null else row.startedAt))
-            if (workout.timerSetId == row.id) dao.save(workout.copy(
-                timerSetId = null, timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, updatedAt = timestamp
-            ))
+            if (workout.timerSetId == row.id) {
+                val stopped = workout.withSetRest(row.id, null).copy(updatedAt = timestamp)
+                dao.save(stopped)
+                stopped
+            } else workout
         } else {
-            complete(workout, item, listOf(row), timestamp, restSeconds)
+            complete(workout, item, listOf(row), timestamp, restSeconds, restStartedAt, restStartedMonotonic)
         }
     }
 
-    suspend fun completeExercise(itemId: String, restSeconds: Int = 60) = db.withTransaction {
+    suspend fun completeExercise(
+        itemId: String, restSeconds: Int = 60, restStartedAt: Long = now(),
+        restStartedMonotonic: Long = monotonic(),
+    ) = db.withTransaction {
         val item = requireNotNull(dao.instance(itemId))
         val workout = runningWorkout(item.workoutId)
         val rows = dao.rows(itemId).filterNot { it.done }
-        if (rows.isNotEmpty()) complete(workout, item, rows, now(), restSeconds)
+        if (rows.isEmpty()) workout
+        else complete(workout, item, rows, now(), restSeconds, restStartedAt, restStartedMonotonic)
     }
 
     suspend fun markNextSetStarted(workoutId: String, itemId: String, setId: String? = null) = db.withTransaction {
@@ -260,21 +276,16 @@ class GymRepository(
     }
 
     private suspend fun complete(
-        workout: Workout, item: WorkoutExercise, rows: List<WorkoutSet>, timestamp: Long, restSeconds: Int
-    ) {
-        if (item.isTimedHold) {
-            require(rows.size == 1 && rows.single().startedAt?.let { it < timestamp } == true) {
-                "플랭크 세트를 시작한 뒤 완료해 주세요."
-            }
-        } else require(rows.all { row -> (row.reps ?: 0) > 0 && (row.weightMg != null || item.weightMode == "bodyweight") }) {
-            "중량과 1 이상의 횟수를 입력해 주세요."
-        }
+        workout: Workout, item: WorkoutExercise, rows: List<WorkoutSet>, timestamp: Long, restSeconds: Int,
+        restStartedAt: Long, restStartedMonotonic: Long,
+    ): Workout {
+        requireSetCompletion(item, rows, restStartedAt)
         val previous = dao.latestCompletion(workout.id)
         rows.forEachIndexed { index, row ->
-            dao.save(row.copy(done = true, completedAt = timestamp,
+            dao.save(row.copy(done = true, completedAt = restStartedAt,
                 reps = if (item.isTimedHold) null else row.reps,
                 weightMg = if (item.isTimedHold) null else row.weightMg,
-                completionIntervalMs = previous?.let { (timestamp - it).coerceAtLeast(0) }.takeIf { index == 0 }))
+                completionIntervalMs = previous?.let { (restStartedAt - it).coerceAtLeast(0) }.takeIf { index == 0 }))
         }
         val pair = item.groupId?.let { group ->
             dao.items(workout.id).filter { it.groupId == group }.takeIf { it.size == 2 }
@@ -285,16 +296,17 @@ class GymRepository(
         val inRound = partnerRows.any { !it.done && it.position <= round }
         val nextRound = pair?.flatMap { part -> dao.rows(part.id).filterNot { it.done }.map { part to it } }
             ?.minWithOrNull(compareBy({ it.second.position }, { it.first.position }))?.first
-        val timer = (rows.last().restSeconds ?: item.restSeconds ?: restSeconds).coerceIn(0, 600)
-            .takeIf { it > 0 && !inRound && dao.remainingSets(workout.id) > 0 }
+        val last = rows.last()
+        val seconds = effectiveRestSeconds(last.restSeconds, item.restSeconds, restSeconds)
+        val rest = setRestDeadline(seconds, restStartedAt, restStartedMonotonic,
+            hasNextSet = seconds > 0 && !inRound && dao.remainingSets(workout.id) > 0, waitingForPartner = inRound)
         dao.save(Setting(REST_NOTICE_MARKER, ""))
-        dao.save(Setting(REST_BUDGET, timer?.let { "${workout.id}:${it * 1000L}" }.orEmpty()))
-        dao.save(workout.copy(
-            timerEndsAt = timer?.let { timestamp + it * 1000L },
-            timerMonotonicMs = timer?.let { monotonic() + it * 1000L }, timerRemainingMs = null,
-            activeInstanceId = if (inRound) partner?.id else nextRound?.id ?: item.id,
-            timerSetId = rows.last().id.takeIf { timer != null }, updatedAt = timestamp
-        ))
+        dao.save(Setting(REST_BUDGET, rest?.let { "${workout.id}:${it.durationMs}" }.orEmpty()))
+        val completed = workout.withSetRest(last.id, rest).copy(
+            activeInstanceId = if (inRound) partner?.id else nextRound?.id ?: item.id, updatedAt = timestamp
+        )
+        dao.save(completed)
+        return completed
     }
 
     private suspend fun runningWorkout(id: String): Workout = requireNotNull(dao.workout(id)?.takeIf { it.status == "ACTIVE" }) {
@@ -307,6 +319,9 @@ class GymRepository(
         (row.weightMg?.let { java.math.BigDecimal.valueOf(it, 6).stripTrailingZeros().toPlainString() } ?: "—") +
             " kg × " + (row.reps?.toString() ?: "—")
 }
+
+internal fun effectiveRestSeconds(setSeconds: Int?, exerciseSeconds: Int?, defaultSeconds: Int): Int =
+    if (exerciseSeconds == 0) 0 else (setSeconds ?: exerciseSeconds ?: defaultSeconds).coerceIn(0, 600)
 
 fun Workout.elapsed(wallMs: Long, monotonicMs: Long, currentBoot: Int? = null): Long {
     val start = activeSince ?: return elapsedMs

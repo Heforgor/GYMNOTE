@@ -20,14 +20,12 @@ import com.gymnote.app.data.Workout
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.ui.optionLabel
 import com.gymnote.app.training.exerciseUsage
-import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.abs
 
 private val d = StatsDesign
 
@@ -114,9 +112,7 @@ internal fun rememberDetailData(db: GymDatabase, includeUsage: Boolean = false):
     return DetailData(rows, sessions, gyms, prefs, usage)
 }
 
-internal fun detailNumber(number: Double): String = NumberFormat.getNumberInstance().apply {
-    maximumFractionDigits = 2
-}.format(number)
+internal fun detailNumber(number: Double): String = resultNumberFormat().formatResult(number)
 
 @Composable
 internal fun StatsPlace(db: GymDatabase, data: DetailData) {
@@ -201,7 +197,7 @@ internal fun DetailedStats(db: GymDatabase, back: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.detailGap)) {
                 StatTile(gymString(R.string.workout_duration), detailNumber((sessions.sumOf { it.elapsedMs } / 60_000L).toDouble()),
                     gymString(R.string.stats_count_minutes), Modifier.weight(1f), "time")
-                if (energyEnabled) StatTile(gymString(R.string.stats_estimated_calories), energy.takeIf { it.isNotEmpty() }?.sum()?.fmt(0) ?: "—",
+                if (energyEnabled) StatTile(gymString(R.string.stats_estimated_calories), energy.takeIf { it.isNotEmpty() }?.sum()?.fmt() ?: "—",
                     "kcal", Modifier.weight(1f), "fire", d.bodyYellow)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.detailGap)) {

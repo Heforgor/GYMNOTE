@@ -157,7 +157,7 @@ internal class CsvTransfer(private val db: GymDatabase) {
         val newWorkoutIds = rows.map { it.workout.id }.distinct().filter { dao.workout(it) == null }.toSet()
         val newRows = rows.filter { it.workout.id in newWorkoutIds }
         val resolved = mappings.toMutableMap()
-        val available = dao.exercises().first().filter { it.deletedAt == null && !it.isCardio }.toMutableList()
+        val available = dao.exercises().first().toMutableList()
         var created = 0
         val automaticCustom = mutableSetOf<String>()
         val settings = dao.csvMatchSettingsFlow().first().associate { it.key to it.value }
@@ -165,17 +165,22 @@ internal class CsvTransfer(private val db: GymDatabase) {
         for (item in newRows.map { it.item }.distinctBy { it.exerciseId }) {
             val selected = mappings[item.exerciseId]?.let(::canonicalExerciseId)
             val source = gymnoteMappingKey(item.exerciseId)
-            val target = if (selected != null) requireNotNull(available.find { it.id == selected }) {
-                "‘${item.nameKo}’에 연결된 운동을 찾을 수 없습니다."
-            } else matcher.gymnote(item)
-                ?: matcher.placeholder(source)
-                ?: Exercise(nameKo = item.nameKo.ifBlank { item.exerciseId }, custom = true, weightMode = item.weightMode).also {
-                    automaticCustom.add(item.exerciseId)
-                    dao.save(it)
-                    available.add(it)
-                    created++
-                    matcher = CsvExerciseMatcher(available, settings)
-                }
+            val exactCardio = matcher.exactGymnoteCardio(item.exerciseId)
+            val target = when {
+                exactCardio != null && item.exerciseId !in manual -> exactCardio
+                selected != null -> requireNotNull(available.find {
+                    it.id == selected && (it.isExactCsvCardio(item.exerciseId) || (it.deletedAt == null && !it.isCardio))
+                }) { "‘${item.nameKo}’에 연결된 운동을 찾을 수 없습니다." }
+                else -> matcher.gymnote(item)
+                    ?: matcher.placeholder(source)
+                    ?: Exercise(nameKo = item.nameKo.ifBlank { item.exerciseId }, custom = true, weightMode = item.weightMode).also {
+                        automaticCustom.add(item.exerciseId)
+                        dao.save(it)
+                        available.add(it)
+                        created++
+                        matcher = CsvExerciseMatcher(available, settings)
+                    }
+            }
             resolved[item.exerciseId] = target.id
             if (matcher.placeholder(source)?.id?.let { it != target.id } == true) rememberCsvPlaceholder(dao, source)
             dao.save(Setting(source, target.id))
@@ -218,7 +223,8 @@ internal class CsvTransfer(private val db: GymDatabase) {
                 val item = sets.first().item
                 require(sets.all { it.item == item } && dao.instance(item.id) == null) { "종목 ID가 중복되었습니다." }
                 val mapped = requireNotNull(dao.exercise(canonicalExerciseId(mappings[item.exerciseId] ?: item.exerciseId))
-                    ?.takeIf { if (fleek) it.deletedAt == null else !it.isCardio }) { "가져올 운동 종목을 연결하세요." }
+                    ?.takeIf { if (fleek) it.deletedAt == null else !it.isCardio || it.isExactCsvCardio(item.exerciseId) }
+                ) { "가져올 운동 종목을 연결하세요." }
                 dao.save(item.copy(exerciseId = mapped.id, nameKo = if (fleek) mapped.nameKo else item.nameKo.ifBlank { mapped.nameKo },
                     weightMode = if (fleek) mapped.weightMode else item.weightMode,
                     nameEn = mapped.nameEn, primaryMuscle = mapped.primaryMuscle,

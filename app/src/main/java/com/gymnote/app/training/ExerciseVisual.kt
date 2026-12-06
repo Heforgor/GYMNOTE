@@ -253,7 +253,7 @@ private fun ExerciseImageDialog(exercise: Exercise, title: String, asset: Exerci
             Surface(shape = RoundedCornerShape(WorkoutEntryDesign.sheetCorner), color = colors.surface,
                 modifier = Modifier.fillMaxWidth()) {
                 BoxWithConstraints {
-                    val imageHeight = (maxHeight * .55f).coerceAtMost(360.dp)
+                    val imageHeight = (this.maxHeight * .55f).coerceAtMost(360.dp)
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

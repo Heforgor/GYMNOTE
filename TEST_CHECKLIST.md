@@ -1,6 +1,51 @@
 # 검증 체크리스트
 아래는 테스트 계획과 이전 버전의 실제 기록이다. 결과에는 기기, OS, 빌드와 오류를 남긴다.
 
+## Compose 비공개 문자열 리소스 충돌 검증
+
+- [x] `:app:compileDebugKotlin` 통과. 한국어·영어 `strings.xml`의 키 685개가 일치하고 파일 내 중복 키와 기존 이름 참조가 없음을 확인했다. 전체 IDE 검사는 별도로 실행하지 않았다.
+
+## 백업·CSV 복원 및 휴식 알람 권한 검증
+
+- [x] 프로젝트에 설정된 JDK 21로 `:app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin`, `CsvDefaultMatchTest` 통과. 셸 기본 환경에는 JAVA_HOME이 없었고 Android Studio 기본 JBR 25는 현재 Gradle과 호환되지 않아 프로젝트 JDK를 명시했다.
+- [ ] 백업 복원 후 미완료 플랭크만 초기화되는 경우와 자체 CSV의 정확한 유산소 ID 및 중복 방지를 검사하는 계측 테스트를 추가했다. 테스트 코드는 컴파일했으며 실행은 남아 있다.
+- [ ] Android 12 이상 실기기에서 권한 미허용 시 기존 보조 알람, 설정에서 허용 후 진행 중 휴식 알람 재예약, 종료음 1회 재생을 확인한다. 에뮬레이터와 자동 UI 검증은 실행하지 않았다.
+
+## Compose 제약 스코프 검사 검증
+
+- [x] 지정한 11개 소스 파일을 Android Studio 파일 검사로 확인했다. 13곳의 제약 참조를 명시한 뒤 `UnusedBoxWithConstraintsScope` 오류 보고가 없었다. 일부 파일에서 경고 단계 제한이 있었으나 오류 결과는 반환됐다.
+- [x] `:app:compileDebugKotlin` 통과. 에뮬레이터와 자동 UI 검증은 실행하지 않았다.
+
+## 운동 입력 코드 경고 정리 검증
+
+- [x] `:app:compileDebugKotlin` 통과. 별도의 IDE 검사 및 테스트는 실행하지 않았다.
+
+## 휴식 타이머 초 표시 검증
+
+- [x] `:app:compileDebugKotlin` 및 `RestTimerDisplayTest` 4건 통과. 대기 60초, 시작 59초, 다음 초 경계, 표시가 0이어도 남은 시간이 있으면 계속 작동하는지 확인했다.
+- [ ] 축소·확장 타이머에서 시작 시 표시와 60초 시점 종료 알림을 실기기에서 확인한다.
+
+## 휴식 타이머 낙관적 표시 검증
+
+- [x] `:app:compileDebugKotlin` 및 `WorkoutTimingTest`·`RestTimerDisplayTest` 9건 통과. 숫자가 처음 감소하기 전에도 작동하는 상태, 0초, 일시정지, 만료 및 클릭 시각 기준을 확인했다.
+- [ ] 실기기에서 디버그 `adb logcat -s RestTimer:D`로 클릭부터 첫 그리기, 첫 초 변경, 트랜잭션 완료 및 Room 반영의 차이를 측정한다. 최초 그리기 로그는 화면 패널의 실제 표시 시각을 의미하지 않는다. 에뮬레이터와 자동 UI 검증은 실행하지 않았다.
+
+## 세트 완료·키패드 실기기 후속 검증
+
+- [x] `:app:compileDebugKotlin`과 `:app:compileDebugAndroidTestKotlin` 통과. `WorkoutTimingTest`와 `KeypadViewportTest` 9건 통과. 지연 후에도 유지되는 이벤트 마감 시각, 첫 1초 표시, 유효 입력, 0초·마지막 세트·슈퍼세트 제외 조건과 가려진 거리 계산을 확인했다.
+- [ ] Room의 저장 지연·동일 완료 요청 회귀 테스트는 추가하고 컴파일했다. 계측 테스트는 실행하지 않았다.
+- [ ] 실기기에서 체크 직후 완료 표시와 타이머 작동, 종료 알림, 화면 전환, 이미 보이는 입력칸의 이동량 0 및 가려진 입력칸만 이동하는지 확인한다.
+
+## 운동 입력 및 기록 수정 검증
+
+- [x] `:app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin` 통과. `WorkoutTimingTest` 및 `FitnessMathTest` 7건 통과. 0초 설정과 휴식 시각 계산, 소수 둘째 자리 반올림과 0 생략을 확인했다. 열량 화면 계측 테스트의 표시 기대값을 갱신했다.
+- [ ] 세트 체크 직후 타이머 응답과 중복 터치, 종목 통계에서 복귀, 키패드 표시·최소 스크롤·시스템 뒤로가기, 편집 취소, 유산소 자유운동을 실기기에서 확인한다. 에뮬레이터와 자동 UI 테스트는 실행하지 않았다.
+
+## 운동 중 사용성 수정 검증
+
+- [x] `:app:compileDebugKotlin` 통과. `WorkoutTimingTest` 3건 통과. 단조 시계, 일시정지, 재부팅 시 휴식 마감 시각, 기본값·개별 설정·명시적 0초의 우선순위를 확인했다.
+- [ ] 실기기에서 달력 화살표·스와이프·세로 스크롤, 주간 그래프 7요일 터치·드래그, 화면 잠금 후 경과 시간, 자유운동과 루틴의 90초·0초·기본값 연동, 세트 완료 직후 타이머 및 종료 알림을 확인한다. 에뮬레이터 및 자동 UI 검증은 실행하지 않았다.
+
 ## README 출시 정보 갱신 검증
 
 - [x] 현재 README를 메모리에서 검증했다. 지정 줄의 네 항목만 변경됐으며 UTF-8 BOM, LF·CRLF, 유사한 본문은 보존됐다. 줄 누락 및 중복은 차단했고, README 파일 자체의 SHA-256은 검증 전후 같았다. 대상 파일의 `git diff --check`를 통과했다.

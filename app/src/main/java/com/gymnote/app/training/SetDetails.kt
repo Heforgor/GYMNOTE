@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.R
 import com.gymnote.app.data.WorkoutSet
@@ -136,17 +137,32 @@ internal fun RestSetting(title: String, initial: Int?, close: () -> Unit, save: 
     val count = raw.toIntOrNull()?.takeIf { it in 0..600 }
     EntryOptionSheet(title, close) {
         val d = WorkoutEntryDesign
+        val shape = RoundedCornerShape(d.cellCorner)
         Row(Modifier.fillMaxWidth().padding(horizontal = d.inset), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center) {
-            EntryAction("−$interval", "minus", d.accent, true, {
-                raw = ((count ?: defaults) - interval).coerceAtLeast(0).toString()
-            }, Modifier.weight(1f))
-            OutlinedTextField(raw, { if (it.length <= 3 && it.all(Char::isDigit)) raw = it },
-                Modifier.widthIn(max = 110.dp).weight(1.1f), suffix = { Text(gymString(R.string.seconds)) },
-                singleLine = true, isError = count == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            EntryAction("+$interval", "plus", d.accent, true, {
-                raw = ((count ?: defaults) + interval).coerceAtMost(600).toString()
-            }, Modifier.weight(1f))
+            horizontalArrangement = Arrangement.spacedBy(d.cellGap)) {
+            @Composable fun Step(label: String, delta: Int) {
+                Surface(onClick = { raw = ((count ?: defaults) + delta).coerceIn(0, 600).toString() },
+                    shape = shape, color = d.cell, contentColor = d.accent, modifier = Modifier.size(58.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(label, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                }
+            }
+            Step("−$interval", -interval)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                OutlinedTextField(raw, { if (it.length <= 3 && it.all(Char::isDigit)) raw = it },
+                    Modifier.fillMaxWidth(), shape = shape,
+                    textStyle = MaterialTheme.typography.headlineMedium.copy(
+                        color = d.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                    suffix = { Text(gymString(R.string.seconds), style = MaterialTheme.typography.labelSmall) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = d.cell, unfocusedContainerColor = d.cell,
+                        focusedBorderColor = d.accent, unfocusedBorderColor = d.muted),
+                    singleLine = true, isError = count == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Text(gymString(R.string.rest_by_exercise), Modifier.padding(top = 4.dp),
+                    color = d.muted, style = MaterialTheme.typography.labelMedium)
+            }
+            Step("+$interval", interval)
         }
         EntryOptionRow("timer", gymString(R.string.use_default_rest)) { save(null) }
         Row(Modifier.fillMaxWidth().padding(end = d.inset), horizontalArrangement = Arrangement.End) {

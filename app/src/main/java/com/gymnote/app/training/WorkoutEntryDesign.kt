@@ -47,6 +47,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -201,7 +204,7 @@ internal fun EntryHeader(
 ) {
     val d = WorkoutEntryDesign
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = d.headerHeight)) {
-        val visibleCount = count.coerceIn(0, if (maxWidth < d.compactHeaderWidth) 5 else 9)
+        val visibleCount = count.coerceIn(0, if (this.maxWidth < d.compactHeaderWidth) 5 else 9)
         val progressSpace = if (visibleCount == 0) 0.dp
             else d.activeSegment + (d.inactiveSegment + d.progressGap) * (visibleCount - 1)
         val clockWidth = (maxWidth / 2 - progressSpace / 2 - d.touch - d.progressGap)
@@ -268,9 +271,9 @@ internal fun EntrySection(
 }
 
 internal class EntryTimerActions(
-    val running: Boolean,
     val canPlay: Boolean,
     val canAdjust: Boolean,
+    val controlsLocked: Boolean,
     val step: Int,
     val adjust: (Int) -> Unit,
     val playPause: () -> Unit,
@@ -278,9 +281,15 @@ internal class EntryTimerActions(
 )
 
 @Composable
-internal fun EntryRestBar(remaining: Int, expand: () -> Unit, actions: EntryTimerActions) {
+internal fun EntryRestBar(
+    display: State<RestTimerDisplay>, timerSetId: String?, expand: () -> Unit, actions: EntryTimerActions,
+    trace: RestTimerTrace?, source: String,
+) {
+    val timer = display.value
+    val remaining = timer.seconds
     val d = WorkoutEntryDesign
-    Column(Modifier.fillMaxWidth().heightIn(min = d.timerHeight)
+    SideEffect { trace?.mark("compact_ui_applied_$source") }
+    Column(Modifier.traceRestDraw(trace, "compact", source).fillMaxWidth().heightIn(min = d.timerHeight)
         .clip(RoundedCornerShape(topStart = d.timerCorner, topEnd = d.timerCorner)).background(d.background)
         .pointerInput(expand) {
             var drag = 0f
@@ -300,10 +309,10 @@ internal fun EntryRestBar(remaining: Int, expand: () -> Unit, actions: EntryTime
             Row(Modifier.weight(1f).clickable(onClick = expand).clearAndSetSemantics {
                 contentDescription = "$remaining $unit"
             }, verticalAlignment = Alignment.CenterVertically) {
-                RollingRestDigits(remaining, clockStyle, d.text)
+                key(timerSetId) { RollingRestDigits(remaining, clockStyle, d.text) }
                 Text(unit, Modifier.padding(start = 5.dp), color = d.text, style = clockStyle)
             }
-            EntryTimerButtons(actions, expanded = false)
+            EntryTimerButtons(actions, running = timer.running, expanded = false)
         }
     }
 }
@@ -317,8 +326,9 @@ private fun EntryTimerHandle(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun ExpandedEntryRestTimer(
-    visible: Boolean, seconds: Int, remainingMs: Long, budgetMs: Long,
-    wallDeadline: Long?, monotonicDeadline: Long?, selectedPreset: Int?, actions: EntryTimerActions,
+    visible: Boolean, display: State<RestTimerDisplay>,
+    wallDeadline: Long?, monotonicDeadline: Long?, timerSetId: String?,
+    selectedPreset: Int?, actions: EntryTimerActions, trace: RestTimerTrace?, source: String,
     close: () -> Unit, settings: () -> Unit, preset: (Int?) -> Unit
 ) {
     val d = WorkoutEntryDesign
@@ -330,7 +340,9 @@ internal fun ExpandedEntryRestTimer(
             enter = scaleIn(tween(GymMotion.sheet), initialScale = .95f) + fadeIn(tween(GymMotion.sheet)),
             exit = scaleOut(tween(GymMotion.sheet), targetScale = .95f) + fadeOut(tween(GymMotion.sheet)),
         ) {
-        Box(Modifier.fillMaxSize().background(d.background)) {
+        val timer = display.value
+        SideEffect { trace?.mark("expanded_ui_applied_$source") }
+        Box(Modifier.traceRestDraw(trace, "expanded", source).fillMaxSize().background(d.background)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = d.timerPadding),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(d.sheetGap).collapseTimerOnSwipe(close),
@@ -339,14 +351,14 @@ internal fun ExpandedEntryRestTimer(
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(gymString(R.string.rest_time), Modifier.weight(1f), color = d.text,
                         fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                    EntryTimerControl("settings", gymString(R.string.settings), false, true, false, settings)
-                    EntryTimerControl("close", gymString(R.string.close), false, true, false, close)
+                    EntryTimerControl("settings", gymString(R.string.settings), false, true, false, action = settings)
+                    EntryTimerControl("close", gymString(R.string.close), false, true, false, action = close)
                 }
                 Box(Modifier.padding(top = d.expandedRingTop).fillMaxWidth(d.ringWidthFraction)
                     .aspectRatio(1f).collapseTimerOnSwipe(close),
                     contentAlignment = Alignment.Center) {
                     val progress = rememberRestProgress(
-                        remainingMs, budgetMs, wallDeadline, monotonicDeadline, actions.running,
+                        timer.remainingMs, timer.budgetMs, wallDeadline, monotonicDeadline, timer.running, timerSetId,
                     )
                     Canvas(Modifier.fillMaxSize()) {
                         val stroke = size.width * d.ringStrokeFraction
@@ -360,19 +372,21 @@ internal fun ExpandedEntryRestTimer(
                                 0f, 360f * fraction, false, inset, ring, style = style)
                         }
                     }
-                    RollingRestDigits(seconds, centerDigits = true, style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = d.ringClock, lineHeight = d.ringClock * 1.05f, fontWeight = FontWeight.SemiBold), ink = d.text)
+                    key(timerSetId) {
+                        RollingRestDigits(timer.seconds, centerDigits = true, style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = d.ringClock, lineHeight = d.ringClock * 1.05f, fontWeight = FontWeight.SemiBold), ink = d.text)
+                    }
                 }
                 Spacer(Modifier.height(d.expandedButtonsTop))
-                EntryTimerButtons(actions, expanded = true)
+                EntryTimerButtons(actions, running = timer.running, expanded = true)
                 Row(Modifier.fillMaxWidth().padding(top = d.presetTop).horizontalScroll(rememberScrollState())
                     .padding(horizontal = d.inset), horizontalArrangement = Arrangement.spacedBy(d.presetGap)) {
                     val choices = listOf<Int?>(null) + d.timerPresets
                     choices.forEach { value ->
-                        val active = value != null && selectedPreset == value
+                        val active = selectedPreset == (value ?: 0)
                         Box(Modifier.heightIn(min = d.presetHeight).clip(CircleShape)
                             .border(1.dp, if (active) d.accent else d.muted, CircleShape)
-                            .selectable(active, enabled = actions.canAdjust, role = Role.RadioButton) { preset(value) }
+                            .selectable(active, enabled = actions.canAdjust && !actions.controlsLocked, role = Role.RadioButton) { preset(value) }
                             .padding(horizontal = d.actionIcon), contentAlignment = Alignment.Center) {
                             Text(if (value == null) gymString(R.string.entry_rest_clear_preset)
                                 else "${value / 60}:${(value % 60).toString().padStart(2, '0')}",
@@ -389,14 +403,16 @@ internal fun ExpandedEntryRestTimer(
 @Composable
 private fun rememberRestProgress(
     remainingMs: Long, budgetMs: Long, wallDeadline: Long?, monotonicDeadline: Long?, running: Boolean,
+    timerSetId: String?,
 ): () -> Float {
     val owner = LocalLifecycleOwner.current
     val target = (remainingMs.toFloat() / budgetMs).coerceIn(0f, 1f)
-    val displayed = remember { mutableFloatStateOf(target) }
-    val correction = remember { Animatable(0f) }
-    val wasRunning = remember { mutableStateOf(running) }
+    // A new set countdown starts from its own progress on the first draw.
+    val displayed = remember(timerSetId) { mutableFloatStateOf(target) }
+    val correction = remember(timerSetId) { Animatable(0f) }
+    val wasRunning = remember(timerSetId) { mutableStateOf(running) }
     val waitingAtZero = !running && wallDeadline != null && remainingMs == 0L
-    LaunchedEffect(owner, running, wallDeadline, monotonicDeadline, budgetMs, if (running) null else target) {
+    LaunchedEffect(owner, timerSetId, running, wallDeadline, monotonicDeadline, budgetMs, if (running) null else target) {
         val pausing = wasRunning.value && !running && wallDeadline == null && remainingMs > 0 && target < 1f
         wasRunning.value = running
         if (waitingAtZero) {
@@ -463,29 +479,31 @@ private fun Modifier.collapseTimerOnSwipe(close: () -> Unit): Modifier = pointer
 }
 
 @Composable
-private fun EntryTimerButtons(actions: EntryTimerActions, expanded: Boolean) {
+private fun EntryTimerButtons(actions: EntryTimerActions, running: Boolean, expanded: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        EntryTimerControl("minus", gymString(R.string.entry_rest_decrease, actions.step), true, actions.canAdjust, expanded) {
+        EntryTimerControl("minus", gymString(R.string.entry_rest_decrease, actions.step), true, actions.canAdjust, expanded, interactive = !actions.controlsLocked) {
             actions.adjust(-actions.step)
         }
-        EntryTimerControl("plus", gymString(R.string.entry_rest_increase, actions.step), true, actions.canAdjust, expanded) {
+        EntryTimerControl("plus", gymString(R.string.entry_rest_increase, actions.step), true, actions.canAdjust, expanded, interactive = !actions.controlsLocked) {
             actions.adjust(actions.step)
         }
-        EntryTimerControl(if (actions.running) "pause" else "play",
-            gymString(if (actions.running) R.string.entry_rest_pause else R.string.entry_rest_play),
-            false, actions.canPlay, expanded, actions.playPause)
-        EntryTimerControl("stop", gymString(R.string.entry_rest_stop), false, true, expanded, actions.stop)
+        EntryTimerControl(if (running) "pause" else "play",
+            gymString(if (running) R.string.entry_rest_pause else R.string.entry_rest_play),
+            false, actions.canPlay, expanded, interactive = !actions.controlsLocked, action = actions.playPause)
+        EntryTimerControl("stop", gymString(R.string.entry_rest_stop), false, true, expanded,
+            interactive = !actions.controlsLocked, action = actions.stop)
     }
 }
 
 @Composable
 private fun EntryTimerControl(
-    icon: String, label: String, circle: Boolean, enabled: Boolean, expanded: Boolean, action: () -> Unit
+    icon: String, label: String, circle: Boolean, enabled: Boolean, expanded: Boolean,
+    interactive: Boolean = true, action: () -> Unit
 ) {
     val d = WorkoutEntryDesign
     Box(Modifier.width(if (expanded) d.expandedButtonWidth else d.timerButtonWidth)
         .heightIn(min = if (expanded) d.expandedDot + d.headingGap else d.touch)
-        .motionClick(enabled, action)
+        .motionClick(enabled && interactive, action)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         if (circle) Box(Modifier.size(if (expanded) d.expandedDot else d.timerDot)
             .background(if (enabled) d.accent else d.muted, CircleShape))
