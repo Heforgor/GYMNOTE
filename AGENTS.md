@@ -26,6 +26,8 @@
 
 11. 작업을 마칠 때마다 `DEVELOPMENT_STATUS.md`의 현재 버전, 완료·미완료 항목과 다음 작업을 갱신한다. 검증 결과는 `TEST_CHECKLIST.md`에 실제 실행 결과와 미검증 범위를 기록한다. 사용자에게 보이는 변경이나 출시 상태가 달라졌으면 `CHANGELOG.md`, `README.md`, 해당 `release-notes/` 문서도 함께 갱신한다.
 
+반복 사용하는 명령어나 자동화 방식이 바뀌면 [COMMAND_GUIDE.md](COMMAND_GUIDE.md)의 해당 부분도 갱신한다. 일반 개발 중에는 이 가이드를 작업에 필요한 경우에만 읽거나 수정한다.
+
 ## 새 채팅에서 개발·출시 이어가기
 
 사용자가 `GYMNOTE v1.0.2 출시해줘` 또는 이와 유사하게 요청하면 [release.ps1](release.ps1)과 [RELEASE_GUIDE.md](RELEASE_GUIDE.md)를 사용한다. 최초 설정에서 저장한 JDK와 기존 서명 프로필을 재사용한다. 프로필이 없거나 경로가 실제로 바뀐 경우에만 다시 설정한다. 앱 변경사항을 검토해 출시 노트 원본을 준비하고, 스크립트의 요약과 실기기 확인 후 사용자에게 최종 승인 한 번을 받는다. 자동 검증만 요청된 경우 `-ValidateOnly`를 사용한다.
@@ -34,7 +36,9 @@
 
 1. 작업 시작 시 확인한 개발 상태와 검증 기록을 바탕으로 `app/build.gradle.kts`의 버전 설정과 출시 대상 변경 내역을 검토한다.
 2. 출시 작업에 들어가기 전 [GitHub Releases](https://github.com/Heforgor/GYMNOTE/releases)에서 대상 버전의 게시 여부와 이전 APK의 versionCode를 확인한다. 대상 버전이 이미 게시되어 있으면 기존 게시물을 덮어쓰지 말고 사용자에게 알린다.
-3. 정식 APK는 이전 출시 APK와 같은 applicationId 및 서명 인증서를 사용하며 versionCode는 이전보다 높아야 한다. 실행 절차와 실기기 확인 항목은 [RELEASE_GUIDE.md](RELEASE_GUIDE.md)를 따른다.
+3. APK를 준비하기 전에 로컬 HEAD와 원격 브랜치의 커밋이 동일하고, 해당 커밋의 최신 Android CI에서 `build`와 `instrumented`가 성공했는지 확인한다. 결과 없음·진행 중·실패는 출시 중단 조건이다. 발견한 오류는 별도 수정 작업으로 다룬다.
+4. 빌드 입력과 APK 검증이 일치하는 서명 후보를 재사용한다. 캐시를 확인할 수 없으면 `assembleRelease`를 한 번 실행하고 실패 시 로컬 로그를 확인한다. 실기기 확인과 최종 승인은 매 출시에서 진행한다.
+5. 정식 APK는 이전 출시 APK와 같은 applicationId 및 서명 인증서를 사용하며 versionCode는 이전보다 높아야 한다. 실행 절차와 실기기 확인 항목은 [RELEASE_GUIDE.md](RELEASE_GUIDE.md)를 따른다.
 
 ### Windows 로컬 빌드와 기존 서명 설정
 

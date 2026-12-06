@@ -70,6 +70,79 @@ function ApkInfo([string]$Path) {
     [pscustomobject]@{ Package=$Matches[1]; Code=[int]$Matches[2]; Version=$Matches[3]; Signer=$signers[0] }
 }
 
+function RequireReleaseCI([string]$Commit,[string]$Branch) {
+    $runs = @(Run $gh @('run','list','--repo',$repo,'--workflow','android.yml','--branch',$Branch,
+        '--commit',$Commit,'--limit','1','--json','databaseId,headSha,status,conclusion,url') 'Find required Android CI' |
+        ConvertFrom-Json)
+    if ($runs.Count -ne 1) { throw "No Android CI result for $Commit." }
+    $run = $runs[0]
+    if ($run.headSha -ne $Commit -or $run.status -ne 'completed' -or $run.conclusion -ne 'success') {
+        throw "Required Android CI has not passed for $Commit. $($run.url)"
+    }
+    $details = Run $gh @('run','view',[string]$run.databaseId,'--repo',$repo,
+        '--json','headSha,status,conclusion,jobs') 'Verify required Android CI jobs' | ConvertFrom-Json
+    foreach ($job in 'build','instrumented') {
+        if (@($details.jobs | Where-Object { $_.name -eq $job -and $_.status -eq 'completed' -and $_.conclusion -eq 'success' }).Count -ne 1 -or
+            $details.headSha -ne $Commit -or $details.status -ne 'completed' -or $details.conclusion -ne 'success') {
+            throw "Required CI job $job has not passed for $Commit. $($run.url)"
+        }
+    }
+    Write-Host "Android CI passed: $($run.url)"
+}
+
+function FileHash([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+
+function TryBuildFingerprint([string]$Commit,[string]$Version,[long]$Code,[string]$Signer) {
+    try { BuildFingerprint $Commit $Version $Code $Signer }
+    catch { Write-Warning 'Build input identity could not be verified. Candidate caching is disabled.' }
+}
+
+function BuildFingerprint([string]$Commit,[string]$Version,[long]$Code,[string]$Signer) {
+    # Custom Gradle configuration and ignored inputs outside the known generated paths are cache misses.
+    $gradleUserDir = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { Join-Path $env:USERPROFILE '.gradle' }
+    foreach ($path in 'gradle.properties','init.gradle','init.gradle.kts','init.d') {
+        if (Test-Path -LiteralPath (Join-Path $gradleUserDir $path)) { return }
+    }
+    if (Get-ChildItem Env: | Where-Object { $_.Name -match '^(ORG_GRADLE_PROJECT_|GRADLE_OPTS$|JAVA_OPTS$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$)' }) { return }
+    $ignored = @(Run git @('-c','core.quotePath=false','ls-files','--others','--ignored','--exclude-standard','--directory') 'Check ignored build inputs')
+    if ($ignored | Where-Object { $_ -notmatch '^(?:(?:app/)?(?:build|\.gradle|\.kotlin)/|\.idea/|local\.properties$|app/release/GYMNOTE-v[0-9.]+\.apk$)' }) { return }
+
+    $identity = @( 'release-candidate-v1', $Commit, $Version, $Code, $Signer,
+        $PSScriptRoot, $profile.JavaHome, $profile.SdkHome, $gradleUserDir, $profile.KeyCredential.UserName,
+        (FileHash $profile.KeyStore) )
+    $tracked = @(Run git @('-c','core.quotePath=false','ls-files') 'List checked out build inputs')
+    foreach ($path in $tracked + @('local.properties')) {
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            $identity += "$path $(FileHash $path)"
+        } elseif ($path -ne 'local.properties') { return }
+    }
+    $toolRoots = @((Join-Path $profile.JavaHome 'release'),(Join-Path $profile.JavaHome 'lib/modules'),
+        (Join-Path $profile.JavaHome 'bin'),
+        (Join-Path $profile.SdkHome 'build-tools/35.0.0'),(Join-Path $profile.SdkHome 'platforms/android-35'),
+        (Join-Path $gradleUserDir 'caches/modules-2/files-2.1'))
+    foreach ($root in $toolRoots) {
+        if (!(Test-Path -LiteralPath $root)) { return }
+        foreach ($file in (Get-ChildItem -LiteralPath $root -File -Recurse | Sort-Object FullName)) {
+            $identity += "$($file.FullName) $(FileHash $file.FullName)"
+        }
+    }
+    $digest = [Security.Cryptography.SHA256]::Create()
+    try { ([BitConverter]::ToString($digest.ComputeHash($utf8.GetBytes(($identity -join "`n"))))).Replace('-','').ToLowerInvariant() }
+    finally { $digest.Dispose() }
+}
+
+function BuildSignedApk([string]$Log) {
+    # Windows PowerShell can turn native stderr into a terminating error under Stop.
+    $ErrorActionPreference = 'Continue'
+    & .\gradlew.bat ':app:assembleRelease' '-PgymnoteSignRelease=true' '--no-daemon' '--console=plain' --stacktrace 2>&1 |
+        Out-File -LiteralPath $Log -Encoding utf8 -ErrorAction Stop
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content -LiteralPath $Log -Tail 60 | Write-Host
+        throw "Signed Release build failed. Full log: $Log"
+    }
+    Write-Host "Signed Release build passed. Log: $Log"
+}
+
 function CheckOutgoingPath([string]$Path) {
     if ($Path -match '(?i)(^|/)(?:\.env[^/]*|local\.properties|(?:signing|keystore)\.properties|release-profile\.xml|google-services\.json)(?:$|/)' -or
         $Path -match '(?i)\.(?:jks|keystore|p12|pfx|pem|key|csv|db|sqlite3?|bak|apk|aab|zip|7z|tar|gz)$') {
@@ -189,7 +262,11 @@ try {
     if ($refs.Count -ne 1 -or ($refs[0] -split '\s+')[1] -ne $branchRef) { throw 'Remote branch is missing or the tag already exists.' }
     $remoteHead = ($refs[0] -split '\s+')[0]
     $start = Run git @('rev-parse','HEAD') 'Read current commit'
-    $null = Run git @('merge-base','--is-ancestor',$remoteHead,$start) 'Verify fast-forward; fetch and reconcile origin first if needed'
+    if ($remoteHead -ne $start) { throw 'Push or reconcile the branch before releasing: local HEAD must match origin.' }
+    if (Run git @('ls-files','-v') 'Check Git index flags' | Where-Object { $_ -cmatch '^[a-zS] ' }) {
+        throw 'Clear assume-unchanged and skip-worktree flags before releasing.'
+    }
+    RequireReleaseCI $start $branch
     $releaseTags = @(ReleaseTags)
     if ($tag -in $releaseTags -or $Version -in $releaseTags -or
         @(Run git @('tag','--list',$tag,$Version) 'Check local tags').Count) { throw 'A release or local tag already exists.' }
@@ -227,35 +304,62 @@ try {
         $originalFiles[$gradlePath] = [IO.File]::ReadAllBytes($gradlePath)
         $expectedFiles[$gradlePath] = $newGradle
         WriteText $gradlePath $newGradle
-        $gradlew = Join-Path $PSScriptRoot 'gradlew.bat'
-        Run $gradlew @(':app:compileDebugKotlin','--no-daemon','--console=plain') 'Kotlin compilation'
-        $signing = @{
-            GYMNOTE_SIGNING_STORE=$profile.KeyStore
-            GYMNOTE_SIGNING_ALIAS=$profile.KeyCredential.UserName
-            GYMNOTE_SIGNING_STORE_PASSWORD=$profile.StoreCredential.GetNetworkCredential().Password
-            GYMNOTE_SIGNING_KEY_PASSWORD=$profile.KeyCredential.GetNetworkCredential().Password
-        }
-        $oldEnv = @{}
-        try {
-            foreach ($name in $signing.Keys) {
-                $oldEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
-                [Environment]::SetEnvironmentVariable($name,$signing[$name],'Process')
-            }
-            Run $gradlew @(':app:assembleRelease','-PgymnoteSignRelease=true','--no-daemon','--console=plain') 'Signed Release build'
-        } finally {
-            foreach ($name in $oldEnv.Keys) { [Environment]::SetEnvironmentVariable($name,$oldEnv[$name],'Process') }
-            $signing.Clear()
-            $oldEnv.Clear()
-        }
-
         $apkName = "GYMNOTE-$tag.apk"
         $apk = Join-Path $work $apkName
-        Copy-Item -LiteralPath 'app\build\outputs\apk\release\app-release.apk' -Destination $apk
-        $info = ApkInfo $apk
-        if ($info.Package -ne $packageId -or $info.Version -ne $Version -or $info.Code -ne $code -or $info.Signer -ne $previous.Signer) {
-            throw 'APK package, version or signing certificate does not match the release plan.'
+        $fingerprint = TryBuildFingerprint $start $Version $code $previous.Signer
+        $cached = $false
+        if ($fingerprint) {
+            $candidateDir = Join-Path $lockDirectory "cache/$fingerprint"
+            $candidateApk = Join-Path $candidateDir $apkName
+            $candidateHash = Join-Path $candidateDir 'apk.sha256'
+            if ((Test-Path -LiteralPath $candidateApk -PathType Leaf) -and
+                (Test-Path -LiteralPath $candidateHash -PathType Leaf)) {
+                try {
+                    $sha = FileHash $candidateApk
+                    if ($sha -ne (ReadText $candidateHash).Trim()) { throw 'Cached APK hash mismatch.' }
+                    $info = ApkInfo $candidateApk
+                    $cached = $info.Package -eq $packageId -and $info.Version -eq $Version -and
+                        $info.Code -eq $code -and $info.Signer -eq $previous.Signer
+                } catch {
+                    Write-Warning 'Cached candidate could not be verified. Building a new candidate.'
+                }
+            }
         }
-        $sha = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($cached) {
+            Copy-Item -LiteralPath $candidateApk -Destination $apk
+            if ((FileHash $apk) -ne $sha) { throw 'Cached APK changed while copying.' }
+            Write-Host 'Reusing verified release candidate.'
+        } else {
+            $signing = @{
+                GYMNOTE_SIGNING_STORE=$profile.KeyStore
+                GYMNOTE_SIGNING_ALIAS=$profile.KeyCredential.UserName
+                GYMNOTE_SIGNING_STORE_PASSWORD=$profile.StoreCredential.GetNetworkCredential().Password
+                GYMNOTE_SIGNING_KEY_PASSWORD=$profile.KeyCredential.GetNetworkCredential().Password
+            }
+            $oldEnv = @{}
+            try {
+                foreach ($name in $signing.Keys) {
+                    $oldEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
+                    [Environment]::SetEnvironmentVariable($name,$signing[$name],'Process')
+                }
+                BuildSignedApk (Join-Path $work 'build.log')
+            } finally {
+                foreach ($name in $oldEnv.Keys) { [Environment]::SetEnvironmentVariable($name,$oldEnv[$name],'Process') }
+                $signing.Clear()
+                $oldEnv.Clear()
+            }
+            Copy-Item -LiteralPath 'app\build\outputs\apk\release\app-release.apk' -Destination $apk
+            $info = ApkInfo $apk
+            if ($info.Package -ne $packageId -or $info.Version -ne $Version -or $info.Code -ne $code -or $info.Signer -ne $previous.Signer) {
+                throw 'APK package, version or signing certificate does not match the release plan.'
+            }
+            $sha = FileHash $apk
+            if ($fingerprint -and (TryBuildFingerprint $start $Version $code $previous.Signer) -eq $fingerprint) {
+                [IO.Directory]::CreateDirectory($candidateDir) | Out-Null
+                Copy-Item -LiteralPath $apk -Destination $candidateApk
+                WriteText $candidateHash $sha
+            }
+        }
         $finalApk = Join-Path $PSScriptRoot "app\release\$apkName"
         if (Test-Path -LiteralPath $finalApk) { throw 'The destination APK already exists.' }
 
@@ -282,12 +386,12 @@ try {
         CheckWorktree $allowed
 
         Write-Host "Release $tag ($code), package $packageId, destination $repo/$branch"
-        Write-Host "Compile and signed build passed. Certificate matches $previousTag ($($previous.Code)): $($info.Signer)"
+        Write-Host "Candidate verified. Certificate matches $previousTag ($($previous.Code)): $($info.Signer)"
         Write-Host "APK SHA-256: $sha"
         Write-Host "APK for on-device update and data-preservation verification: $apk"
         Write-Host "Files to commit: $($allowed -join ', ')"
         Write-Host "$nl$changes$nl"
-        Run git @('log','--oneline',"$remoteHead..$start") 'Show commits to push'
+        Write-Host "CI-verified source: $start"
         $approval = Read-Host "After testing the APK over the existing app on a device, type $tag to commit, push and publish"
         if ($approval -cne $tag) { Write-Host 'Approval not given. The candidate APK remains in the build directory.'; return }
 
