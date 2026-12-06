@@ -1,6 +1,6 @@
 # GYMNOTE (짐노트)
 
-출시 후보 `1.0.1` · versionCode `23` · APK 서명 검증 완료 · [출시 노트](release-notes/v1.0.1.md)
+정식 출시 `1.0.2` · versionCode `24` · [출시 노트](release-notes/v1.0.2.md) · [GitHub 릴리스](https://github.com/Heforgor/GYMNOTE/releases/tag/v1.0.2)
 
 ## 목적
 개인용 Android 운동 기록 APK. 인터넷이나 회원가입 없이 근력 운동을 빠르고 정확하게 기록하고, 장기간 운동·신체 변화를 분석한다. 기존 플릭 화면을 사용 흐름과 배치의 참고자료로 삼되 GYMNOTE의 독립 브랜드, 라임 포인트, 프리텐다드를 사용한다. 실제 기록 및 사진은 사용자 기기에 저장하고 선택적으로 Google Drive에 백업한다.

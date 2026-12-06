@@ -1,6 +1,9 @@
 # GYMNOTE 개발 상태
 
-## v1.0.2 개발 작업 — 미출시
+## v1.0.2 정식 출시
+
+- GitHub Latest로 게시했다. 패키지는 `com.heforgor.gymnote`, versionCode는 `24`, 출시 커밋은 `6d58d1c`다. 기존 v1.0.1 APK와 서명 인증서가 일치했으며 사용자가 실기기 덮어쓰기 확인 후 게시를 승인했다.
+- APK, `SHA256SUMS`, `release-info.json` 첨부와 GitHub APK의 SHA-256 일치를 확인했다. 다음 개발은 별도 미출시 항목에서 기록한다.
 
 ### 기본 운동과 CSV 연결 추가
 
