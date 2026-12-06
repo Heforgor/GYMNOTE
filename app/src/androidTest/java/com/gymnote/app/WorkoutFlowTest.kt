@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -70,7 +71,7 @@ class WorkoutFlowTest {
         awaitText("1개 완료 세트를 포함해 운동을 저장하시겠습니까?")
         clickWhenShown("저장")
         awaitText("홈으로")
-        compose.onNodeWithText("운동 완료").assertIsDisplayed()
+        compose.onNodeWithText("축하합니다!").performScrollTo().assertIsDisplayed()
         val reopened = Room.databaseBuilder(context, GymDatabase::class.java, databaseName).build()
         try {
             runBlocking {

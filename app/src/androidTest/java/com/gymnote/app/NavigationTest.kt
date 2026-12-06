@@ -76,7 +76,7 @@ class NavigationTest {
         awaitDisplayed("My routines")
         awaitDisplayed("Free workout")
         compose.onNodeWithTag("tab-1").performClick()
-        compose.onNodeWithText("Body").performClick()
+        compose.onNode(hasText("Body") and hasClickAction()).performClick().assertIsSelected()
         awaitDisplayed("Chart")
         awaitDisplayed("No measurements in this period.")
         compose.onNodeWithTag("tab-3").performClick()

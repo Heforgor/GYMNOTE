@@ -1,6 +1,12 @@
 # 검증 체크리스트
 아래는 테스트 계획과 이전 버전의 실제 기록이다. 결과에는 기기, OS, 빌드와 오류를 남긴다.
 
+## v1.0.3 출시 후보 검증
+
+- [x] 기존 서명 프로필로 Kotlin 컴파일과 서명 Release 빌드 통과. 패키지 `com.heforgor.gymnote`, versionCode 25, v1.0.2와 인증서 일치를 확인했다. 후보 APK SHA-256은 `a95e1f6c3388af86ef6e55f1b617029c90e2ad8a719f8f10540702b57acfc95c`다.
+- [x] CI `47620459973`에서 `NavigationTest.kt:79`의 `Body` 중복과 `WorkoutFlowTest.kt:73`의 완료 화면 제목 불일치를 확인하고 테스트를 수정했다. JDK 21에서 `:app:compileDebugAndroidTestKotlin`과 `git diff --check` 통과.
+- [ ] 수정한 두 테스트의 실제 실행 결과와 최종 APK의 실기기 업데이트 및 데이터 보존은 미검증이다. 후보를 게시하지 않았다.
+
 ## CI 실행 47619002112의 계측 테스트 후속 검증
 
 - [x] 홈 정렬 1건, 탐색 2건, 운동 저장 1건의 테스트를 현재 화면과 상태 전환에 맞췄다.
