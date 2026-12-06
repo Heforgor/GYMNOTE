@@ -65,7 +65,10 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\release.ps1
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\release.ps1
    ```
-6. **출시 승인** — 실기기 확인을 완료한 후 Terminal에서 요구하는 출시 태그를 입력한다.
+6. **출시 승인** — Terminal에서 요구하는 출시 태그를 입력한다.
+CI-verified source: 70d2ae8b1459ab831f42838670ab761d3d4cc9e4
+After testing the APK over the existing app on a device, type (출시버전) to commit, push and publish: 출시버전 똑같이 입력 ex)v1.0.3
+
 7. **출시 확인** — GitHub Releases와 Obtainium에서 신규 버전이 정상적으로 등록됐는지 확인한다.
 ※ 출시 자동화 개선 및 검증 완료를 전제로 한다.
 ※ 권장 Codex 추론 수준: 커밋·푸시는 Low, Terminal 직접 출시는 Codex 사용 불필요.
