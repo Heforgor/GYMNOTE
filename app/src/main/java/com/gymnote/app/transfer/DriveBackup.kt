@@ -143,7 +143,7 @@ internal fun DriveBackup(
     if (chooseFolder) Options(gymString(R.string.drive_pick_folder), { chooseFolder = false }) {
         if (folders.isEmpty()) Text(gymString(R.string.drive_no_folders), Modifier.padding(12.dp))
         folders.forEach { folder ->
-            PrefAction(folder.name, if (folder.id == options[DRIVE_FOLDER]) gymString(R.string.selected) else "") {
+            PrefAction(folder.name, if (folder.id == options[DRIVE_FOLDER]) gymString(R.string.gym_selected) else "") {
                 write {
                     selectFolder(folder.id)
                     chooseFolder = false
