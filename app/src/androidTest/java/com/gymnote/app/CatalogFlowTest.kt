@@ -101,6 +101,9 @@ class CatalogFlowTest {
     fun expandedCatalogPreservesLegacyIdsFavoritesAndCustomArchives() = runBlocking {
         val dao = db.dao()
         dao.seedCatalog(Catalog.entries)
+        val standardId = "exercises-dataset:0150"
+        dao.seedCatalog(listOf(Exercise(id = standardId, sourceId = standardId,
+            nameKo = "케이블 바 랫 풀다운", nameEn = "cable bar lateral pulldown", favorite = true)))
         val repository = GymRepository(db)
         val workout = repository.createDraft("기존 운동")
         repository.addExercises(workout, listOf("gymnote-back-squat"))
@@ -126,6 +129,10 @@ class CatalogFlowTest {
         assertEquals("gymnote-back-squat", dao.items(workout).single().exerciseId)
         assertEquals(true, dao.exercise("gymnote-back-squat")?.favorite)
         assertEquals(true, dao.exercise(squat.exercise.id)?.favorite)
+        val standard = requireNotNull(dao.exercise(standardId))
+        assertEquals("랫 풀다운", standard.nameKo)
+        assertTrue(standard.favorite)
+        assertTrue(Catalog.matches(standard, "Lat Pulldown"))
         assertEquals(12L, dao.exercise(custom.id)?.deletedAt)
     }
 

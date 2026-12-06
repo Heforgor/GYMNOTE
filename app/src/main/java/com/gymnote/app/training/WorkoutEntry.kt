@@ -141,13 +141,14 @@ internal fun WorkoutEntry(
         if (showPrior) prior = smart.previous(workout, item, otherPlace)
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, workout.timerEndsAt, workout.timerMonotonicMs) {
-        if (workout.timerEndsAt == null) return@LaunchedEffect
+    val holdRunning = item.isTimedHold && workout.status == "ACTIVE" && sets.any { !it.done && it.startedAt != null }
+    LaunchedEffect(lifecycle, workout.timerEndsAt, workout.timerMonotonicMs, holdRunning) {
+        if (workout.timerEndsAt == null && !holdRunning) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 now = System.currentTimeMillis()
-                val remaining = workout.restRemaining(now, SystemClock.elapsedRealtime(), boot) ?: break
-                if (remaining <= 0L) break
+                val remaining = workout.restRemaining(now, SystemClock.elapsedRealtime(), boot) ?: 0L
+                if (remaining <= 0L && !holdRunning) break
                 delay((remaining % 1_000L).takeIf { it > 0L } ?: 1_000L)
             }
         }
@@ -319,7 +320,7 @@ internal fun WorkoutEntry(
             contentPadding = PaddingValues(horizontal = d.inset, vertical = d.headingGap)) {
             item {
                 if (fieldId == null) {
-                    if (showDemo && demonstration != null) WorkoutEntryAnimation(demonstration, item.displayName(),
+                    if (showDemo && demonstration != null) ExerciseStill(demonstration,
                         Modifier.fillMaxWidth().height(d.mediaHeight).padding(bottom = d.mediaGap))
                     else if (options["showMedia"] != "false") {
                         MuscleMap(muscles(item.primaryMuscle).toSet(), muscles(item.secondaryMuscle).toSet())
@@ -367,9 +368,10 @@ internal fun WorkoutEntry(
                     horizontalArrangement = Arrangement.spacedBy(d.cellGap)) {
                     Text(gymString(R.string.set), Modifier.weight(d.indexWeight), color = d.muted,
                         style = type.labelLarge.copy(fontSize = d.columnLabelSize, fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
-                    Text(unit.uppercase(), Modifier.weight(d.inputWeight), color = d.muted,
+                    Text(if (item.isTimedHold) "" else unit.uppercase(), Modifier.weight(d.inputWeight), color = d.muted,
                         style = type.labelLarge.copy(fontSize = d.columnLabelSize, fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
-                    Text(gymString(R.string.reps_short), Modifier.weight(d.inputWeight), color = d.muted,
+                    Text(if (item.isTimedHold) gymString(R.string.duration_seconds, "") else gymString(R.string.reps_short),
+                        Modifier.weight(d.inputWeight), color = d.muted,
                         style = type.labelLarge.copy(fontSize = d.columnLabelSize, fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
                     Text(if (isLive) gymString(R.string.done) else "", Modifier.weight(d.doneWeight), color = d.muted,
                         style = type.labelLarge.copy(fontSize = d.columnLabelSize, fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
@@ -395,6 +397,12 @@ internal fun WorkoutEntry(
                                     color = if (row.done) d.text else d.muted,
                                     fontWeight = FontWeight.SemiBold, style = type.titleMedium.copy(fontSize = d.cellText), maxLines = 1)
                             }
+                            if (item.isTimedHold) {
+                                Spacer(Modifier.weight(d.inputWeight))
+                                val duration = row.holdMillis(now)?.let(::elapsed).orEmpty()
+                                Text(duration.ifBlank { "—" }, Modifier.weight(d.inputWeight), textAlign = TextAlign.Center,
+                                    color = d.text, style = type.titleMedium)
+                            } else {
                             SetCell(if (selected && fieldWeight) input else displayWeight(row.weightMg, unit),
                                 gymString(R.string.set_weight_description, setNumber, unit),
                                 selected && fieldWeight, editable, { focus(row, true) },
@@ -403,7 +411,14 @@ internal fun WorkoutEntry(
                                 gymString(R.string.set_reps_description, setNumber),
                                 selected && !fieldWeight, editable, { focus(row, false) },
                                 { bulkDialog = row to false }, Modifier.weight(d.inputWeight))
-                            if (isLive) SetDoneCell(row.done, editable, completion, Modifier.weight(d.doneWeight)) {
+                            }
+                            if (isLive && item.isTimedHold && !row.done && row.startedAt == null) {
+                                val start = gymString(R.string.next_set_start)
+                                IconButton(onClick = { write { repo.markNextSetStarted(workout.id, item.id, row.id) } },
+                                    enabled = workout.status == "ACTIVE" && !holdRunning, modifier = Modifier.weight(d.doneWeight)) {
+                                    EntryMark("play", d.accent, Modifier.size(d.setMenuIcon).semantics { contentDescription = start })
+                                }
+                            } else if (isLive) SetDoneCell(row.done, editable, completion, Modifier.weight(d.doneWeight)) {
                                 write {
                                     repo.toggleSet(row.id, restSeconds)
                                     if (fieldId == row.id) closeKeyboard()
@@ -420,7 +435,9 @@ internal fun WorkoutEntry(
                 }
             }
             item {
-                val canComplete = workout.status == "ACTIVE" && sets.any { !it.done }
+                val pending = sets.filterNot { it.done }
+                val canComplete = workout.status == "ACTIVE" && pending.isNotEmpty() &&
+                    (!item.isTimedHold || pending.singleOrNull()?.startedAt != null)
                 Row(Modifier.fillMaxWidth()) {
                     EntryAction(gymString(R.string.entry_add_set), "plus", d.accent, editable,
                         { write { edits.addSet(item.id) } }, Modifier.weight(1f))
@@ -436,7 +453,7 @@ internal fun WorkoutEntry(
                         }
                     }, Modifier.weight(1f))
                     EntryAction(gymString(R.string.entry_complete_exercise), "check", d.text,
-                        workout.status == "ACTIVE" && sets.isNotEmpty(), {
+                        workout.status == "ACTIVE" && sets.isNotEmpty() && (pending.isEmpty() || canComplete), {
                             if (sets.any { !it.done }) write {
                                 repo.completeExercise(current, restSeconds)
                                 closeKeyboard()

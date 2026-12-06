@@ -5,6 +5,12 @@
 ## 목적
 개인용 Android 운동 기록 APK. 인터넷이나 회원가입 없이 근력 운동을 빠르고 정확하게 기록하고, 장기간 운동·신체 변화를 분석한다. 기존 플릭 화면을 사용 흐름과 배치의 참고자료로 삼되 GYMNOTE의 독립 브랜드, 라임 포인트, 프리텐다드를 사용한다. 실제 기록 및 사진은 사용자 기기에 저장하고 선택적으로 Google Drive에 백업한다.
 
+메뉴 → 데이터 관리 → **CSV 운동 매칭 관리**에서 새로 가져온 CSV 종목의 연결을 확인하거나 변경할 수 있습니다. 출처가 기록된 세트만 이동하며, 이전 방식으로 가져온 기록은 기존 위치에 유지됩니다. 미매칭으로 남아 있던 종목에 정확한 후보가 생기면 매칭 관리 화면에서 검토하고 적용할 수 있습니다.
+
+CSV에 쓰이는 일부 이름은 확인된 기본 운동에 연결되며, 사용자가 지정한 연결을 우선합니다.
+
+기본 운동의 한국어 명칭과 설명은 카탈로그 생성 규칙으로 관리합니다. 앱에서 직접 검토한 기본 종목과 CSV 연결은 `ReviewedCatalog.kt`에서 관리합니다. 카탈로그 생성 스크립트는 검토 종목을 `reviewed-exercises.json`으로 생성합니다. 변경 전 한국어 명칭과 원본 영문 명칭으로도 검색할 수 있습니다.
+
 ## 개발 시작 순서
 1. `AGENTS.md`를 먼저 읽고 변경 금지 사항 및 개발 규칙 확인.
 2. `REQUIREMENTS.md` → `UI_DESIGN.md` → `INTERACTIONS.md`로 기능/화면/행동 확인.
@@ -40,7 +46,7 @@
 
 비공개 저장소의 [Android APK 워크플로](https://github.com/Heforgor/GYMNOTE/actions/workflows/android.yml)에서 `codex/gymnote-android` 브랜치의 실행을 연다. 실행 화면의 **Artifacts → GYMNOTE-debug** ZIP 안에 APK와 SHA-256 확인 파일이 있다. Android 8.0(API 26) 이상에서 설치할 수 있다.
 
-Windows 로컬 개발, 개발 APK 설치, 정식 서명, Drive OAuth 및 GitHub Releases 게시 순서는 [설치·검증·릴리스 안내](RELEASE_GUIDE.md)에 있다.
+일반 개발과 검증 기준은 [AGENTS.md](AGENTS.md), 변경 현황은 [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)에 정리한다. Windows 로컬 개발, 개발 APK 설치, 정식 서명, Drive OAuth 및 GitHub Releases 게시 순서는 [설치·검증·릴리스 안내](RELEASE_GUIDE.md)에 있다.
 
 GitHub의 각 호스팅 러너는 개발용 디버그 키를 생성할 수 있다. 정식 앱의 후속 업데이트에는 같은 패키지명과 서명 인증서가 필요하다.
 
@@ -57,17 +63,25 @@ JDK 21, Android 플랫폼 35와 빌드 도구 35.0.0을 사용했다. 설치된 
 
 ## 기본 운동 데이터
 
-운동 목록의 **전체**에는 [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset/tree/7455efae41b330c265e7cd4b78dfa848e7ce5ebd) 1,324종과 커스텀 종목이 표시된다. 기존 80종은 **기존 종목**에서 같은 ID로 검색하거나 기록할 수 있다. 기존 운동 기록과 루틴은 각자 저장된 종목 ID를 계속 참조한다. 유산소 29종은 목록과 운동 방법에서 확인할 수 있다.
+운동 목록의 **전체**에는 [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset/tree/7455efae41b330c265e7cd4b78dfa848e7ce5ebd) 1,324종과 커스텀 종목이 표시된다. 기존 80종은 같은 ID로 검색하거나 즐겨찾기에서 다시 열 수 있다. 검색은 이름·영문·별칭을 사용하며, 기본 랫 풀다운처럼 검색에 잘 맞는 기본 종목을 먼저 표시한다. 기존 운동 기록과 루틴은 각자 저장된 종목 ID를 계속 참조한다. 유산소 29종은 목록과 운동 방법에서 확인할 수 있다.
 
 `python3 .github/scripts/import_exercise_catalog.py`는 원본 JSON과 라이선스를 고정 커밋에서 내려받아 해시를 확인하고 APK용 자산을 생성한다. `--check`를 쓰면 저장된 자산과 재생성 결과를 비교한다. `catalog/`에서 공통 용어, 예외 명칭, 검색 별칭과 분류 표기를 관리한다. 운동 방법은 원본의 한국어·영어 텍스트를 사용한다. 원본 라이선스는 앱 정보에서 열 수 있다.
+
+### 기본 운동 일러스트
+
+Workout Guide 일러스트가 연결된 운동은 목록과 기록에 첫 자세를 표시한다. 상세에서 이미지를 누르면 세 자세를 반복 표시하고, 다시 누르면 첫 자세로 돌아간다. Workout Guide에 직접 연결되지 않은 운동은 기기의 원본 미디어를 우선 사용한다. 원본이 없으면 검토된 대체표의 시작 자세를 표시한다. 대체표에는 애니메이션이 없는 Everkinetic 시작 자세도 포함된다.
+
+`catalog/workout-guide-mapping.tsv`는 기존 GYMNOTE 운동 ID와 Workout Guide 운동을 연결한다. [초기 미매칭 검토표](catalog/workout-guide-review.tsv)에는 미연결 운동과 후보 이미지 페이지를 기록했다. 이후 확정한 대체 표시는 연결표의 `fallback` 항목에서 확인할 수 있다. 에셋 묶음을 다시 만들려면 `.github/scripts/import-workout-guide.ps1 -SourceZip <Workout Guide ZIP>`을 사용한다. 원본 SVG와 프레임별 출처가 함께 포함되며 앱 설정의 라이선스에서 고지를 확인할 수 있다. [Workout Guide](https://bryllim.github.io/workout-guide/) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+운동 목록의 시범 이미지를 누르면 원본 비율로 확대해 자극 부위를 볼 수 있다. 팝업은 원본 GIF가 등록된 경우에만 재생 버튼을 표시한다.
 
 ### 기기에서 운동 미디어 가져오기
 
 **메뉴 → 설정 → 운동 미디어 → 미디어 ZIP 선택**에서 사용 권한이 있는 ZIP을 연다. 원본 `images/<운동 ID>-<미디어 ID>.jpg` 또는 `videos/<운동 ID>-<미디어 ID>.gif` 경로와 일치하는 180×180 파일을 인식한다. 저장소 ZIP처럼 바깥 폴더 하나가 있어도 된다. 다른 이름의 파일은 건너뛴다. 이미 저장한 종목은 ZIP에 포함된 이미지 또는 GIF만 갱신한다.
 
-인식된 파일은 앱 전용 저장소에서 오프라인으로 사용한다. 이 미디어는 운동 기록 ZIP 백업과 분리되어 있어 기기를 바꾸면 권한을 확보한 ZIP에서 다시 가져온다. 운동 목록, 운동 상세, 운동 기록에서 시범을 볼 수 있다. GIF의 첫 프레임을 목록 썸네일로 사용하고, 상세 화면에서 동작 재생을 눌러 GIF를 재생한다.
+인식된 파일은 앱 전용 저장소에서 오프라인으로 사용한다. 이 미디어는 운동 기록 ZIP 백업과 분리되어 있어 기기를 바꾸면 권한을 확보한 ZIP에서 다시 가져온다. 운동 목록, 운동 기록, 운동 상세는 같은 시작 자세 이미지를 사용한다. 상세 이미지를 누르면 원본 GIF가 재생되고, 다시 누르거나 화면을 벗어나면 정지 이미지로 돌아간다. Workout Guide가 없는 종목에는 등록된 원본 GIF 또는 JPG를 사용한다. 등록된 미디어를 읽을 수 없으면 검토한 유사 종목의 정지 이미지나 기본 운동 아이콘을 표시한다.
 
-APK는 운동 ID와 미디어 ID의 연결표를 포함한다. `python3 .github/scripts/map_exercise_media.py --check`는 원본 JSON의 ID·파일명·고지와 연결표를 대조한다. 원본 저장소의 MIT 고지는 미디어를 제외하며, 이미지·GIF의 이용 범위는 권리자의 조건을 따른다. [원본 미디어 고지](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/NOTICE.md)
+APK는 운동 ID와 미디어 ID의 연결표를 포함한다. `python3 .github/scripts/map_exercise_media.py --check`는 원본 JSON의 ID·파일명·고지와 연결표를 대조한다. `--inventory <ZIP>`는 로컬 ZIP에서 누락·오류·단일 프레임 GIF의 운동 ID를 확인한다. 원본 저장소의 MIT 고지는 미디어를 제외하며, 이미지·GIF의 이용 범위는 권리자의 조건을 따른다. [원본 미디어 고지](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/NOTICE.md)
 
 ## Google Drive 검증
 

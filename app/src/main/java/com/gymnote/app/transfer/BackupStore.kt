@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.reconcileCatalogDuplicates
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -254,6 +255,7 @@ internal class BackupStore(private val context: Context, private val db: GymData
                 when {
                     key in listOf("profilePhoto", "fontPath") -> value
                     key.startsWith("voice:") && value.isNotBlank() -> key.removePrefix("voice:")
+                    key.startsWith("exercise-merge:media:") -> value
                     else -> null
                 }
             }
@@ -303,6 +305,7 @@ internal class BackupStore(private val context: Context, private val db: GymData
                         }
                     }
                     load(sql, snapshot, merge)
+                    db.reconcileCatalogDuplicates()
                     sql.execSQL("""UPDATE Workout SET status='PAUSED',
                         elapsedMs=elapsedMs + MAX(0, ? - COALESCE(activeSince, ?)),
                         timerRemainingMs=CASE WHEN timerEndsAt IS NOT NULL THEN MAX(0, timerEndsAt - ?) ELSE timerRemainingMs END,

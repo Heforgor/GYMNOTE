@@ -43,6 +43,59 @@ android {
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
+val productionDataRoots = listOf("main", "release").flatMap { name ->
+    val sourceSet = android.sourceSets.getByName(name)
+    sourceSet.assets.srcDirs + sourceSet.res.srcDirs + sourceSet.resources.srcDirs
+}
+val verifyProductionData by tasks.registering {
+    group = "verification"
+    description = "Checks production resources for imported workout data and verifies the built-in catalog."
+    inputs.files(productionDataRoots)
+    doLast {
+        val privateData = productionDataRoots.flatMap { directory ->
+            directory.walkTopDown().filter(File::isFile).filter { file ->
+                val name = file.name.lowercase()
+                file.extension.lowercase() in setOf("csv", "db", "sqlite", "sqlite3", "zip") ||
+                    name.endsWith("-wal") || name.endsWith("-shm") || name.endsWith("-journal")
+            }.toList()
+        }
+        check(privateData.isEmpty()) {
+            "Move development CSV, databases and backup archives to test source sets: ${privateData.joinToString { it.name }}"
+        }
+
+        val parser = groovy.json.JsonSlurper()
+        val catalog = parser.parse(file("src/main/assets/catalog/exercises.json")) as List<*>
+        val ids = catalog.map { row ->
+            row as Map<*, *>
+            check(row["custom"] != true && (row["id"] as? String)?.matches(Regex("[0-9]{4}")) == true) {
+                "The production catalog may only contain built-in exercise IDs."
+            }
+            row["id"]
+        }
+        val mediaIds = parser.parse(file("src/main/assets/catalog/exercise-media-ids.json")) as Map<*, *>
+        check(ids.size == 1324 && ids.size == ids.toSet().size && ids.toSet() == mediaIds.keys) {
+            "The production catalog and exercise media map must contain the same 1,324 built-in IDs."
+        }
+        val reviewed = parser.parse(file("src/main/assets/catalog/reviewed-exercises.json")) as List<*>
+        val reviewedIds = reviewed.map { item ->
+            val row = item as Map<*, *>
+            val id = row["registeredId"] as String
+            val sourceId = row["sourceId"] as String
+            check(row["custom"] != true && if (id.startsWith("exercises-dataset:")) {
+                id == sourceId && id.substringAfter(':') in ids
+            } else {
+                id == "gymnote-" + sourceId.substringAfter(':') &&
+                    (sourceId.startsWith("gymnote:") || sourceId.startsWith("gymnote-reviewed:"))
+            })
+            check(listOf("nameKo", "nameEn", "categoryKo", "equipmentKo", "targetKo", "instructionsKo", "instructionsEn", "aliases")
+                .all { (row[it] as? String).orEmpty().isNotBlank() })
+            id
+        }
+        check(reviewedIds.size == 20 && reviewedIds.toSet().size == 20)
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyProductionData) }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)

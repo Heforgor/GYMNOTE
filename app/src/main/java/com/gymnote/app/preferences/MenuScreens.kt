@@ -48,6 +48,10 @@ internal fun MenuScreen(open: (String) -> Unit) {
             }
             MenuCard(gymString(R.string.menu_manage_data)) {
                 MenuAction(gymString(R.string.data_transfer), "cloud", separator = true) { open("transfer") }
+                MenuAction("CSV 운동 매칭 관리", "link", detail = "기존 운동 연결 확인 및 변경", separator = true,
+                    iconContent = { EntryMark("link", MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(19.dp)) }) {
+                    open("csv-matches")
+                }
                 MenuAction(gymString(R.string.trash), "trash") { open("trash") }
             }
             MenuCard(gymString(R.string.app_info)) {

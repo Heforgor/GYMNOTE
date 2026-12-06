@@ -42,6 +42,8 @@ import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
+import com.gymnote.app.data.holdMillis
+import com.gymnote.app.data.isTimedHold
 import com.gymnote.app.metrics.WorkoutEnergyMethod
 import com.gymnote.app.metrics.fmt
 import com.gymnote.app.metrics.rememberWorkoutEnergyEstimator
@@ -130,7 +132,7 @@ internal fun HistoryDetail(
                 items(items, key = { it.id }) { exercise ->
                     val exerciseSets = recordedByExercise[exercise.id].orEmpty().sortedBy { it.position }
                     HistoryExerciseRecord(exercise, exerciseSets, options, thumbnail = {
-                        ExerciseThumbnail(visuals[exercise.exerciseId], d.historyDetailThumb, neutralizeBackdrop = true,
+                        ExerciseThumbnail(visuals[exercise.exerciseId], d.historyDetailThumb,
                             modifier = Modifier.clickable(role = Role.Button,
                                 onClickLabel = gymString(R.string.exercise_visual)) { preview = exercise })
                     })
@@ -243,7 +245,7 @@ private fun HistoryExerciseRecord(
         horizontalArrangement = Arrangement.spacedBy(d.historyLegendGap), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d.historyDot)) {
             Text(exercise.displayName(), color = d.text, fontSize = d.historyRowTitle, fontWeight = FontWeight.Bold)
-            Text(gymString(R.string.set_weight_summary,
+            if (!exercise.isTimedHold) Text(gymString(R.string.set_weight_summary,
                 top?.let { "${compactWeight(it, options.unit)} ${options.unit}" } ?: "—",
                 estimated?.let { "${compactWeight(it, options.unit)} ${options.unit}" } ?: "—"),
                 color = d.muted, fontSize = d.historyRowMeta, fontWeight = FontWeight.SemiBold)
@@ -251,13 +253,15 @@ private fun HistoryExerciseRecord(
                 horizontalArrangement = Arrangement.spacedBy(d.historyDot)) {
                 for (set in sets) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val weight = compactWeight(set.weightMg, options.unit)
+                        val weight = if (exercise.isTimedHold) set.holdMillis()?.let {
+                            gymString(R.string.duration_seconds, (it / 1000).toString())
+                        } ?: "—" else compactWeight(set.weightMg, options.unit)
                         Box(Modifier.size(d.historyDetailSet).background(d.accent, CircleShape),
                             contentAlignment = Alignment.Center) {
                             Text(weight, color = Color.Black, maxLines = 1, fontWeight = FontWeight.Bold,
                                 fontSize = if (weight.length > 4) d.historyDetailUnit else d.historyRowTitle)
                         }
-                        Text(set.reps?.let { gymString(R.string.completed_rep_count, it) } ?: "—",
+                        if (!exercise.isTimedHold) Text(set.reps?.let { gymString(R.string.completed_rep_count, it) } ?: "—",
                             color = d.muted, fontSize = d.historyRowMeta, fontWeight = FontWeight.SemiBold)
                     }
                 }

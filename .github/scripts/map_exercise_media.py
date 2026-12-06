@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from struct import unpack
+from zipfile import ZipFile
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,11 +17,91 @@ SHA256 = "656634224b8977b99a6d765470ee123260d4979715eaa4e7c0b7c8bb0d79f93d"
 CREDIT = "© Gym visual — https://gymvisual.com/"
 
 
+def source_frame_count(media):
+    """Read enough GIF structure to distinguish an animation from a static collage."""
+    header = media.read(13)
+    if len(header) != 13 or header[:6] not in (b"GIF87a", b"GIF89a") or unpack("<HH", header[6:10]) != (180, 180):
+        return 0
+
+    def discard(length):
+        if len(media.read(length)) != length:
+            raise ValueError("truncated GIF")
+
+    def color_table(flags):
+        if flags & 0x80:
+            discard(3 << ((flags & 7) + 1))
+
+    def blocks():
+        while True:
+            length = media.read(1)
+            if length == b"\x00":
+                return
+            if not length:
+                raise ValueError("truncated GIF blocks")
+            discard(length[0])
+
+    count = 0
+    try:
+        color_table(header[10])
+        while True:
+            tag = media.read(1)
+            if tag == b";":
+                return count
+            if tag == b"!":
+                discard(1)
+                blocks()
+            elif tag == b",":
+                descriptor = media.read(9)
+                if len(descriptor) != 9:
+                    return 0
+                color_table(descriptor[8])
+                discard(1)
+                blocks()
+                count += 1
+            else:
+                return 0
+    except ValueError:
+        return 0
+
+
+def inventory(archive_path):
+    """Read-only diagnostics for a user's private ZIP. No media is extracted or shipped."""
+    identities = json.loads((ASSETS / "exercise-media-ids.json").read_bytes())
+    expected = {f"videos/{key}-{value}.gif": key for key, value in identities.items()}
+    located = set()
+    invalid = set()
+    duplicates = set()
+    static = set()
+    with ZipFile(archive_path) as archive:
+        for entry in archive.infolist():
+            parts = entry.filename.split("/")
+            key = expected.get("/".join(parts[-2:]))
+            if key is None:
+                continue
+            if key in located:
+                duplicates.add(key)
+            located.add(key)
+            with archive.open(entry) as media:
+                count = source_frame_count(media) if 0 < entry.file_size <= 4 * 1024 * 1024 else 0
+            if count == 0:
+                invalid.add(key)
+            elif count == 1:
+                static.add(key)
+    missing = set(identities) - located
+    for label, ids in [("No source GIF", missing), ("Invalid GIF", invalid), ("Single-frame GIF", static), ("Duplicate GIF", duplicates)]:
+        print(f"{label} ({len(ids)}): {', '.join(sorted(ids))}")
+    print(f"{len(located - invalid - duplicates - static)} sources have multiple frames; inspect the opening poses separately.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="Local copy of the pinned upstream JSON")
     parser.add_argument("--check", action="store_true", help="Compare to the committed map")
+    parser.add_argument("--inventory", type=Path, help="Report missing or invalid GIF IDs in an existing private ZIP")
     args = parser.parse_args()
+    if args.inventory:
+        inventory(args.inventory)
+        return
     if args.source:
         contents = args.source.read_bytes()
     else:

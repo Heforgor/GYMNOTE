@@ -157,9 +157,10 @@ internal fun ExerciseReplacementDialog(
                                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(title, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                                     Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                                        if (asset?.gif != null && page == pager.settledPage) {
-                                            WorkoutEntryAnimation(asset, title, Modifier.fillMaxSize())
-                                        } else ExerciseThumbnail(asset, 145.dp)
+                                        val expanded = (asset?.guide != null || asset?.gif != null) && page == pager.settledPage
+                                        ZoomableExerciseThumbnail(exercise, title, asset,
+                                            if (expanded) Modifier.fillMaxSize() else Modifier.size(145.dp),
+                                            guideSize = if (expanded) 512 else 224)
                                     }
                                 }
                             }

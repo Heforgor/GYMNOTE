@@ -73,12 +73,13 @@ internal fun CustomExerciseMedia(id: String) {
 internal fun MergeCustomExercise(
     db: GymDatabase, source: Exercise, targets: List<Exercise>, close: () -> Unit, complete: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     var target by remember(source.id) { mutableStateOf<Exercise?>(null) }
     var busy by remember(source.id) { mutableStateOf(false) }
     val write = rememberWrite()
     val selected = target
     if (selected == null) {
-        SearchableExerciseSheet("기존 운동과 병합", targets, close) { target = it }
+        MergeExercisePicker(targets, close) { target = it }
     } else {
         val count by produceState<Int?>(null, source.id, selected.id) {
             value = db.dao().countMergeWorkouts(source.id)
@@ -104,7 +105,8 @@ internal fun MergeCustomExercise(
                         busy = true
                         write {
                             try {
-                                val updated = TrainingEdits(db).mergeCustomExercise(source.id, selected.id)
+                                val media = stageMergedExerciseMedia(context, source.id)
+                                val updated = ExerciseMerges(db).merge(source.id, selected.id, media)
                                 complete("운동 기록 ${updated}개를 ‘$title’에 연결했습니다.")
                             } finally {
                                 busy = false

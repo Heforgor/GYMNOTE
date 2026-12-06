@@ -91,6 +91,9 @@ internal fun MenuAction(
     separator: Boolean = false,
     locked: Boolean = false,
     labelSuffix: String = "",
+    rowInk: Color? = null,
+    iconContent: (@Composable () -> Unit)? = null,
+    showChevron: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
     val ink = MaterialTheme.colorScheme
@@ -105,10 +108,12 @@ internal fun MenuAction(
             contentAlignment = Alignment.Center,
         ) {
             MenuIcon(icon, ink.primary, Modifier.size(d.menuIcon))
-        } else MenuIcon(icon, ink.onSurfaceVariant, Modifier.size(d.menuIcon))
+        } else if (iconContent != null) {
+            Box(Modifier.size(d.menuIcon), contentAlignment = Alignment.Center) { iconContent() }
+        } else MenuIcon(icon, rowInk ?: ink.onSurfaceVariant, Modifier.size(d.menuIcon))
         Column(Modifier.weight(1f)) {
             val size = if (featured) d.menuSection * 1.28f else d.menuLabel
-            val labelColor = if (locked) ink.onSurfaceVariant else ink.onSurface
+            val labelColor = rowInk ?: if (locked) ink.onSurfaceVariant else ink.onSurface
             if (labelSuffix.isEmpty()) {
                 Text(label, color = labelColor, fontSize = size,
                     fontWeight = FontWeight.SemiBold, lineHeight = size * 1.18f)
@@ -123,7 +128,7 @@ internal fun MenuAction(
         if (value.isNotBlank()) Text(value, Modifier.fillMaxWidth(.34f), color = ink.onSurfaceVariant,
             fontSize = d.menuDescription, textAlign = androidx.compose.ui.text.style.TextAlign.End)
         if (locked) MenuIcon("lock", ink.onSurfaceVariant, Modifier.size(d.menuChevron))
-        else if (onClick != null) MenuIcon("next", ink.onSurfaceVariant, Modifier.size(d.menuChevron))
+        else if (onClick != null && showChevron) MenuIcon("next", ink.onSurfaceVariant, Modifier.size(d.menuChevron))
     }
     if (separator) MenuSeparator()
 }

@@ -234,6 +234,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
                     PrefAction("Jua", "OFL 1.1") { license = "licenses/Jua-OFL.txt" }
                     PrefAction(gymString(R.string.font_license), "OFL 1.1") { license = "licenses/Pretendard-OFL.txt" }
                     PrefAction(gymString(R.string.catalog_license), "MIT") { license = "licenses/exercises-dataset.txt" }
+                    PrefAction("Workout Guide", "CC BY-SA 4.0") { license = "licenses/workout-guide.txt" }
                     PrefAction(gymString(R.string.audio_settings), "Pixabay Content License") { license = "rest_audio_licenses.txt" }
                     PrefAction(gymString(R.string.workout_anatomy_license), "MuscleMap · MIT") {
                         license = "workout_anatomy/LICENSE.txt"
@@ -375,6 +376,7 @@ fun PreferencesScreen(db: GymDatabase, close: () -> Unit, start: String = "") {
         title = {
             Text(when (license) {
                 "licenses/Jua-OFL.txt" -> "Jua · SIL OFL 1.1"
+                "licenses/workout-guide.txt" -> "Workout Guide · CC BY-SA 4.0"
                 "licenses/Pretendard-OFL.txt" -> "Pretendard · SIL OFL 1.1"
                 "workout_anatomy/LICENSE.txt" -> "MuscleMap · MIT"
                 "rest_audio_licenses.txt" -> "Pixabay Content License"

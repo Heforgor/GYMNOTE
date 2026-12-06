@@ -29,24 +29,6 @@ internal fun copySetForInsertion(source: WorkoutSet, position: Int): WorkoutSet 
 
 internal class TrainingEdits(private val db: GymDatabase) {
     private val dao = db.dao()
-    suspend fun mergeCustomExercise(sourceId: String, targetId: String): Int = db.withTransaction {
-        val source = requireNotNull(dao.exercise(sourceId)?.takeIf { it.custom && it.deletedAt == null }) {
-            "병합할 커스텀 운동을 찾을 수 없습니다."
-        }
-        val target = requireNotNull(dao.exercise(targetId)?.takeIf { !it.custom && it.deletedAt == null }) {
-            "연결할 기존 운동을 찾을 수 없습니다."
-        }
-        val count = dao.countMergeWorkouts(sourceId)
-        val now = System.currentTimeMillis()
-        dao.mergeExerciseInstances(source.id, target.id, target.nameKo, target.nameEn,
-            target.primaryMuscle, target.secondaryMuscle, target.equipment, target.weightMode)
-        dao.mergeExerciseNotes(source.id, target.id)
-        dao.mergeExerciseGoals(source.id, target.id)
-        dao.mergeCsvExerciseMappings(source.id, target.id)
-        if (source.favorite && !target.favorite) dao.toggleFavorite(target.id, now)
-        dao.archiveCustomExercise(source.id, now)
-        count
-    }
     suspend fun changeWorkout(id: String, change: (Workout) -> Workout) = db.withTransaction {
         val old = requireNotNull(dao.workout(id))
         val changed = change(old)

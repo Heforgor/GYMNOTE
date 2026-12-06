@@ -42,31 +42,20 @@ import com.gymnote.app.ui.optionLabel
 import com.gymnote.app.training.TitleBar
 import com.gymnote.app.ui.displayName
 import com.gymnote.app.ui.gymString
-import java.util.Locale
+import com.gymnote.app.data.exerciseSearchKey
 
 @Composable
 internal fun FleekImportScreen(
     db: GymDatabase, file: FleekCsvFile, exercises: List<Exercise>, settings: Map<String, String>, busy: Boolean,
-    close: () -> Unit, confirm: (Map<String, String>, List<Exercise>) -> Unit,
+    close: () -> Unit, confirm: (Map<String, String>, List<Exercise>, Set<String>) -> Unit,
 ) {
     val manual = remember(file) { mutableStateMapOf<String, String>() }
     val staged = remember(file) { mutableStateListOf<Exercise>() }
     val catalog = remember(exercises) { exercises.filter { it.deletedAt == null } }
     val known = (catalog + staged).associateBy { it.id }
-    val names = remember(catalog) {
-        catalog.flatMap { exercise ->
-            listOf(exercise.nameKo, exercise.nameEn).filter(String::isNotBlank)
-                .map { it.trim().lowercase(Locale.ROOT) to exercise.id }
-        }.groupBy({ it.first }, { it.second })
-    }
-    val keys = remember(file) { file.counts.keys.associateWith(::fleekMappingKey) }
-    val automatic = remember(keys, names, settings, catalog) {
-        val activeIds = catalog.map { it.id }.toSet()
-        keys.mapNotNull { (name, key) ->
-            val saved = settings[key]?.takeIf { it in activeIds }
-            val exact = names[name.lowercase(Locale.ROOT)]?.distinct()?.singleOrNull()
-            (saved ?: exact)?.let { name to it }
-        }.toMap()
+    val matcher = remember(catalog, settings) { CsvExerciseMatcher(catalog, settings) }
+    val automatic = remember(file, matcher) {
+        file.counts.keys.mapNotNull { name -> matcher.fleek(name)?.id?.let { name to it } }.toMap()
     }
     val mapping = (automatic + manual).filterValues { it in known }
     val duplicate = file.importKey in settings
@@ -75,8 +64,9 @@ internal fun FleekImportScreen(
     var choosing by remember(file) { mutableStateOf<String?>(null) }
     var preview by remember(file) { mutableStateOf(false) }
     var recommendation by remember(file) { mutableStateOf<Pair<String, String>?>(null) }
+    val searchKey = exerciseSearchKey(query)
     val filtered = file.counts.keys.filter { name ->
-        name.contains(query.trim(), ignoreCase = true) &&
+        exerciseSearchKey(name).contains(searchKey) &&
             (filter == 0 || (name in mapping) == (filter == 1))
     }
     val selected = choosing
@@ -114,7 +104,7 @@ internal fun FleekImportScreen(
                         }
                         FleekPreviewCards(file, existing, duplicate, Modifier.weight(1f))
                         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Button(onClick = { confirm(mapping, staged.toList()) }, enabled = !busy && !duplicate,
+                        Button(onClick = { confirm(mapping, staged.toList(), manual.keys.toSet()) }, enabled = !busy && !duplicate,
                             shape = RoundedCornerShape(WorkoutDesign.buttonCorner),
                             colors = ButtonDefaults.buttonColors(containerColor = GymHomeAccent, contentColor = Color.Black),
                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 26.dp)
@@ -143,8 +133,8 @@ internal fun FleekImportScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(filtered, key = { it }) { name ->
                                 val match = known[mapping[name]]
-                                val suggestions = remember(name, catalog, match) {
-                                    if (match != null) emptyList() else suggestedExercises(name, catalog)
+                                val suggestions = remember(name, matcher, match) {
+                                    if (match != null) emptyList() else matcher.suggestions(name)
                                 }
                                 ExerciseMatchCard(name, file.counts.getValue(name), match, suggestions,
                                     change = { choosing = name }, choose = { recommendation = name to it.id })
@@ -275,14 +265,7 @@ private fun CsvRecommendationPreview(
             HorizontalDivider(color = divider)
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ExerciseVisualPreview(visuals[exercise.id], exercise.id, title) { playing, toggle ->
-                    Button(onClick = toggle, shape = shape, colors = darkButton) {
-                        EntryMark(if (playing) "stop" else "play", Color.White, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(gymString(if (playing) R.string.exercise_stop_animation else R.string.exercise_play_animation),
-                            textAlign = TextAlign.Center)
-                    }
-                }
+                ExerciseVisualPreview(visuals[exercise.id], exercise.id, title)
                 val details = listOfNotNull(
                     Triple(R.string.csv_primary_muscle, displayMuscles(exercise.primaryMuscle).ifBlank { "—" }, GymHomeAccent),
                     Triple(R.string.csv_secondary_muscle, displayMuscles(exercise.secondaryMuscle).ifBlank { "—" }, Color.White),
@@ -376,22 +359,4 @@ private fun ExerciseMatchCard(
             }
         }
     }
-}
-
-private fun suggestedExercises(name: String, catalog: List<Exercise>): List<Exercise> {
-    fun tokens(value: String) = value.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+"))
-        .filter { it.length > 1 }.toSet()
-    val source = tokens(name)
-    if (source.isEmpty()) return emptyList()
-    val joined = source.joinToString("")
-    return catalog.mapNotNull { exercise ->
-        val score = listOf(exercise.nameKo, exercise.nameEn, exercise.aliases).maxOf { value ->
-            val target = tokens(value)
-            val compact = target.joinToString("")
-            val overlaps = source.intersect(target).size
-            if (compact.length >= 3 && joined.length >= 3 && (joined.contains(compact) || compact.contains(joined)))
-                10 + overlaps else overlaps
-        }
-        if (score == 0) null else exercise to score
-    }.sortedByDescending { it.second }.take(3).map { it.first }
 }

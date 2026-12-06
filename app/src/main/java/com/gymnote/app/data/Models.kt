@@ -8,6 +8,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
+internal val WorkoutExercise.isTimedHold: Boolean get() = exerciseId == "gymnote-plank"
+
+internal fun WorkoutSet.holdMillis(now: Long? = null): Long? {
+    val start = startedAt ?: return null
+    val end = completedAt ?: now ?: return null
+    return (end - start).coerceAtLeast(0)
+}
+
 internal fun newId(): String = UUID.randomUUID().toString()
 
 @Entity(indices = [Index("nameKo"), Index("sourceId", unique = true)])

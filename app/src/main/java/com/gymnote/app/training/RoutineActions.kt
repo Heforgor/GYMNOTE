@@ -26,6 +26,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -81,17 +83,35 @@ internal fun AddRoutineSheet(close: () -> Unit, create: () -> Unit, fromHistory:
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TrainingActionSheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun TrainingActionSheet(
+    title: String, close: () -> Unit, scrollContent: Boolean = true, showClose: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val headerColor = if (showClose) colors.surface else heading
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = GymHomeBackground, contentColor = Color.White,
-        dragHandle = { Box(Modifier.fillMaxWidth().background(heading), contentAlignment = Alignment.Center) {
-            BottomSheetDefaults.DragHandle(color = GymHomeSecondary)
+        containerColor = if (showClose) colors.surface else GymHomeBackground,
+        contentColor = if (showClose) colors.onSurface else Color.White,
+        dragHandle = { Box(Modifier.fillMaxWidth().background(headerColor), contentAlignment = Alignment.Center) {
+            BottomSheetDefaults.DragHandle(color = if (showClose) colors.onSurfaceVariant else GymHomeSecondary)
         } }) {
-        Text(title,
-            Modifier.fillMaxWidth().background(heading).padding(start = 20.dp, end = 20.dp, bottom = 15.dp),
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        HorizontalDivider(color = Color(0xFF383838))
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        if (showClose) {
+            Row(Modifier.fillMaxWidth().background(headerColor).padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                val label = gymString(R.string.close)
+                IconButton(onClick = close) {
+                    EntryMark("close", colors.onSurfaceVariant, Modifier.size(18.dp).semantics { contentDescription = label })
+                }
+            }
+        } else {
+            Text(title,
+                Modifier.fillMaxWidth().background(headerColor).padding(start = 20.dp, end = 20.dp, bottom = 15.dp),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            HorizontalDivider(color = Color(0xFF383838))
+        }
+        val body = Modifier.weight(1f, fill = false)
+        Column(if (scrollContent) body.verticalScroll(rememberScrollState()) else body) {
             content()
             Spacer(Modifier.height(10.dp))
         }

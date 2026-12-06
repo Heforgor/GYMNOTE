@@ -69,17 +69,17 @@ class ExerciseVisualFlowTest {
                 Column { ExerciseVisualPreview(asset, "exercises-dataset:0043", "Fixture") }
             }
         }
-        val still = compose.onNodeWithTag("exercise-still")
+        val still = compose.onNodeWithTag("exercise-still", useUnmergedTree = true)
         compose.waitUntil(8_000) { still.isDisplayed() }
         val stillMs = SystemClock.elapsedRealtime() - startStill
         val startGif = SystemClock.elapsedRealtime()
-        compose.onNodeWithText("동작 재생").performClick()
-        val animated = compose.onNodeWithTag("exercise-gif")
+        compose.onNodeWithTag("exercise-preview").performClick()
+        val animated = compose.onNodeWithTag("exercise-gif", useUnmergedTree = true)
         compose.waitUntil(8_000) { animated.isDisplayed() }
         val gifMs = SystemClock.elapsedRealtime() - startGif
         val first = sample(animated)
         compose.waitUntil(5_000) { sample(animated) != first }
-        compose.onNodeWithText("동작 정지").performClick()
+        compose.onNodeWithTag("exercise-preview").performClick()
         animated.assertDoesNotExist()
         Log.i("GymnotePerf", "fixture_zip_import_ms=$importMs fixture_still_flow_ms=$stillMs fixture_gif_start_ms=$gifMs")
     }

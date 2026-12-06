@@ -1,0 +1,22 @@
+Workout Guide exercise artwork
+Copyright (c) 2026 Bryl Lim · https://bryllim.com
+Source gallery · https://bryllim.github.io/workout-guide/
+Original first poses where credited · Everkinetic · https://github.com/everkinetic/data
+
+Artwork license · Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+The original SVGs are retained in catalog/workout-guide.pack. The pack includes
+the upstream license and attribution notices and per-frame source URLs and
+changes in attribution.json. GYMNOTE selects the displayed subset, sequences the
+original frames, and applies a display-only contrast color in light mode.
+Workout Guide artwork adaptations are available under CC BY-SA 4.0.
+
+Additional start poses: Bicep Curls with Barbell and Preacher Curl with Barbell
+Author: Everkinetic · https://github.com/everkinetic/data
+Artwork license: CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:Bicep_curls_with_barbell_1.svg
+https://commons.wikimedia.org/wiki/File:Preacher_curl_with_barbell_1.svg
+The supplemental source vectors are retained as separate works. They are
+scaled and centered for display without modifying the paths.

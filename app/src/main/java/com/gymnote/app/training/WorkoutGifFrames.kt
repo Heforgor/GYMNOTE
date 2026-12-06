@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.util.LruCache
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import kotlin.math.roundToInt
 
 /**
  * GIF 이미지 블록은 Android 디코더에 맡기고, 논리 화면의 투명도와 disposal은 직접 합성한다.
@@ -30,10 +29,7 @@ internal class WorkoutGifFrames private constructor(
     private val endTimes = LongArray(frames.size)
     private val canvas = IntArray(width * height) { loopBackground }
     private val previous = IntArray(canvas.size)
-    private val display = IntArray(canvas.size)
     private val patch = IntArray(canvas.size)
-    private val visited = BooleanArray(canvas.size)
-    private val queue = IntArray(canvas.size)
     private var composed = -1
     private val cache = object : LruCache<Int, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.allocationByteCount
@@ -71,9 +67,7 @@ internal class WorkoutGifFrames private constructor(
             draw(next)
             composed++
         }
-        canvas.copyInto(display)
-        removeBackdrop()
-        return Bitmap.createBitmap(display, width, height, Bitmap.Config.ARGB_8888).also { cache.put(index, it) }
+        return Bitmap.createBitmap(canvas, width, height, Bitmap.Config.ARGB_8888).also { cache.put(index, it) }
     }
 
     private fun dispose(frame: ImageBlock) {
@@ -126,40 +120,6 @@ internal class WorkoutGifFrames private constructor(
                 val ink = patch[input + x]
                 if (Color.alpha(ink) != 0) canvas[output + x] = ink
             }
-        }
-    }
-
-    private fun removeBackdrop() {
-        val d = WorkoutDesign
-        visited.fill(false)
-        var head = 0
-        var tail = 0
-        fun enqueue(index: Int) {
-            if (visited[index]) return
-            visited[index] = true
-            val ink = display[index]
-            val alpha = Color.alpha(ink)
-            if (alpha == 0 || !isBackdrop(ink)) return
-            val light = minOf(Color.red(ink), Color.green(ink), Color.blue(ink))
-            val opacity = ((d.backdropSolid - light).toFloat() /
-                (d.backdropSolid - d.backdropMin).coerceAtLeast(1)).coerceIn(0f, 1f)
-            display[index] = (ink and 0x00FFFFFF) or ((alpha * opacity).roundToInt() shl 24)
-            queue[tail++] = index
-        }
-        for (x in 0 until width) {
-            enqueue(x)
-            enqueue((height - 1) * width + x)
-        }
-        for (y in 0 until height) {
-            enqueue(y * width)
-            enqueue(y * width + width - 1)
-        }
-        while (head < tail) {
-            val index = queue[head++]
-            if (index % width > 0) enqueue(index - 1)
-            if (index % width + 1 < width) enqueue(index + 1)
-            if (index >= width) enqueue(index - width)
-            if (index + width < canvas.size) enqueue(index + width)
         }
     }
 
@@ -236,20 +196,10 @@ internal class WorkoutGifFrames private constructor(
                 Color.rgb(globalColors[offset].toInt() and 255,
                     globalColors[offset + 1].toInt() and 255, globalColors[offset + 2].toInt() and 255)
             } else Color.TRANSPARENT
-            val background = if (isBackdrop(logicalBackground)) Color.TRANSPARENT
-                else logicalBackground
-            val initial = if (frames.first().control.transparentIndex >= 0) Color.TRANSPARENT else background
-            return WorkoutGifFrames(width, height, source, frames, background, initial, playCount)
+            val initial = if (frames.first().control.transparentIndex >= 0) Color.TRANSPARENT else logicalBackground
+            return WorkoutGifFrames(width, height, source, frames, logicalBackground, initial, playCount)
         }
     }
-}
-
-private fun isBackdrop(color: Int): Boolean {
-    val red = Color.red(color)
-    val green = Color.green(color)
-    val blue = Color.blue(color)
-    val light = minOf(red, green, blue)
-    return light >= WorkoutDesign.backdropMin && maxOf(red, green, blue) - light <= WorkoutDesign.backdropMaxChroma
 }
 
 private fun ByteArrayOutputStream.word(value: Int) {

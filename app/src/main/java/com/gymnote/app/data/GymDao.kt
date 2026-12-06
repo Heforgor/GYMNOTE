@@ -10,6 +10,8 @@ import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+data class CsvSourceCount(val source: String, val sets: Int)
+
 data class CompletedSet(@Embedded val set: WorkoutSet, val parentWorkoutId: String)
 data class RecentExerciseRecord(val date: String, val gym: String?, val weightMg: Long?, val sets: Int, val reps: Long)
 
@@ -42,7 +44,7 @@ abstract class GymDao {
     abstract fun goals(): Flow<List<Goal>>
     @Query("SELECT * FROM Gym ORDER BY isDefault DESC, name, id")
     abstract fun gyms(): Flow<List<Gym>>
-    @Query("SELECT * FROM Setting ORDER BY `key`")
+    @Query("SELECT * FROM Setting WHERE `key` NOT GLOB 'csv:match:set:*' ORDER BY `key`")
     abstract fun settings(): Flow<List<Setting>>
     @Query("SELECT * FROM CalcResult ORDER BY createdAt DESC, id")
     abstract fun calculations(): Flow<List<CalcResult>>
@@ -79,6 +81,28 @@ abstract class GymDao {
     abstract suspend fun defaultGym(): Gym?
     @Query("SELECT value FROM Setting WHERE `key`=:key")
     abstract suspend fun setting(key: String): String?
+
+    @Query("""SELECT s.* FROM WorkoutSet s
+        JOIN Setting origin ON origin.`key` = 'csv:match:set:' || s.id
+        JOIN WorkoutExercise i ON i.id = s.instanceId JOIN Workout w ON w.id = i.workoutId
+        WHERE origin.value = :source AND w.status = 'FINISHED'""")
+    abstract suspend fun csvSourceSets(source: String): List<WorkoutSet>
+
+    @Query("""SELECT origin.value AS source, COUNT(*) AS sets FROM WorkoutSet s
+        JOIN Setting origin ON origin.`key` = 'csv:match:set:' || s.id
+        JOIN WorkoutExercise i ON i.id = s.instanceId JOIN Workout w ON w.id = i.workoutId
+        WHERE w.status = 'FINISHED' GROUP BY origin.value""")
+    abstract fun csvSourceCounts(): Flow<List<CsvSourceCount>>
+
+    @Query("SELECT * FROM Setting WHERE `key` GLOB 'csv:match:source:*' OR `key` GLOB 'csv:match:provisional:*' OR `key` GLOB 'csv:fleek:exercise:*' OR `key` GLOB 'csv:gymnote:exercise:*'")
+    abstract fun csvMatchSettingsFlow(): Flow<List<Setting>>
+
+    @Query("SELECT * FROM Setting WHERE `key` GLOB 'csv:match:source:*' OR `key` GLOB 'csv:fleek:exercise:*' OR `key` GLOB 'csv:gymnote:exercise:*'")
+    abstract suspend fun csvMatchSettings(): List<Setting>
+
+    @Upsert
+    abstract suspend fun saveCsvOrigins(origins: List<Setting>)
+
 
     @Query("""SELECT i.* FROM WorkoutExercise i JOIN Workout w ON w.id=i.workoutId
         WHERE i.exerciseId=:exerciseId AND w.status='FINISHED' AND w.deletedAt IS NULL AND w.gymId IS :gymId
@@ -163,10 +187,57 @@ abstract class GymDao {
     abstract suspend fun catalogCount(prefix: String): Int
 
     @Query("""
+        UPDATE Exercise SET nameKo = :nameKo, aliases = :aliases
+        WHERE id = :id AND sourceId = :sourceId AND custom = 0
+          AND (nameKo != :nameKo OR aliases != :aliases)
+    """)
+    abstract suspend fun updateCatalogLabels(id: String, sourceId: String, nameKo: String, aliases: String)
+
+    @Query("""UPDATE Exercise SET category = :category, equipment = :equipment, primaryMuscle = :primary,
+        secondaryMuscle = :secondary, weightMode = :mode WHERE id = :id AND sourceId = :sourceId AND custom = 0""")
+    abstract suspend fun updateReviewedExercise(id: String, sourceId: String, category: String, equipment: String,
+        primary: String, secondary: String, mode: String)
+
+
+    @Query("""
         SELECT COUNT(DISTINCT w.id) FROM WorkoutExercise i JOIN Workout w ON w.id = i.workoutId
         WHERE i.exerciseId = :source AND w.status = 'FINISHED' AND w.deletedAt IS NULL
     """)
     abstract suspend fun countMergeWorkouts(source: String): Int
+
+    @Query("SELECT * FROM Setting WHERE `key` GLOB 'exercise-merge:parent:*'")
+    abstract fun exerciseMergeParents(): Flow<List<Setting>>
+
+    @Query("SELECT * FROM Setting WHERE `key` GLOB 'exercise-merge:*'")
+    abstract suspend fun mergeSettingsSnapshot(): List<Setting>
+
+    @Query("SELECT * FROM Setting WHERE `key` GLOB 'exercise-merge:media:*'")
+    abstract fun mergedExerciseMedia(): Flow<List<Setting>>
+
+    @Query("SELECT * FROM WorkoutExercise WHERE exerciseId = :id")
+    abstract suspend fun mergeInstances(id: String): List<WorkoutExercise>
+
+    @Query("SELECT id FROM Note WHERE exerciseId = :id")
+    abstract suspend fun mergeNoteIds(id: String): List<String>
+
+    @Query("SELECT id FROM Goal WHERE metric = '종목 중량' AND scope = :id")
+    abstract suspend fun mergeGoalIds(id: String): List<String>
+
+    @Query("""SELECT `key` FROM Setting WHERE value = :id
+        AND (`key` GLOB 'csv:fleek:exercise:*' OR `key` GLOB 'csv:gymnote:exercise:*')""")
+    abstract suspend fun mergeMappingKeys(id: String): List<String>
+
+    @Query("UPDATE Note SET exerciseId = :target WHERE id = :id AND exerciseId = :current")
+    abstract suspend fun moveMergedNote(id: String, current: String, target: String)
+
+    @Query("UPDATE Goal SET scope = :target WHERE id = :id AND metric = '종목 중량' AND scope = :current")
+    abstract suspend fun moveMergedGoal(id: String, current: String, target: String)
+
+    @Query("UPDATE Setting SET value = :target WHERE `key` = :key AND value = :current")
+    abstract suspend fun moveMergedMapping(key: String, current: String, target: String)
+
+    @Query("DELETE FROM Setting WHERE `key` = :key AND `key` GLOB 'exercise-merge:*'")
+    abstract suspend fun deleteMergeSetting(key: String)
 
     @Query("""
         UPDATE WorkoutExercise SET exerciseId = :target, nameKo = :nameKo, nameEn = :nameEn,
@@ -181,11 +252,18 @@ abstract class GymDao {
     @Query("UPDATE Note SET exerciseId = :target WHERE exerciseId = :source")
     abstract suspend fun mergeExerciseNotes(source: String, target: String)
 
-    @Query("UPDATE Setting SET value = :target WHERE (`key` LIKE 'csv:fleek:exercise:%' OR `key` LIKE 'csv:gymnote:exercise:%') AND value = :source")
+    @Query("UPDATE Setting SET value = :target WHERE (`key` GLOB 'csv:fleek:exercise:*' OR `key` GLOB 'csv:gymnote:exercise:*') AND value = :source")
     abstract suspend fun mergeCsvExerciseMappings(source: String, target: String)
 
     @Query("UPDATE Goal SET scope = :target WHERE metric = '종목 중량' AND scope = :source")
     abstract suspend fun mergeExerciseGoals(source: String, target: String)
+
+    @Query("UPDATE WorkoutExercise SET exerciseId = :target WHERE exerciseId = :source")
+    abstract suspend fun repointCatalogInstances(source: String, target: String)
+
+    @Query("""UPDATE Setting SET value = :target WHERE value = :source
+        AND (`key` = 'statsLastExercise' OR `key` GLOB 'exercise-merge:parent:*')""")
+    abstract suspend fun repointCatalogSettings(source: String, target: String)
 
     @Query("UPDATE Exercise SET favorite = NOT favorite, updatedAt = :now WHERE id = :id AND deletedAt IS NULL")
     abstract suspend fun toggleFavorite(id: String, now: Long)
@@ -195,7 +273,8 @@ abstract class GymDao {
 
     @Query("UPDATE Workout SET deletedAt = NULL, updatedAt = :now WHERE id = :id AND deletedAt = :stamp AND status IN ('FINISHED','ROUTINE')")
     abstract suspend fun restoreWorkout(id: String, stamp: Long, now: Long): Int
-    @Query("UPDATE Exercise SET deletedAt = NULL, updatedAt = :now WHERE id = :id AND deletedAt = :stamp AND custom")
+    @Query("""UPDATE Exercise SET deletedAt = NULL, updatedAt = :now WHERE id = :id AND deletedAt = :stamp AND custom
+        AND NOT EXISTS (SELECT 1 FROM Setting WHERE `key` = 'exercise-merge:parent:' || :id)""")
     abstract suspend fun restoreExercise(id: String, stamp: Long, now: Long): Int
     @Query("UPDATE Note SET deletedAt = NULL WHERE id = :id AND deletedAt = :stamp")
     abstract suspend fun restoreNote(id: String, stamp: Long): Int

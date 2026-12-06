@@ -25,7 +25,14 @@ import java.util.zip.ZipFile
 
 internal const val EXERCISE_MEDIA_CREDIT = "© Gym visual — https://gymvisual.com/"
 
-internal data class ExerciseVisualAsset(val image: File? = null, val gif: File? = null) {
+internal data class WorkoutGuidePose(val slug: String, val archive: File, val fallbackOnly: Boolean)
+
+internal data class ExerciseVisualAsset(
+    val image: File? = null,
+    val gif: File? = null,
+    val guide: WorkoutGuidePose? = null,
+    val substituteGuide: WorkoutGuidePose? = null,
+) {
     val thumbnail: File? get() = gif ?: image
 }
 
@@ -35,7 +42,7 @@ internal enum class ExerciseMediaError { EMPTY, INVALID, TOO_LARGE }
 
 internal class InvalidExerciseMedia(val reason: ExerciseMediaError) : IOException()
 
-/** Local media lives outside Room and workout backups. The index changes only after all files are validated. */
+/** The local index changes only after all files are validated. Merged originals can have a separate backup copy. */
 internal class ExerciseMediaStore(
     private val context: Context,
     private val root: File = File(context.noBackupFilesDir, "exercise-media")

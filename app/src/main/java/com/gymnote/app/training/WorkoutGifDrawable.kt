@@ -17,7 +17,6 @@ import java.io.IOException
 
 internal class WorkoutGifDrawable(
     private val frames: WorkoutGifFrames, first: Bitmap, loop: Boolean,
-    private val prepareFrame: (Bitmap) -> Bitmap,
 ) : Drawable(), Animatable {
     private val endAt = if (loop) null else frames.playCount?.let { frames.durationMs * it }
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
@@ -77,7 +76,7 @@ internal class WorkoutGifDrawable(
     private fun request(index: Int) {
         pending = scope.launch {
             val bitmap = try {
-                withContext(Dispatchers.Default) { prepareFrame(frames.bitmap(index)) }
+                withContext(Dispatchers.Default) { frames.bitmap(index) }
             } catch (_: IOException) {
                 null
             } catch (_: IllegalArgumentException) {

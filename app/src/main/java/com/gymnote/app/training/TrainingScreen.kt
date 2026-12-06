@@ -81,7 +81,6 @@ import com.gymnote.app.ui.GymHomeBackground
 import com.gymnote.app.ui.GymHomeSecondary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 
 @Composable
@@ -115,9 +114,6 @@ fun TrainingScreen(
     var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
     var changes by remember { mutableStateOf(emptyList<RoutineChange>()) }
     var prBanner by remember { mutableStateOf<String?>(null) }
-    val deletedExerciseNotice = remember { SnackbarHostState() }
-    val exerciseRemovedLabel = gymString(R.string.exercise_removed)
-    val undoRemoveLabel = gymString(R.string.exercise_undo_remove)
     var choosePlace by remember { mutableStateOf(false) }
     val selected = workouts.find { it.id == workoutId }
     val routine = routines.find { it.id == routineMenuId }
@@ -277,16 +273,7 @@ fun TrainingScreen(
                             finally { finished(saved) }
                         } },
                         link = { exercise -> write { edits.link(exercise) } },
-                        remove = { exercise -> write {
-                            val deleted = edits.remove(exercise)
-                            if (deleted != null && !isRoutine && row.status != "DRAFT") {
-                                val undo = withTimeoutOrNull(8_000) {
-                                    deletedExerciseNotice.showSnackbar(exerciseRemovedLabel, undoRemoveLabel,
-                                        duration = SnackbarDuration.Indefinite)
-                                }
-                                if (undo == SnackbarResult.ActionPerformed) edits.restoreExercise(deleted)
-                            }
-                        } },
+                        remove = { exercise -> write { edits.remove(exercise) } },
                         replace = { exercise ->
                             replacingId = exercise.id
                             returnPage = "overview"
@@ -316,7 +303,6 @@ fun TrainingScreen(
                 "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back, onEnterWeight) }
             }
         }
-        SnackbarHost(deletedExerciseNotice)
     }
 
     if (homeMenu) AddRoutineSheet(
@@ -746,7 +732,9 @@ private fun ActiveWorkoutBar(workout: Workout, open: () -> Unit, toggle: () -> U
 
 @Composable
 private fun HomeLogo(color: Color, modifier: Modifier) {
-    Image(painterResource(R.drawable.ic_gymnote_mark), null, modifier, colorFilter = ColorFilter.tint(color))
+    Image(painterResource(R.drawable.ic_gymnote_mark), null,
+        modifier.graphicsLayer { scaleX = .8f; scaleY = .8f },
+        colorFilter = ColorFilter.tint(color))
 }
 
 @Composable

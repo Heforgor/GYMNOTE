@@ -25,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
+import com.gymnote.app.data.ExerciseDataset
 import com.gymnote.app.ui.*
 import com.gymnote.app.training.CatalogScreen
 import com.gymnote.app.training.TrainingScreen
@@ -44,6 +45,7 @@ import com.gymnote.app.metrics.observeBodyReminder
 import com.gymnote.app.preferences.*
 import com.gymnote.app.transfer.BackupSchedule
 import com.gymnote.app.transfer.TransferScreen
+import com.gymnote.app.transfer.CsvMatchScreen
 import com.gymnote.app.transfer.UpdateScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -104,6 +106,7 @@ internal fun GymRoot(
     val notices = remember { SnackbarHostState() }
 
     LaunchedEffect(db) {
+        ExerciseDataset.refreshOnLaunch(context, db)
         if (!checkedWorkoutOnLaunch) {
             val saved = db.dao().active()
             checkedWorkoutOnLaunch = true
@@ -178,6 +181,9 @@ internal fun GymRoot(
                         "trash" -> TrashScreen(db) { route = "" }
                         "transfer" -> MenuDetailPage(gymString(R.string.backup_restore), { route = "" }) {
                             TransferScreen(db)
+                        }
+                        "csv-matches" -> MenuDetailPage("CSV 운동 매칭 관리", { route = "" }) {
+                            CsvMatchScreen(db)
                         }
                         "update" -> MenuDetailPage(gymString(R.string.updates), { route = "" }) {
                             UpdateScreen(db)

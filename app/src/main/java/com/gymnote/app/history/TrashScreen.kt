@@ -17,6 +17,7 @@ import com.gymnote.app.ui.MenuIcon
 import com.gymnote.app.ui.GymDesign
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.training.exerciseMergeParents
 import com.gymnote.app.training.rememberWrite
 
 private data class TrashItem(val id: String, val label: String, val kind: String, val deletedAt: Long)
@@ -28,9 +29,11 @@ fun TrashScreen(db: GymDatabase, onBack: () -> Unit) {
     val notes by remember(db) { dao.notes() }.collectAsStateWithLifecycle(emptyList())
     val bodies by remember(db) { dao.bodies() }.collectAsStateWithLifecycle(emptyList())
     val exercises by remember(db) { dao.exercises() }.collectAsStateWithLifecycle(emptyList())
+    val mergeSettings by remember(dao) { dao.exerciseMergeParents() }.collectAsStateWithLifecycle(emptyList())
+    val mergedIds = remember(mergeSettings) { exerciseMergeParents(mergeSettings).keys }
     val write = rememberWrite()
     val now = System.currentTimeMillis()
-    val entries = remember(workouts, notes, bodies, exercises, now / dayMs) {
+    val entries = remember(workouts, notes, bodies, exercises, mergedIds, now / dayMs) {
         buildList {
             for (row in workouts) row.deletedAt?.takeIf { inTrash(it, now) }?.let {
                 add(TrashItem(row.id, row.title, if (row.status == "ROUTINE") "루틴" else "운동 기록", it))
@@ -41,7 +44,7 @@ fun TrashScreen(db: GymDatabase, onBack: () -> Unit) {
             for (row in bodies) row.deletedAt?.takeIf { inTrash(it, now) }?.let {
                 add(TrashItem(row.id, row.date, "신체 기록", it))
             }
-            for (row in exercises.filter { it.custom }) row.deletedAt?.takeIf { inTrash(it, now) }?.let {
+            for (row in exercises.filter { it.custom && it.id !in mergedIds }) row.deletedAt?.takeIf { inTrash(it, now) }?.let {
                 add(TrashItem(row.id, row.nameKo, "커스텀 운동", it))
             }
         }.sortedByDescending { it.deletedAt }

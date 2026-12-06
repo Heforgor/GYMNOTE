@@ -15,6 +15,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gymnote.app.data.Catalog
 import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.GymRepository
+import com.gymnote.app.training.TrainingScreen
+import com.gymnote.app.ui.GymTheme
 import com.gymnote.app.data.Setting
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -109,6 +112,32 @@ class WorkoutFlowTest {
         }
         clickWhenShown("바벨 벤치 프레스")
         compose.onNodeWithContentDescription("세트 1 중량 (kg)").assertIsDisplayed()
+    }
+
+    @Test
+    fun removingExerciseFromActiveOverviewKeepsSessionAndShowsNoUndo() {
+        val dao = db.dao()
+        val workout = runBlocking {
+            dao.seedCatalog(Catalog.entries)
+            val repo = GymRepository(db)
+            repo.createDraft("삭제 검증").also { id ->
+                repo.addExercises(id, listOf("gymnote-back-squat", "gymnote-bench-press"))
+                repo.start(id)
+            }
+        }
+        compose.setContent {
+            GymTheme(emptyMap()) { TrainingScreen(db, resumeSignal = 1, onFocusChange = {}) }
+        }
+        val menus = compose.onAllNodesWithContentDescription("더보기")
+        compose.waitUntil(8_000) { menus.fetchSemanticsNodes().size == 3 }
+        menus[1].performClick()
+        clickWhenShown("운동 제거")
+        clickWhenShown("제거")
+        compose.waitUntil(8_000) { runBlocking { dao.items(workout).size == 1 } }
+        assertEquals("gymnote-bench-press", runBlocking { dao.items(workout).single().exerciseId })
+        assertEquals("ACTIVE", runBlocking { dao.workout(workout)?.status })
+        compose.onNodeWithText("운동을 제거했습니다.").assertDoesNotExist()
+        compose.onNodeWithText("실행 취소").assertDoesNotExist()
     }
 
     private fun awaitText(text: String) {

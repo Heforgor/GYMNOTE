@@ -130,7 +130,7 @@ internal fun ExerciseStatsPage(db: GymDatabase, back: () -> Unit, onEnterWeight:
             vertical = d.detailPadding), verticalArrangement = Arrangement.spacedBy(d.chartGap)) {
             DetailCard(Modifier.fillMaxWidth().clickable(role = Role.Button) { picking = true }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d.detailPadding)) {
-                    ExerciseThumbnail(exerciseId?.let(visuals::get), d.exerciseStatThumb, neutralizeBackdrop = true)
+                    ExerciseThumbnail(exerciseId?.let(visuals::get), d.exerciseStatThumb)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d.detailGap / 2)) {
                         Text(title, color = d.text, fontSize = d.heading, fontWeight = FontWeight.Bold)
                         if (muscleLabel.isNotBlank()) Text(displayMuscles(muscleLabel), color = d.muted,

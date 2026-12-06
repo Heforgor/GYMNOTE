@@ -124,8 +124,11 @@ fun TransferScreen(db: GymDatabase) {
                 requireNotNull(resolver.openInputStream(uri)).bufferedReader().use(Csv::header)
             }
             when (header) {
-                fleekColumns -> fleekFile = withContext(Dispatchers.IO) {
-                    requireNotNull(resolver.openInputStream(uri)).use(FleekCsvFile::read)
+                fleekColumns -> {
+                    ExerciseDataset.install(context, db)
+                    fleekFile = withContext(Dispatchers.IO) {
+                        requireNotNull(resolver.openInputStream(uri)).use(FleekCsvFile::read)
+                    }
                 }
                 setColumns -> {
                     ExerciseDataset.install(context, db)
@@ -276,17 +279,17 @@ fun TransferScreen(db: GymDatabase) {
         }
     }
     fleekFile?.let { file ->
-        FleekImportScreen(db, file, exercises, options, busy, close = { fleekFile = null }) { mapping, staged ->
+        FleekImportScreen(db, file, exercises, options, busy, close = { fleekFile = null }) { mapping, staged, manual ->
             run("fleek-csv-import") {
-                val result = csv.importFleek(file, mapping, staged)
+                val result = csv.importFleek(file, mapping, staged, manual)
                 status = "운동 기록 ${result.workouts}개 · ${result.sets}세트 가져오기 완료 · 신규 커스텀 운동 ${result.customExercises}개"
                 fleekFile = null
             }
         }
     }
-    if (csvRows.isNotEmpty()) CsvPreview(csvRows, exercises, busy, { csvRows = emptyList() }) { mappings ->
+    if (csvRows.isNotEmpty()) CsvPreview(csvRows, exercises, options, busy, { csvRows = emptyList() }) { mappings, manual ->
         run("csv-import") {
-            val result = csv.importGymnote(csvRows, mappings)
+            val result = csv.importGymnote(csvRows, mappings, manual)
             status = "운동 기록 ${result.workouts}개 · ${result.sets}세트 · 신규 커스텀 운동 ${result.customExercises}개 · 동일 기록 ${result.duplicates}개"
             csvRows = emptyList()
         }
@@ -298,25 +301,35 @@ fun TransferScreen(db: GymDatabase) {
 }
 
 @Composable
-private fun CsvPreview(rows: List<CsvTransfer.Row>, exercises: List<Exercise>, busy: Boolean, close: () -> Unit,
-    confirm: (Map<String, String>) -> Unit) {
+private fun CsvPreview(rows: List<CsvTransfer.Row>, exercises: List<Exercise>, settings: Map<String, String>, busy: Boolean, close: () -> Unit,
+    confirm: (Map<String, String>, Set<String>) -> Unit) {
     val strength = remember(exercises) { exercises.filter { it.deletedAt == null && !it.isCardio } }
     val known = remember(strength) { strength.associateBy { it.id } }
-    val missing = rows.map { it.item }.distinctBy { it.exerciseId }.filterNot { it.exerciseId in known }
+    val missing = rows.map { it.item }.distinctBy { it.exerciseId }
+    val matcher = remember(strength, settings) { CsvExerciseMatcher(strength, settings) }
+    val automatic = remember(missing, matcher) {
+        missing.mapNotNull { source -> matcher.gymnote(source)?.let { source.exerciseId to it.id } }.toMap()
+    }
     val mapping = remember(rows) { mutableStateMapOf<String, String>() }
+    val resolved = automatic + mapping
     var choosing by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = { if (!busy) close() }, title = { Text(gymString(R.string.csv_import_preview)) }, text = {
         Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
             Text("${rows.map { it.workout.id }.distinct().size}개 운동 · ${rows.size}세트")
-            if (missing.isNotEmpty()) Text("미매칭 종목은 원본 이름으로 자동 등록됩니다.")
+            if (missing.any { it.exerciseId !in resolved }) Text("미매칭 종목은 원본 이름으로 자동 등록됩니다.")
             missing.forEach { source ->
-                PrefAction(source.nameKo, known[mapping[source.exerciseId]]?.nameKo ?: "종목 연결") {
+                PrefAction(source.nameKo, known[resolved[source.exerciseId]]?.nameKo ?: "종목 연결") {
                     choosing = source.exerciseId
+                }
+                if (source.exerciseId !in resolved) {
+                    matcher.suggestions(source.nameKo, source.weightMode).forEach { candidate ->
+                        PrefAction(candidate.nameKo, "추천") { mapping[source.exerciseId] = candidate.id }
+                    }
                 }
             }
         }
     }, dismissButton = { TextButton(onClick = close, enabled = !busy) { Text(gymString(R.string.cancel)) } },
-        confirmButton = { TextButton(enabled = !busy, onClick = { confirm(mapping.toMap()) }) {
+        confirmButton = { TextButton(enabled = !busy, onClick = { confirm(resolved, mapping.keys.toSet()) }) {
             Text(gymString(R.string.confirm_import))
         } })
     choosing?.let { id ->

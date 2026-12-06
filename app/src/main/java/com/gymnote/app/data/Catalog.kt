@@ -1,8 +1,5 @@
 package com.gymnote.app.data
 
-import java.text.Normalizer
-import java.util.Locale
-
 /**
  * Original starter catalog. Keep the slug stable when names or metadata change.
  * The rows use common exercise names and contain no third-party media or instructions.
@@ -87,7 +84,7 @@ cable-crunch|케이블 크런치|Cable Crunch|복근||케이블|
 reverse-crunch|리버스 크런치|Reverse Crunch|복근||맨몸|
 hanging-knee-raise|행잉 니 레이즈|Hanging Knee Raise|복근|전완|맨몸|
 hanging-leg-raise|행잉 레그 레이즈|Hanging Leg Raise|복근|전완|맨몸|
-ab-wheel|앱 롤아웃|Ab Wheel Rollout|복근|등,어깨|기타|복근 롤러
+ab-wheel|AB 휠 롤아웃|Ab Wheel Rollout|복근|등,어깨|기타|복근 롤러;앱 롤아웃
 pallof-press|팔로프 프레스|Pallof Press|복근|어깨|케이블|
     """.trimIndent().lineSequence().map { line ->
         val fields = line.split('|')
@@ -107,17 +104,22 @@ pallof-press|팔로프 프레스|Pallof Press|복근|어깨|케이블|
         )
     }.toList()
 
+    private val standardDatasetIds = setOf(
+        "0025", "0027", "0031", "0032", "0042", "0043", "0047",
+        "0150", "0178", "0201", "0251", "0276", "0289", "0294", "0313", "0334",
+        "0405", "0585", "0586", "0630", "0652", "0662", "0684", "0685", "0739", "0861", "1326",
+    )
+
+    fun isStandard(row: Exercise): Boolean =
+        row.sourceId?.takeIf { it.startsWith("exercises-dataset:") }
+            ?.substringAfter(':') in standardDatasetIds
+
     fun matches(row: Exercise, query: String): Boolean = matching(query)(row)
 
     fun matching(query: String): (Exercise) -> Boolean {
-        val needle = searchKey(query)
-        if (needle.isEmpty()) return { true }
-        return { row ->
-            needle == row.sourceId?.substringAfter(':') ||
-                listOf(row.nameKo, row.nameEn, row.aliases).any { searchKey(it).contains(needle) }
-        }
+        val rank = ranking(query)
+        return { row -> rank(row) != null }
     }
 
-    private fun searchKey(value: String) = Normalizer.normalize(value, Normalizer.Form.NFKC)
-        .lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
+    fun ranking(query: String): (Exercise) -> Int? = ExerciseSearchIndex(emptyList()).ranking(query)
 }

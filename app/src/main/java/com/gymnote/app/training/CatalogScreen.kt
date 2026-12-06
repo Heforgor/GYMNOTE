@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,6 +62,15 @@ import kotlinx.coroutines.launch
     var editing by remember { mutableStateOf<Exercise?>(null) }
     var confirmDelete by remember { mutableStateOf<Exercise?>(null) }
     var mergeSource by remember { mutableStateOf<Exercise?>(null) }
+    var manageMerges by remember { mutableStateOf<Exercise?>(null) }
+    val mergeSettings by remember(dao) { dao.exerciseMergeParents() }.collectAsState(emptyList())
+    val mergedByTarget = remember(mergeSettings, all) {
+        val parents = exerciseMergeParents(mergeSettings)
+        all.filter { it.custom && it.deletedAt != null && it.id in parents }
+            .mapNotNull { exercise ->
+                runCatching { mergeRoot(exercise.id, parents) }.getOrNull()?.let { it to exercise }
+            }.groupBy({ it.first }, { it.second })
+    }
     var mergeResult by remember { mutableStateOf<String?>(null) }
     var seedError by remember { mutableStateOf(false) }
     var dataset by remember(db) { mutableStateOf<Map<String, DatasetEntry>?>(null) }
@@ -80,7 +90,7 @@ import kotlinx.coroutines.launch
     }
     val catalog = remember(all, stagedExercises) { (all + stagedExercises).filter { it.deletedAt == null } }
     val duplicateTitles = remember(dataset, language) {
-        dataset.orEmpty().values.groupingBy { exerciseName(it.exercise.nameKo, it.exercise.nameEn, language) }
+        dataset.orEmpty().values.filter { canonicalExerciseId(it.exercise.id) == it.exercise.id }.groupingBy { exerciseName(it.exercise.nameKo, it.exercise.nameEn, language) }
             .eachCount().filterValues { it > 1 }.keys
     }
     val usage = statisticsUsage ?: remember(history, instances, sets) { exerciseUsage(history, instances, sets) }
@@ -98,24 +108,29 @@ import kotlinx.coroutines.launch
     BackHandler(onBack = onBack)
     val d = CatalogDesign
     val openCustom = { editing = Exercise(nameKo = "", custom = true) }
-    val matches = remember(catalog, query, tab, equipment, muscle, usage, language, statisticsUsage != null) {
-        val matchesQuery = Catalog.matching(query)
-        val rows = catalog.filter { row ->
+    val searchIndex = remember(catalog) { ExerciseSearchIndex(catalog) }
+    val matches = remember(catalog, dataset, query, tab, equipment, muscle, usage, language, statisticsUsage != null) {
+        val rank = searchIndex.ranking(query)
+        val rows = catalog.asSequence().filter { row ->
             (statisticsUsage == null || row.id in usage) &&
-                row.matchesPickerEquipment(equipment) && row.matchesPickerMuscle(muscle) &&
-                matchesQuery(row) && when (tab) {
+                row.matchesPickerEquipment(equipment) && row.matchesPickerMuscle(muscle, dataset?.get(row.id)?.filterMuscles) &&
+                when (tab) {
                     "좋아하는" -> row.favorite
                     "커스텀" -> row.custom
                     "자주하는", "최근" -> row.id in usage
-                    else -> statisticsUsage != null || !row.isLegacyCatalog || query.isNotBlank()
+                    else -> statisticsUsage != null || row.isVisibleInBasicPicker(dataset.orEmpty().keys, query)
                 }
-        }
+        }.mapNotNull { row -> rank(row)?.let { row to it } }.toList()
         when (tab) {
-            "자주하는" -> rows.sortedByDescending { usage[it.id]?.first }
-            "최근" -> rows.sortedByDescending { usage[it.id]?.second }
-            else -> rows.sortedWith(compareBy<Exercise> { it.isLegacyCatalog }
-                .thenBy { exerciseName(it.nameKo, it.nameEn, language) })
-        }
+            "자주하는" -> rows.sortedWith(compareBy<Pair<Exercise, Int>> { it.second }
+                .thenByDescending { usage[it.first.id]?.first })
+            "최근" -> rows.sortedWith(compareBy<Pair<Exercise, Int>> { it.second }
+                .thenByDescending { usage[it.first.id]?.second })
+            else -> rows.sortedWith(compareBy<Pair<Exercise, Int>> { it.second }
+                .thenBy { !Catalog.isStandard(it.first) }
+                .thenBy { it.first.isLegacyCatalog }
+                .thenBy { exerciseName(it.first.nameKo, it.first.nameEn, language) })
+        }.map { it.first }
     }
     Column(Modifier.fillMaxSize().background(d.background)) {
         if (menuLayout) {
@@ -178,30 +193,37 @@ import kotlinx.coroutines.launch
         }
     }
     menu?.let { row ->
-        Options(row.displayName(), { menu = null }) {
-            if (onAdd == null) PickLine(gymString(R.string.show_notes), { notesFor = row.id; menu = null })
-            if (stageCustomExercise == null) PickLine(gymString(if (row.favorite) R.string.favorite_remove else R.string.favorite_add), {
-                write { dao.toggleFavorite(row.id, System.currentTimeMillis()) }
-                menu = null
-            })
-            if (onAdd != null && !single && duplicates && !row.isCardio) {
-                PickLine(gymString(R.string.select_once_more), { selected = selected + row.id; menu = null })
-            }
-            if (row.custom && stageCustomExercise == null) {
-                PickLine(gymString(R.string.edit_custom_exercise), { editing = row; menu = null })
-                PickLine("기존 운동과 병합", { mergeSource = row; menu = null })
-                PickLine(gymString(R.string.delete_custom_exercise), { confirmDelete = row; menu = null })
-            }
-            ExerciseVisualPreview(visuals[row.id], row.id, row.displayName())
-            dataset?.get(row.id)?.let { CatalogDetails(it, language == "en") }
+        val addAnother = onAdd != null && !single && duplicates && !row.isCardio
+        val mergedCount = mergedByTarget[row.id].orEmpty().size
+        val openNotes = { notesFor = row.id; menu = null }
+        val toggleFavorite = {
+            write { dao.toggleFavorite(row.id, System.currentTimeMillis()) }
+            menu = null
         }
+        val selectAnother = { selected = selected + row.id; menu = null }
+        val manage = { manageMerges = row; menu = null }
+        ExerciseManagementMenu(
+            row = row, asset = visuals[row.id], close = { menu = null },
+            notes = openNotes.takeIf { onAdd == null },
+            favorite = toggleFavorite.takeIf { stageCustomExercise == null },
+            addAnother = selectAnother.takeIf { addAnother },
+            edit = { editing = row; menu = null }.takeIf { row.custom && stageCustomExercise == null },
+            merge = { mergeSource = row; menu = null }.takeIf { row.custom && stageCustomExercise == null },
+            delete = { confirmDelete = row; menu = null }.takeIf { row.custom && stageCustomExercise == null },
+            mergedCount = mergedCount, manage = manage,
+            details = { CatalogDetails(row, dataset?.get(row.id), language == "en") },
+        )
     }
     mergeSource?.let { source ->
-        MergeCustomExercise(db, source, catalog.filterNot { it.custom }, close = { mergeSource = null }) {
+        MergeCustomExercise(db, source, all.filter { it.id != source.id && it.deletedAt == null },
+            close = { mergeSource = null }) {
             selected = selected.filterNot { selectedId -> selectedId == source.id }
             mergeSource = null
             mergeResult = it
         }
+    }
+    manageMerges?.let { target ->
+        ManageMergedExercises(db, target, mergedByTarget[target.id].orEmpty(), visuals) { manageMerges = null }
     }
     mergeResult?.let { message ->
         AlertDialog(onDismissRequest = { mergeResult = null }, title = { Text("운동 병합 완료") },
@@ -215,7 +237,7 @@ import kotlinx.coroutines.launch
     }
     confirmDelete?.let { row -> Confirm(gymString(R.string.delete_custom_exercise), gymString(R.string.archive_exercise_prompt), { confirmDelete = null }, {
         write {
-            dao.archiveCustomExercise(row.id, System.currentTimeMillis())
+            ExerciseMerges(db).archive(row.id)
             selected = selected.filterNot { it == row.id }
             confirmDelete = null
         }
@@ -223,20 +245,62 @@ import kotlinx.coroutines.launch
 }
 
 @Composable
-private fun CatalogDetails(entry: DatasetEntry, english: Boolean) {
-    val row = entry.exercise
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (english) row.nameKo else row.nameEn, style = MaterialTheme.typography.titleSmall)
-        Text(gymString(R.string.catalog_source_id, entry.sourceId))
-        Text(gymString(R.string.catalog_category_value, optionLabel(row.category)))
-        Text(gymString(R.string.catalog_equipment_value, optionLabel(row.equipment)))
-        Text(gymString(R.string.catalog_primary_value, if (english) entry.target else displayMuscles(row.primaryMuscle)))
-        val secondary = if (english) entry.secondaryMuscles.joinToString(", ") else displayMuscles(row.secondaryMuscle)
-        if (secondary.isNotBlank()) Text(gymString(R.string.catalog_secondary_value, secondary))
-        if (row.isCardio) Text(gymString(R.string.catalog_cardio_read_only), color = MaterialTheme.colorScheme.primary)
-        HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        Text(gymString(R.string.catalog_instructions), fontWeight = FontWeight.SemiBold)
-        Text(if (english) entry.instructionsEn else entry.instructionsKo)
+private fun CatalogDetails(row: Exercise, entry: DatasetEntry?, english: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val primary = if (english && entry != null) entry.target else displayMuscles(row.primaryMuscle)
+    val secondary = if (english && entry != null) entry.secondaryMuscles.joinToString(", ") else displayMuscles(row.secondaryMuscle)
+    val info = listOf(
+        "분류" to optionLabel(row.category),
+        "장비" to optionLabel(row.equipment),
+        "주동근" to primary,
+        "보조근" to secondary,
+    )
+    Text("운동 정보", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
+    MenuCard {
+        info.forEachIndexed { index, (label, value) ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Text(value.ifBlank { "—" }, Modifier.weight(1f),
+                    color = if (index == 2) colors.primary else colors.onSurface,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (index < info.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+        }
+    }
+    if (row.isCardio) Text(gymString(R.string.catalog_cardio_read_only), color = colors.primary)
+    val instructions = if (english) entry?.instructionsEn else entry?.instructionsKo
+    val steps = instructions.orEmpty().split(Regex("(?<=[.!?])\\s+|\\n+"))
+        .map(String::trim).filter(String::isNotEmpty)
+    if (steps.isNotEmpty()) {
+        Text(gymString(R.string.catalog_instructions), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
+        MenuCard {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                steps.forEachIndexed { index, step ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(22.dp).background(colors.primary.copy(alpha = .14f),
+                            androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                            Text((index + 1).toString(), color = colors.primary, style = MaterialTheme.typography.labelMedium)
+                        }
+                        Text(step, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+    val sourceId = entry?.sourceId ?: row.sourceId
+    if (row.nameEn.isNotBlank() || sourceId != null) {
+        var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
+        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+            Text("상세 운동 정보", Modifier.weight(1f), color = colors.onSurfaceVariant)
+            EntryMark("next", colors.onSurfaceVariant, Modifier.size(16.dp).rotate(if (expanded) -90f else 90f))
+        }
+        androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (row.nameEn.isNotBlank()) Text(row.nameEn, style = MaterialTheme.typography.bodyMedium)
+                sourceId?.let { Text(gymString(R.string.catalog_source_id, it), style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
     }
 }
 
@@ -249,7 +313,13 @@ internal fun SearchableExerciseSheet(
     choose: (Exercise) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(exercises, query) { exercises.filter(Catalog.matching(query)) }
+    val visuals = rememberExerciseVisuals()
+    val results = remember(exercises, query) {
+        val rank = ExerciseSearchIndex(exercises).ranking(query)
+        exercises.mapNotNull { row -> rank(row)?.let { row to it } }
+            .sortedWith(compareBy<Pair<Exercise, Int>> { it.second }.thenBy { !Catalog.isStandard(it.first) })
+            .map { it.first }
+    }
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -257,7 +327,13 @@ internal fun SearchableExerciseSheet(
                 leadingIcon = { CatalogMark("search", MaterialTheme.colorScheme.onSurfaceVariant, gymString(R.string.exercise_search)) })
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 if (results.isEmpty()) item { Text(gymString(R.string.no_matching_exercises), Modifier.padding(vertical = 12.dp)) }
-                items(results, key = { it.id }) { row -> PickLine(row.displayName(), { choose(row) }) }
+                items(results, key = { it.id }) { row ->
+                    val label = row.displayName()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        ZoomableExerciseThumbnail(row, label, visuals[row.id], Modifier.size(44.dp))
+                        Box(Modifier.weight(1f)) { PickLine(label, { choose(row) }) }
+                    }
+                }
             }
         }
     }
@@ -273,6 +349,9 @@ internal fun exerciseUsage(
         .distinctBy { it.exerciseId to it.workoutId }.groupBy { it.exerciseId }
         .mapValues { (_, rows) -> rows.size to rows.maxOf { dates.getValue(it.workoutId) } }
 }
+
+internal fun Exercise.isVisibleInBasicPicker(datasetIds: Set<String>, query: String): Boolean =
+    !isLegacyCatalog || id in datasetIds || query.isNotBlank()
 
 internal fun muscles(value: String) = value.split(',', '/', '·').map(String::trim).filter(String::isNotEmpty)
 

@@ -1,0 +1,1155 @@
+운동 ID	GYMNOTE 운동명	영문명	상태	후보 운동명	후보 이미지 페이지
+exercises-dataset:0045	바벨 길로틴 벤치 프레스	barbell guillotine bench press	검토	Bench Press / Incline Bench Press / Decline Bench Press	https://bryllim.github.io/workout-guide/exercises/bench-press/ / https://bryllim.github.io/workout-guide/exercises/incline-bench-press/ / https://bryllim.github.io/workout-guide/exercises/decline-bench-press/
+exercises-dataset:0052	바벨 JM 벤치 프레스	barbell jm bench press	검토	Bench Press / Incline Bench Press / Decline Bench Press	https://bryllim.github.io/workout-guide/exercises/bench-press/ / https://bryllim.github.io/workout-guide/exercises/incline-bench-press/ / https://bryllim.github.io/workout-guide/exercises/decline-bench-press/
+exercises-dataset:0081	바벨 리버스 프리처 컬	barbell reverse preacher curl	검토	Reverse Curl	https://bryllim.github.io/workout-guide/exercises/reverse-curl/
+exercises-dataset:0082	바벨 리버스 리스트 컬	barbell reverse wrist curl	검토	Reverse Curl / Wrist Curl	https://bryllim.github.io/workout-guide/exercises/reverse-curl/ / https://bryllim.github.io/workout-guide/exercises/wrist-curl/
+exercises-dataset:0090	바벨 시티드 굿모닝	barbell seated good morning	검토	Good Morning	https://bryllim.github.io/workout-guide/exercises/good-morning/
+exercises-dataset:0091	바벨 시티드 오버헤드 프레스	barbell seated overhead press	검토	Overhead Press	https://bryllim.github.io/workout-guide/exercises/overhead-press/
+exercises-dataset:0149	케이블 교대 트라이셉스 익스텐션	cable alternate triceps extension	검토	Overhead Tricep Extension	https://bryllim.github.io/workout-guide/exercises/overhead-tricep-extension/
+exercises-dataset:0173	케이블 인클라인 트라이셉스 익스텐션	cable incline triceps extension	검토	Overhead Tricep Extension	https://bryllim.github.io/workout-guide/exercises/overhead-tricep-extension/
+exercises-dataset:0176	케이블 닐링 트라이셉스 익스텐션	cable kneeling triceps extension	검토	Overhead Tricep Extension	https://bryllim.github.io/workout-guide/exercises/overhead-tricep-extension/
+exercises-dataset:0194	케이블 오버헤드 트라이셉스 익스텐션 (로프 손잡이)	cable overhead triceps extension (rope attachment)	검토	Overhead Tricep Extension / Rope Tricep Pushdown	https://bryllim.github.io/workout-guide/exercises/overhead-tricep-extension/ / https://bryllim.github.io/workout-guide/exercises/rope-tricep-pushdown/
+exercises-dataset:0228	케이블 스탠딩 힙 익스텐션	cable standing hip extension	검토	Cable Standing Hip Abduction / Cable Standing Hip Adduction	https://bryllim.github.io/workout-guide/exercises/cable-standing-hip-abduction/ / https://bryllim.github.io/workout-guide/exercises/cable-standing-hip-adduction/
+exercises-dataset:0258	시계 방향 푸시업	clock push-up	검토	Push-up / Weighted Push-up / Incline Push-up	https://bryllim.github.io/workout-guide/exercises/push-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-push-up/ / https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:0284	동키 카프 레이즈	donkey calf raise	검토	Calf Raise	https://bryllim.github.io/workout-guide/exercises/calf-raise/
+exercises-dataset:0290	덤벨 벤치 시티드 프레스	dumbbell bench seated press	검토	Dumbbell Bench Press / Dumbbell Seated Shoulder Press	https://bryllim.github.io/workout-guide/exercises/dumbbell-bench-press/ / https://bryllim.github.io/workout-guide/exercises/seated-dumbbell-press/
+exercises-dataset:0306	덤벨 디클라인 트라이셉스 익스텐션	dumbbell decline triceps extension	검토	Dumbbell Overhead Tricep Extension	https://bryllim.github.io/workout-guide/exercises/dumbbell-overhead-tricep-extension/
+exercises-dataset:0320	덤벨 인클라인 해머 컬	dumbbell incline hammer curl	검토	Hammer Curl / Incline Dumbbell Curl	https://bryllim.github.io/workout-guide/exercises/hammer-curl/ / https://bryllim.github.io/workout-guide/exercises/incline-dumbbell-curl/
+exercises-dataset:0330	덤벨 인클라인 트라이셉스 익스텐션	dumbbell incline triceps extension	검토	Dumbbell Overhead Tricep Extension	https://bryllim.github.io/workout-guide/exercises/dumbbell-overhead-tricep-extension/
+exercises-dataset:0348	덤벨 라잉 리어 레터럴 레이즈	dumbbell lying rear lateral raise	검토	Rear Delt Fly / Bent-Over Rear Delt Raise	https://bryllim.github.io/workout-guide/exercises/rear-delt-fly/ / https://bryllim.github.io/workout-guide/exercises/bent-over-rear-delt-raise/
+exercises-dataset:0363	덤벨 원암 업라이트 로우	dumbbell one arm upright row	검토	One-Arm Dumbbell Row	https://bryllim.github.io/workout-guide/exercises/one-arm-dumbbell-row/
+exercises-dataset:0370	덤벨 프리처 해머 컬	dumbbell peacher hammer curl	검토	Hammer Curl	https://bryllim.github.io/workout-guide/exercises/hammer-curl/
+exercises-dataset:0374	덤벨 엎드려 인클라인 컬	dumbbell prone incline curl	검토	Incline Dumbbell Curl	https://bryllim.github.io/workout-guide/exercises/incline-dumbbell-curl/
+exercises-dataset:0378	덤벨 리어 플라이	dumbbell rear fly	검토	Rear Delt Fly	https://bryllim.github.io/workout-guide/exercises/rear-delt-fly/
+exercises-dataset:0380	덤벨 리어 레터럴 레이즈	dumbbell rear lateral raise	검토	Lateral Raise	https://bryllim.github.io/workout-guide/exercises/lateral-raise/
+exercises-dataset:0411	덤벨 싱글 레그 스쿼트	dumbbell single leg squat	검토	Single-Leg Box Squat	https://bryllim.github.io/workout-guide/exercises/single-leg-box-squat/
+exercises-dataset:0418	덤벨 스탠딩 컨센트레이션 컬	dumbbell standing concentration curl	검토	Concentration Curl	https://bryllim.github.io/workout-guide/exercises/concentration-curl/
+exercises-dataset:0430	덤벨 스탠딩 트라이셉스 익스텐션	dumbbell standing triceps extension	검토	Dumbbell Overhead Tricep Extension	https://bryllim.github.io/workout-guide/exercises/dumbbell-overhead-tricep-extension/
+exercises-dataset:0492	인클라인 푸시업 뎁스 점프	incline push up depth jump	검토	Incline Push-up	https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:0507	잭나이프 싯업	jackknife sit-up	검토	Decline Sit-Up	https://bryllim.github.io/workout-guide/exercises/decline-sit-up/
+exercises-dataset:0508	얀다 싯업	janda sit-up	검토	Decline Sit-Up	https://bryllim.github.io/workout-guide/exercises/decline-sit-up/
+exercises-dataset:0574	레버 머신 벤트오버 로우	lever bent over row	검토	Machine Row / Barbell Row	https://bryllim.github.io/workout-guide/exercises/machine-row/ / https://bryllim.github.io/workout-guide/exercises/barbell-row/
+exercises-dataset:0582	레버 머신 닐링 레그 컬	lever kneeling leg curl	검토	Leg Curl / Lying Leg Curl / Seated Leg Curl	https://bryllim.github.io/workout-guide/exercises/leg-curl/ / https://bryllim.github.io/workout-guide/exercises/lying-leg-curl/ / https://bryllim.github.io/workout-guide/exercises/seated-leg-curl/
+exercises-dataset:0592	레버 머신 프리처 컬	lever preacher curl	검토	Preacher Curl	https://bryllim.github.io/workout-guide/exercises/preacher-curl/
+exercises-dataset:0624	마치 싯 (벽)	march sit (wall)	검토	Wall Sit	https://bryllim.github.io/workout-guide/exercises/wall-sit/
+exercises-dataset:0670	리어 풀업	rear pull-up	검토	Pull-up / Weighted Pull-up / Scapular Pull-up	https://bryllim.github.io/workout-guide/exercises/pull-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-pull-up/ / https://bryllim.github.io/workout-guide/exercises/scapular-pull-up/
+exercises-dataset:0689	시티드 레그 레이즈	seated leg raise	검토	Hanging Leg Raise / Lying Leg Raise	https://bryllim.github.io/workout-guide/exercises/hanging-leg-raise/ / https://bryllim.github.io/workout-guide/exercises/lying-leg-raise/
+exercises-dataset:0717	사이드 푸시업	side push-up	검토	Push-up / Weighted Push-up / Incline Push-up	https://bryllim.github.io/workout-guide/exercises/push-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-push-up/ / https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:0750	스미스 머신 의자 스쿼트	smith chair squat	검토	Smith Machine Squat	https://bryllim.github.io/workout-guide/exercises/smith-machine-squat/
+exercises-dataset:0753	스미스 머신 디클라인 벤치 프레스	smith decline bench press	검토	Smith Machine Bench Press	https://bryllim.github.io/workout-guide/exercises/smith-machine-bench-press/
+exercises-dataset:0755	스미스 머신 핵 스쿼트	smith hack squat	검토	Smith Machine Squat	https://bryllim.github.io/workout-guide/exercises/smith-machine-squat/
+exercises-dataset:0757	스미스 머신 인클라인 벤치 프레스	smith incline bench press	검토	Smith Machine Bench Press / Incline Bench Press	https://bryllim.github.io/workout-guide/exercises/smith-machine-bench-press/ / https://bryllim.github.io/workout-guide/exercises/incline-bench-press/
+exercises-dataset:0768	스미스 머신 싱글 레그 스플릿 스쿼트	smith single leg split squat	검토	Smith Machine Bulgarian Split Squat / Smith Machine Split Squat	https://bryllim.github.io/workout-guide/exercises/smith-machine-bulgarian-split-squat/ / https://bryllim.github.io/workout-guide/exercises/smith-machine-split-squat/
+exercises-dataset:0803	슈퍼맨 푸시업	superman push-up	검토	Push-up / Weighted Push-up / Incline Push-up	https://bryllim.github.io/workout-guide/exercises/push-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-push-up/ / https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:0806	서스펜션 푸시업	suspended push-up	검토	Push-up / Weighted Push-up / Incline Push-up	https://bryllim.github.io/workout-guide/exercises/push-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-push-up/ / https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:0807	서스펜션 리버스 크런치	suspended reverse crunch	검토	Reverse Crunch	https://bryllim.github.io/workout-guide/exercises/reverse-crunch/
+exercises-dataset:1015	밴드 수직 팔로프 프레스	band vertical pallof press	검토	Banded Pallof Press	https://bryllim.github.io/workout-guide/exercises/banded-pallof-press/
+exercises-dataset:1167	다이내믹 체스트 스트레칭 (남성 시범)	dynamic chest stretch (male)	검토	Doorway Chest Stretch	https://bryllim.github.io/workout-guide/exercises/doorway-chest-stretch/
+exercises-dataset:1273	박수 푸시업	clap push up	검토	Push-up / Weighted Push-up / Incline Push-up	https://bryllim.github.io/workout-guide/exercises/push-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-push-up/ / https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:1275	드롭 푸시업	drop push up	검토	Push-up / Weighted Push-up / Incline Push-up	https://bryllim.github.io/workout-guide/exercises/push-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-push-up/ / https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:1299	레버 머신 인클라인 체스트 프레스	lever incline chest press	검토	Machine Chest Press	https://bryllim.github.io/workout-guide/exercises/machine-chest-press/
+exercises-dataset:1300	레버 머신 디클라인 체스트 프레스	lever decline chest press	검토	Machine Chest Press	https://bryllim.github.io/workout-guide/exercises/machine-chest-press/
+exercises-dataset:1306	플라이오 푸시업	plyo push up	검토	Push-up / Weighted Push-up / Incline Push-up	https://bryllim.github.io/workout-guide/exercises/push-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-push-up/ / https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:1310	중량 드롭 푸시업	weighted drop push up	검토	Weighted Push-up	https://bryllim.github.io/workout-guide/exercises/weighted-push-up/
+exercises-dataset:1367	와이드 그립 비하인드 넥 풀업	wide grip rear pull-up	검토	Neutral-Grip Pull-up	https://bryllim.github.io/workout-guide/exercises/neutral-grip-pull-up/
+exercises-dataset:1383	핵 카프 레이즈	hack calf raise	검토	Standing Calf Raise / Seated Calf Raise / Donkey Calf Raise	https://bryllim.github.io/workout-guide/exercises/standing-calf-raise/ / https://bryllim.github.io/workout-guide/exercises/seated-calf-raise/ / https://bryllim.github.io/workout-guide/exercises/donkey-calf-raise/
+exercises-dataset:1384	핵 싱글 레그 카프 레이즈	hack one leg calf raise	검토	Leg Press Calf Raise	https://bryllim.github.io/workout-guide/exercises/leg-press-calf-raise/
+exercises-dataset:1386	싱글 레그 동키 카프 레이즈	one leg donkey calf raise	검토	Single-Leg Calf Raise	https://bryllim.github.io/workout-guide/exercises/single-leg-calf-raise/
+exercises-dataset:1390	시티드 종아리 스트레칭 (남성 시범)	seated calf stretch (male)	검토	Wall Calf Stretch	https://bryllim.github.io/workout-guide/exercises/wall-calf-stretch/
+exercises-dataset:1429	와이드 그립 풀업	wide grip pull-up	검토	Neutral-Grip Pull-up	https://bryllim.github.io/workout-guide/exercises/neutral-grip-pull-up/
+exercises-dataset:1431	보조 스탠딩 친업	assisted standing chin-up	검토	Assisted Chin-up	https://bryllim.github.io/workout-guide/exercises/assisted-chin-up/
+exercises-dataset:1432	보조 스탠딩 풀업	assisted standing pull-up	검토	Assisted Pull-up	https://bryllim.github.io/workout-guide/exercises/assisted-pull-up/
+exercises-dataset:1456	바벨 스탠딩 클로즈 그립 밀리터리 프레스	barbell standing close grip military press	검토	Close-Grip Bench Press	https://bryllim.github.io/workout-guide/exercises/close-grip-bench-press/
+exercises-dataset:1625	스미스 머신 디클라인 클로즈 그립 벤치 프레스	smith machine decline close grip bench press	검토	Smith Machine Bench Press	https://bryllim.github.io/workout-guide/exercises/smith-machine-bench-press/
+exercises-dataset:1639	케이블 로프 해머 프리처 컬	cable rope hammer preacher curl	검토	Rope Hammer Curl	https://bryllim.github.io/workout-guide/exercises/rope-hammer-curl/
+exercises-dataset:1654	덤벨 바이셉스 컬 리버스	dumbbell biceps curl reverse	검토	Bicep Curl	https://bryllim.github.io/workout-guide/exercises/bicep-curl/
+exercises-dataset:1655	덤벨 바이셉스 컬 스쿼트	dumbbell biceps curl squat	검토	Bicep Curl	https://bryllim.github.io/workout-guide/exercises/bicep-curl/
+exercises-dataset:1675	덤벨 리버스 스파이더 컬	dumbbell reverse spider curl	검토	Spider Curl	https://bryllim.github.io/workout-guide/exercises/spider-curl/
+exercises-dataset:1763	숄더 그립 풀업	shoulder grip pull-up	검토	Neutral-Grip Pull-up	https://bryllim.github.io/workout-guide/exercises/neutral-grip-pull-up/
+exercises-dataset:1774	사이드 브리지 힙 어브덕션	side bridge hip abduction	검토	Side-Lying Hip Abduction	https://bryllim.github.io/workout-guide/exercises/side-lying-hip-abduction/
+exercises-dataset:2287	레버 머신 교대 레그 프레스	lever alternate leg press	검토	Leg Press	https://bryllim.github.io/workout-guide/exercises/leg-press/
+exercises-dataset:2292	덤벨 후면 삼각근 레이즈	dumbbell rear delt raise	검토	Rear Delt Fly / Bent-Over Rear Delt Raise	https://bryllim.github.io/workout-guide/exercises/rear-delt-fly/ / https://bryllim.github.io/workout-guide/exercises/bent-over-rear-delt-raise/
+exercises-dataset:2335	레버 머신 시티드 카프 프레스	lever seated calf press	검토	Seated Calf Raise	https://bryllim.github.io/workout-guide/exercises/seated-calf-raise/
+exercises-dataset:2796	덤벨 스텝업 런지	dumbbell step-up lunge	검토	Step-Up	https://bryllim.github.io/workout-guide/exercises/step-up/
+exercises-dataset:2801	트위스트 레그 레이즈 (여성 시범)	twisted leg raise (female)	검토	Hanging Leg Raise / Lying Leg Raise	https://bryllim.github.io/workout-guide/exercises/hanging-leg-raise/ / https://bryllim.github.io/workout-guide/exercises/lying-leg-raise/
+exercises-dataset:2802	트위스트 레그 레이즈	twisted leg raise	검토	Hanging Leg Raise / Lying Leg Raise	https://bryllim.github.io/workout-guide/exercises/hanging-leg-raise/ / https://bryllim.github.io/workout-guide/exercises/lying-leg-raise/
+exercises-dataset:3011	인클라인 견갑골 푸시업	incline scapula push up	검토	Incline Push-up	https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:3142	스미스 머신 스모 스쿼트	smith sumo squat	검토	Smith Machine Squat	https://bryllim.github.io/workout-guide/exercises/smith-machine-squat/
+exercises-dataset:3145	푸시업 플러스	push-up plus	검토	Push-up / Weighted Push-up / Incline Push-up	https://bryllim.github.io/workout-guide/exercises/push-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-push-up/ / https://bryllim.github.io/workout-guide/exercises/incline-push-up/
+exercises-dataset:3195	레버 머신 라잉 양쪽 싱글 레그 컬	lever lying two-one leg curl	검토	Lying Leg Curl	https://bryllim.github.io/workout-guide/exercises/lying-leg-curl/
+exercises-dataset:3201	쿼터 싯업	quarter sit-up	검토	Decline Sit-Up	https://bryllim.github.io/workout-guide/exercises/decline-sit-up/
+exercises-dataset:3202	하프 싯업 (남성 시범)	half sit-up (male)	검토	Decline Sit-Up	https://bryllim.github.io/workout-guide/exercises/decline-sit-up/
+exercises-dataset:3217	변형 힌두 푸시업 (남성 시범)	modified hindu push-up (male)	검토	Hindu Push-up	https://bryllim.github.io/workout-guide/exercises/hindu-push-up/
+exercises-dataset:3222	하프 스쿼트 점프 (남성 시범)	semi squat jump (male)	검토	Jump Squat	https://bryllim.github.io/workout-guide/exercises/jump-squat/
+exercises-dataset:3239	닐링 플랭크 탭 숄더 (남성 시범)	kneeling plank tap shoulder (male)	검토	Plank Shoulder Tap	https://bryllim.github.io/workout-guide/exercises/plank-shoulder-tap/
+exercises-dataset:3293	아처 풀업	archer pull up	검토	Pull-up / Weighted Pull-up / Scapular Pull-up	https://bryllim.github.io/workout-guide/exercises/pull-up/ / https://bryllim.github.io/workout-guide/exercises/weighted-pull-up/ / https://bryllim.github.io/workout-guide/exercises/scapular-pull-up/
+exercises-dataset:3543	맨몸 드롭 점프 스쿼트	bodyweight drop jump squat	검토	Jump Squat	https://bryllim.github.io/workout-guide/exercises/jump-squat/
+exercises-dataset:3544	맨몸 인클라인 사이드 플랭크	bodyweight incline side plank	검토	Side Plank	https://bryllim.github.io/workout-guide/exercises/side-plank/
+exercises-dataset:3563	케이블 원암 풀다운	cable one arm pulldown	검토	Straight-Arm Pulldown	https://bryllim.github.io/workout-guide/exercises/straight-arm-pulldown/
+exercises-dataset:3662	파이크 연결 코브라 푸시업	pike-to-cobra push-up	검토	Pike Push-up / Feet-Elevated Pike Push-up	https://bryllim.github.io/workout-guide/exercises/pike-push-up/ / https://bryllim.github.io/workout-guide/exercises/feet-elevated-pike-push-up/
+exercises-dataset:3667	사이드 라잉 힙 어덕션 (남성 시범)	side lying hip adduction (male)	검토	Side-Lying Hip Abduction	https://bryllim.github.io/workout-guide/exercises/side-lying-hip-abduction/
+exercises-dataset:3758	레버 머신 스탠딩 체스트 프레스	lever standing chest press	검토	Machine Chest Press	https://bryllim.github.io/workout-guide/exercises/machine-chest-press/
+exercises-dataset:5201	덤벨 웨이터 바이셉스 컬	dumbbell waiter biceps curl	검토	Bicep Curl	https://bryllim.github.io/workout-guide/exercises/bicep-curl/
+gymnote-dumbbell-shoulder-press	덤벨 숄더 프레스	Dumbbell Shoulder Press	검토	Dumbbell Seated Shoulder Press / Standing Dumbbell Press	https://bryllim.github.io/workout-guide/exercises/seated-dumbbell-press/ / https://bryllim.github.io/workout-guide/exercises/standing-dumbbell-press/
+exercises-dataset:0001	3/4 싯업	3/4 sit-up	미매칭
+exercises-dataset:0002	45° 사이드 벤드	45° side bend	미매칭
+exercises-dataset:0003	에어 바이크 크런치	air bike	미매칭
+exercises-dataset:0006	교대 힐 터치	alternate heel touchers	미매칭
+exercises-dataset:0007	교대 랫 풀다운	alternate lateral pulldown	미매칭
+exercises-dataset:0009	보조 체스트 딥스 (닐링)	assisted chest dip (kneeling)	미매칭
+exercises-dataset:0010	보조 행잉 니 레이즈 던지기 내리기	assisted hanging knee raise with throw down	미매칭
+exercises-dataset:0011	보조 행잉 니 레이즈	assisted hanging knee raise	미매칭
+exercises-dataset:0012	보조 라잉 레그 레이즈 레터럴 던지기 내리기	assisted lying leg raise with lateral throw down	미매칭
+exercises-dataset:0013	보조 라잉 레그 레이즈 던지기 내리기	assisted lying leg raise with throw down	미매칭
+exercises-dataset:0014	보조 러시안 트위스트	assisted motion russian twist	미매칭
+exercises-dataset:0015	보조 패럴렐 클로즈 그립 풀업	assisted parallel close grip pull-up	미매칭
+exercises-dataset:0016	보조 엎드려 햄스트링	assisted prone hamstring	미매칭
+exercises-dataset:0018	보조 스탠딩 트라이셉스 익스텐션 (수건 사용)	assisted standing triceps extension (with towel)	미매칭
+exercises-dataset:0019	보조 트라이셉스 딥스 (닐링)	assisted triceps dip (kneeling)	미매칭
+exercises-dataset:0020	밸런스 보드	balance board	미매칭
+exercises-dataset:0022	바벨 풀오버 후 프레스	barbell pullover to press	미매칭
+exercises-dataset:0023	바벨 교대 바이셉스 컬	barbell alternate biceps curl	미매칭
+exercises-dataset:0026	바벨 벤치 스쿼트	barbell bench squat	미매칭
+exercises-dataset:0028	바벨 클린 앤 프레스	barbell clean and press	미매칭
+exercises-dataset:0029	바벨 클린 그립 프론트 스쿼트	barbell clean-grip front squat	미매칭
+exercises-dataset:0031	바벨 컬	barbell curl	미매칭
+exercises-dataset:0034	바벨 디클라인 팔꿈치 굽혀 풀오버	barbell decline bent arm pullover	미매칭
+exercises-dataset:0035	바벨 디클라인 클로즈 그립 스컬 프레스	barbell decline close grip to skull press	미매칭
+exercises-dataset:0036	바벨 디클라인 와이드 그립 프레스	barbell decline wide-grip press	미매칭
+exercises-dataset:0037	바벨 디클라인 와이드 그립 풀오버	barbell decline wide-grip pullover	미매칭
+exercises-dataset:0040	바벨 프론트 레이즈 및 풀오버	barbell front raise and pullover	미매칭
+exercises-dataset:0041	바벨 프론트 레이즈	barbell front raise	미매칭
+exercises-dataset:0046	바벨 핵 스쿼트	barbell hack squat	미매칭
+exercises-dataset:0048	바벨 인클라인 리버스 그립 프레스	barbell incline reverse-grip press	미매칭
+exercises-dataset:0049	바벨 인클라인 로우	barbell incline row	미매칭
+exercises-dataset:0050	바벨 인클라인 숄더 레이즈	barbell incline shoulder raise	미매칭
+exercises-dataset:0051	바벨 제퍼슨 스쿼트	barbell jefferson squat	미매칭
+exercises-dataset:0053	바벨 점프 스쿼트	barbell jump squat	미매칭
+exercises-dataset:0054	바벨 런지	barbell lunge	미매칭
+exercises-dataset:0056	바벨 라잉 클로즈 그립 트라이셉스 익스텐션	barbell lying close-grip triceps extension	미매칭
+exercises-dataset:0057	바벨 라잉 익스텐션	barbell lying extension	미매칭
+exercises-dataset:0058	바벨 라잉 들어올리기 (힙)	barbell lying lifting (on hip)	미매칭
+exercises-dataset:0059	바벨 라잉 프리처 컬	barbell lying preacher curl	미매칭
+exercises-dataset:0060	바벨 라잉 트라이셉스 익스텐션 스컬 크러셔	barbell lying triceps extension skull crusher	미매칭
+exercises-dataset:0063	바벨 좁은 스탠스 스쿼트	barbell narrow stance squat	미매칭
+exercises-dataset:0064	바벨 원암 벤트오버 로우	barbell one arm bent over row	미매칭
+exercises-dataset:0065	바벨 원암 플로어 프레스	barbell one arm floor press	미매칭
+exercises-dataset:0066	바벨 원암 사이드 데드리프트	barbell one arm side deadlift	미매칭
+exercises-dataset:0067	바벨 원암 스내치	barbell one arm snatch	미매칭
+exercises-dataset:0068	바벨 싱글 레그 스쿼트	barbell one leg squat	미매칭
+exercises-dataset:0069	바벨 오버헤드 스쿼트	barbell overhead squat	미매칭
+exercises-dataset:0070	바벨 프리처 컬	barbell preacher curl	미매칭
+exercises-dataset:0071	바벨 프레스 싯업	barbell press sit-up	미매칭
+exercises-dataset:0072	바벨 엎드려 인클라인 컬	barbell prone incline curl	미매칭
+exercises-dataset:0073	바벨 풀오버	barbell pullover	미매칭
+exercises-dataset:0074	바벨 랙 풀	barbell rack pull	미매칭
+exercises-dataset:0075	바벨 후면 삼각근 레이즈	barbell rear delt raise	미매칭
+exercises-dataset:0076	바벨 후면 삼각근 로우	barbell rear delt row	미매칭
+exercises-dataset:0077	바벨 리버스 런지 (2형)	barbell rear lunge v. 2	미매칭
+exercises-dataset:0078	바벨 리버스 런지	barbell rear lunge	미매칭
+exercises-dataset:0079	바벨 리버스 리스트 컬 (2형)	barbell revers wrist curl v. 2	미매칭
+exercises-dataset:0083	바벨 롤아웃 벤치	barbell rollerout from bench	미매칭
+exercises-dataset:0084	바벨 롤아웃	barbell rollerout	미매칭
+exercises-dataset:0086	바벨 시티드 비하인드 넥 밀리터리 프레스	barbell seated behind head military press	미매칭
+exercises-dataset:0087	바벨 시티드 브래드퍼드 프레스	barbell seated bradford rocky press	미매칭
+exercises-dataset:0088	바벨 시티드 카프 레이즈	barbell seated calf raise	미매칭
+exercises-dataset:0089	바벨 시티드 클로즈 그립 컨센트레이션 컬	barbell seated close-grip concentration curl	미매칭
+exercises-dataset:0092	바벨 시티드 오버헤드 트라이셉스 익스텐션	barbell seated overhead triceps extension	미매칭
+exercises-dataset:0094	바벨 시티드 트위스트	barbell seated twist	미매칭
+exercises-dataset:0096	바벨 사이드 굽혀 (2형)	barbell side bent v. 2	미매칭
+exercises-dataset:0097	바벨 사이드 스플릿 스쿼트 (2형)	barbell side split squat v. 2	미매칭
+exercises-dataset:0098	바벨 사이드 스플릿 스쿼트	barbell side split squat	미매칭
+exercises-dataset:0099	바벨 싱글 레그 스플릿 스쿼트	barbell single leg split squat	미매칭
+exercises-dataset:0100	바벨 스키어	barbell skier	미매칭
+exercises-dataset:0101	바벨 스피드 스쿼트	barbell speed squat	미매칭
+exercises-dataset:0102	바벨 닐링 스쿼트	barbell squat (on knees)	미매칭
+exercises-dataset:0103	바벨 스탠딩 복근 롤아웃	barbell standing ab rollerout	미매칭
+exercises-dataset:0104	바벨 스탠딩 백 리스트 컬	barbell standing back wrist curl	미매칭
+exercises-dataset:0105	바벨 스탠딩 브래드퍼드 프레스	barbell standing bradford press	미매칭
+exercises-dataset:0106	바벨 스탠딩 클로즈 그립 컬	barbell standing close grip curl	미매칭
+exercises-dataset:0107	바벨 오버헤드 프론트 레이즈	barbell standing front raise over head	미매칭
+exercises-dataset:0108	바벨 스탠딩 레그 카프 레이즈	barbell standing leg calf raise	미매칭
+exercises-dataset:0109	바벨 스탠딩 오버헤드 트라이셉스 익스텐션	barbell standing overhead triceps extension	미매칭
+exercises-dataset:0110	바벨 스탠딩 리버스 그립 컬	barbell standing reverse grip curl	미매칭
+exercises-dataset:0111	바벨 스탠딩 로킹 레그 카프 레이즈	barbell standing rocking leg calf raise	미매칭
+exercises-dataset:0112	바벨 스탠딩 트위스트	barbell standing twist	미매칭
+exercises-dataset:0113	바벨 스탠딩 와이드 그립 컬	barbell standing wide-grip curl	미매칭
+exercises-dataset:0114	바벨 스텝업	barbell step-up	미매칭
+exercises-dataset:0115	바벨 스티프 레그 굿모닝	barbell stiff leg good morning	미매칭
+exercises-dataset:0116	바벨 스트레이트 레그 데드리프트	barbell straight leg deadlift	미매칭
+exercises-dataset:0118	바벨 리버스 그립 벤트오버 로우	barbell reverse grip bent over row	미매칭
+exercises-dataset:0119	바벨 업라이트 로우 (2형)	barbell upright row v. 2	미매칭
+exercises-dataset:0121	바벨 업라이트 로우 (3형)	barbell upright row v. 3	미매칭
+exercises-dataset:0123	바벨 와이드 그립 업라이트 로우	barbell wide-grip upright row	미매칭
+exercises-dataset:0124	바벨 와이드 스쿼트	barbell wide squat	미매칭
+exercises-dataset:0125	바벨 리스트 컬 (2형)	barbell wrist curl v. 2	미매칭
+exercises-dataset:0127	바벨 저처 스쿼트	barbell zercher squat	미매칭
+exercises-dataset:0128	배틀로프	battling ropes	미매칭
+exercises-dataset:0129	벤치 딥스 (무릎 굽혀)	bench dip (knees bent)	미매칭
+exercises-dataset:0130	벤치 힙 익스텐션	bench hip extension	미매칭
+exercises-dataset:0137	플랭크 업다운	body-up	미매칭
+exercises-dataset:0138	바텀업	bottoms-up	미매칭
+exercises-dataset:0139	이두근 내로우 풀업	biceps narrow pull-ups	미매칭
+exercises-dataset:0140	이두근 풀업	biceps pull-up	미매칭
+exercises-dataset:0148	케이블 교대 숄더 프레스	cable alternate shoulder press	미매칭
+exercises-dataset:0151	케이블 벤치 프레스	cable bench press	미매칭
+exercises-dataset:0152	케이블 컨센트레이션 익스텐션 (무릎)	cable concentration extension (on knee)	미매칭
+exercises-dataset:0153	케이블 크로스오버 랫 풀다운	cable cross-over lateral pulldown	미매칭
+exercises-dataset:0154	케이블 크로스오버 리버스 플라이	cable cross-over revers fly	미매칭
+exercises-dataset:0155	케이블 크로스오버 (변형)	cable cross-over variation	미매칭
+exercises-dataset:0157	케이블 데드리프트	cable deadlift	미매칭
+exercises-dataset:0158	케이블 디클라인 플라이	cable decline fly	미매칭
+exercises-dataset:0159	케이블 디클라인 시티드 와이드 그립 로우	cable decline seated wide-grip row	미매칭
+exercises-dataset:0160	케이블 바닥 시티드 와이드 그립 로우	cable floor seated wide-grip row	미매칭
+exercises-dataset:0161	케이블 앞으로 레이즈	cable forward raise	미매칭
+exercises-dataset:0167	케이블 하이 로우 (닐링)	cable high row (kneeling)	미매칭
+exercises-dataset:0169	케이블 인클라인 벤치 프레스	cable incline bench press	미매칭
+exercises-dataset:0170	케이블 인클라인 플라이 (짐볼 위)	cable incline fly (on stability ball)	미매칭
+exercises-dataset:0172	케이블 인클라인 푸시다운	cable incline pushdown	미매칭
+exercises-dataset:0174	케이블 유도식 뒤집기	cable judo flip	미매칭
+exercises-dataset:0175	케이블 닐링 크런치	cable kneeling crunch	미매칭
+exercises-dataset:0177	케이블 로프 랫 풀다운	cable lateral pulldown (with rope attachment)	미매칭
+exercises-dataset:0179	케이블 로우 플라이	cable low fly	미매칭
+exercises-dataset:0182	케이블 라잉 클로즈 그립 컬	cable lying close-grip curl	미매칭
+exercises-dataset:0184	케이블 로프 라잉 익스텐션 풀오버	cable lying extension pullover (with rope attachment)	미매칭
+exercises-dataset:0185	케이블 라잉 플라이	cable lying fly	미매칭
+exercises-dataset:0186	케이블 라잉 트라이셉스 익스텐션 (2형)	cable lying triceps extension v. 2	미매칭
+exercises-dataset:0188	케이블 중간 플라이	cable middle fly	미매칭
+exercises-dataset:0189	케이블 원암 벤트오버 로우	cable one arm bent over row	미매칭
+exercises-dataset:0190	케이블 원암 컬	cable one arm curl	미매칭
+exercises-dataset:0191	케이블 원암 레터럴 벤트오버	cable one arm lateral bent-over	미매칭
+exercises-dataset:0192	케이블 원암 레터럴 레이즈	cable one arm lateral raise	미매칭
+exercises-dataset:0193	케이블 원암 허리 곧게 하이 로우 (닐링)	cable one arm straight back high row (kneeling)	미매칭
+exercises-dataset:0195	케이블 프리처 컬	cable preacher curl	미매칭
+exercises-dataset:0196	케이블 풀스루 (로프 사용)	cable pull through (with rope)	미매칭
+exercises-dataset:0197	케이블 풀다운 (프로 광배근 바)	cable pulldown (pro lat bar)	미매칭
+exercises-dataset:0198	케이블 풀다운	cable pulldown	미매칭
+exercises-dataset:0199	케이블 푸시다운 (스트레이트 암) (2형)	cable pushdown (straight arm) v. 2	미매칭
+exercises-dataset:0200	케이블 로프 푸시다운	cable pushdown (with rope attachment)	미매칭
+exercises-dataset:0202	케이블 후면 삼각근 로우 (싱글 핸들)	cable rear delt row (stirrups)	미매칭
+exercises-dataset:0203	케이블 후면 삼각근 로우 (로프 사용)	cable rear delt row (with rope)	미매칭
+exercises-dataset:0204	케이블 리어 드라이브	cable rear drive	미매칭
+exercises-dataset:0205	케이블 리어 풀다운	cable rear pulldown	미매칭
+exercises-dataset:0206	케이블 리버스 컬	cable reverse curl	미매칭
+exercises-dataset:0207	케이블 리버스 그립 푸시다운	cable reverse-grip pushdown	미매칭
+exercises-dataset:0208	케이블 리버스 그립 허리 곧게 시티드 하이 로우	cable reverse-grip straight back seated high row	미매칭
+exercises-dataset:0209	케이블 리버스 프리처 컬	cable reverse preacher curl	미매칭
+exercises-dataset:0210	케이블 리버스 리스트 컬	cable reverse wrist curl	미매칭
+exercises-dataset:0211	케이블 러시안 트위스트 (짐볼 위)	cable russian twists (on stability ball)	미매칭
+exercises-dataset:0212	케이블 시티드 크런치	cable seated crunch	미매칭
+exercises-dataset:0213	케이블 시티드 하이 로우 (V 바)	cable seated high row (v-bar)	미매칭
+exercises-dataset:0214	케이블 시티드 원암 교대 로우	cable seated one arm alternate row	미매칭
+exercises-dataset:0215	케이블 시티드 리어 레터럴 레이즈	cable seated rear lateral raise	미매칭
+exercises-dataset:0216	케이블 시티드 숄더 내회전	cable seated shoulder internal rotation	미매칭
+exercises-dataset:0218	케이블 시티드 와이드 그립 로우	cable seated wide-grip row	미매칭
+exercises-dataset:0219	케이블 숄더 프레스	cable shoulder press	미매칭
+exercises-dataset:0220	케이블 슈러그	cable shrug	미매칭
+exercises-dataset:0221	케이블 사이드 벤드 크런치 (보수볼)	cable side bend crunch (bosu ball)	미매칭
+exercises-dataset:0222	케이블 사이드 벤드	cable side bend	미매칭
+exercises-dataset:0223	케이블 사이드 크런치	cable side crunch	미매칭
+exercises-dataset:0224	케이블 스탠딩 백 리스트 컬	cable standing back wrist curl	미매칭
+exercises-dataset:0225	케이블 하이 크로스오버 리버스 플라이	cable standing cross-over high reverse fly	미매칭
+exercises-dataset:0226	케이블 스탠딩 크런치	cable standing crunch	미매칭
+exercises-dataset:0227	케이블 스탠딩 플라이	cable standing fly	미매칭
+exercises-dataset:0229	케이블 스탠딩 안쪽 컬	cable standing inner curl	미매칭
+exercises-dataset:0230	케이블 스탠딩 리프트	cable standing lift	미매칭
+exercises-dataset:0231	케이블 스탠딩 원암 트라이셉스 익스텐션	cable standing one arm triceps extension	미매칭
+exercises-dataset:0232	케이블 스탠딩 풀다운 (로프 사용)	cable standing pulldown (with rope)	미매칭
+exercises-dataset:0233	케이블 스탠딩 후면 삼각근 로우 (로프 사용)	cable standing rear delt row (with rope)	미매칭
+exercises-dataset:0234	케이블 스탠딩 로우 (V 바)	cable standing row (v-bar)	미매칭
+exercises-dataset:0235	케이블 스탠딩 숄더 외회전	cable standing shoulder external rotation	미매칭
+exercises-dataset:0236	케이블 스탠딩 트위스트 로우 (V 바)	cable standing twist row (v-bar)	미매칭
+exercises-dataset:0239	케이블 허리 곧게 시티드 로우	cable straight back seated row	미매칭
+exercises-dataset:0240	케이블 바로 누워 리버스 플라이	cable supine reverse fly	미매칭
+exercises-dataset:0241	케이블 트라이셉스 푸시다운 (V 바)	cable triceps pushdown (v-bar)	미매칭
+exercises-dataset:0242	케이블 턱 리버스 크런치	cable tuck reverse crunch	미매칭
+exercises-dataset:0243	케이블 트위스트	cable twist	미매칭
+exercises-dataset:0244	케이블 회전 풀	cable twisting pull	미매칭
+exercises-dataset:0245	케이블 언더핸드 풀다운	cable underhand pulldown	미매칭
+exercises-dataset:0246	케이블 업라이트 로우	cable upright row	미매칭
+exercises-dataset:0247	케이블 리스트 컬	cable wrist curl	미매칭
+exercises-dataset:0248	캠버드 바 라잉 로우	cambered bar lying row	미매칭
+exercises-dataset:0253	친업 (내로우 평행 그립)	chin-ups (narrow parallel grip)	미매칭
+exercises-dataset:0257	돌리기 무릎 스트레칭	circles knee stretch	미매칭
+exercises-dataset:0259	클로즈 그립 푸시업	close-grip push-up	미매칭
+exercises-dataset:0260	코쿤 크런치	cocoons	미매칭
+exercises-dataset:0262	크로스바디 크런치	cross body crunch	미매칭
+exercises-dataset:0267	크런치 (손 오버헤드)	crunch (hands overhead)	미매칭
+exercises-dataset:0271	크런치 (짐볼 위)	crunch (on stability ball)	미매칭
+exercises-dataset:0272	크런치 (짐볼 위 팔 스트레이트)	crunch (on stability ball, arms straight)	미매칭
+exercises-dataset:0274	크런치 바닥	crunch floor	미매칭
+exercises-dataset:0277	디클라인 크런치	decline crunch	미매칭
+exercises-dataset:0286	덤벨 교대 사이드 프레스	dumbbell alternate side press	미매칭
+exercises-dataset:0287	덤벨 아놀드 프레스 (2형)	dumbbell arnold press v. 2	미매칭
+exercises-dataset:0288	덤벨 둘레 풀오버	dumbbell around pullover	미매칭
+exercises-dataset:0291	덤벨 벤치 스쿼트	dumbbell bench squat	미매칭
+exercises-dataset:0295	덤벨 클린	dumbbell clean	미매칭
+exercises-dataset:0296	덤벨 클로즈 그립 프레스	dumbbell close-grip press	미매칭
+exercises-dataset:0298	덤벨 크로스바디 해머 컬	dumbbell cross body hammer curl	미매칭
+exercises-dataset:0299	덤벨 쿠반 프레스	dumbbell cuban press	미매칭
+exercises-dataset:0300	덤벨 데드리프트	dumbbell deadlift	미매칭
+exercises-dataset:0302	덤벨 디클라인 플라이	dumbbell decline fly	미매칭
+exercises-dataset:0304	덤벨 디클라인 슈러그 (2형)	dumbbell decline shrug v. 2	미매칭
+exercises-dataset:0305	덤벨 디클라인 슈러그	dumbbell decline shrug	미매칭
+exercises-dataset:0307	덤벨 디클라인 트위스트 플라이	dumbbell decline twist fly	미매칭
+exercises-dataset:0309	덤벨 프론트 레이즈 (2형)	dumbbell front raise v. 2	미매칭
+exercises-dataset:0311	덤벨 풀 캔 레터럴 레이즈	dumbbell full can lateral raise	미매칭
+exercises-dataset:0312	덤벨 해머 컬 (2형)	dumbbell hammer curl v. 2	미매칭
+exercises-dataset:0316	인클라인 덤벨 플라이	dumbbell incline breeding	미매칭
+exercises-dataset:0317	덤벨 인클라인 컬 (2형)	dumbbell incline curl v. 2	미매칭
+exercises-dataset:0319	덤벨 인클라인 플라이	dumbbell incline fly	미매칭
+exercises-dataset:0322	덤벨 인클라인 안쪽 바이셉스 컬	dumbbell incline inner biceps curl	미매칭
+exercises-dataset:0323	덤벨 인클라인 원암 레터럴 레이즈	dumbbell incline one arm lateral raise	미매칭
+exercises-dataset:0324	덤벨 인클라인 손바닥 안쪽 프레스	dumbbell incline palm-in press	미매칭
+exercises-dataset:0325	덤벨 인클라인 레이즈	dumbbell incline raise	미매칭
+exercises-dataset:0326	덤벨 인클라인 리어 레터럴 레이즈	dumbbell incline rear lateral raise	미매칭
+exercises-dataset:0327	덤벨 인클라인 로우	dumbbell incline row	미매칭
+exercises-dataset:0328	덤벨 인클라인 숄더 레이즈	dumbbell incline shoulder raise	미매칭
+exercises-dataset:0329	덤벨 인클라인 슈러그	dumbbell incline shrug	미매칭
+exercises-dataset:0331	덤벨 인클라인 트위스트 플라이	dumbbell incline twisted flyes	미매칭
+exercises-dataset:0332	덤벨 아이언 크로스	dumbbell iron cross	미매칭
+exercises-dataset:0333	덤벨 킥백	dumbbell kickback	미매칭
+exercises-dataset:0335	덤벨 레터럴 레이즈 후 프론트 레이즈	dumbbell lateral to front raise	미매칭
+exercises-dataset:0336	덤벨 런지	dumbbell lunge	미매칭
+exercises-dataset:0337	덤벨 라잉 트라이셉스 익스텐션 (얼굴 앞 교차)	dumbbell lying extension (across face)	미매칭
+exercises-dataset:0338	덤벨 라잉 팔꿈치 프레스	dumbbell lying elbow press	미매칭
+exercises-dataset:0339	덤벨 라잉 대퇴	dumbbell lying femoral	미매칭
+exercises-dataset:0340	덤벨 라잉 해머 프레스	dumbbell lying hammer press	미매칭
+exercises-dataset:0341	덤벨 라잉 원암 삼각근 리어	dumbbell lying one arm deltoid rear	미매칭
+exercises-dataset:0342	덤벨 라잉 원암 프레스 (2형)	dumbbell lying one arm press v. 2	미매칭
+exercises-dataset:0343	덤벨 라잉 원암 프레스	dumbbell lying one arm press	미매칭
+exercises-dataset:0344	덤벨 라잉 원암 회내 트라이셉스 익스텐션	dumbbell lying one arm pronated triceps extension	미매칭
+exercises-dataset:0345	덤벨 라잉 원암 리어 레터럴 레이즈	dumbbell lying one arm rear lateral raise	미매칭
+exercises-dataset:0346	덤벨 라잉 원암 회외 트라이셉스 익스텐션	dumbbell lying one arm supinated triceps extension	미매칭
+exercises-dataset:0347	덤벨 라잉 회내	dumbbell lying pronation	미매칭
+exercises-dataset:0349	덤벨 라잉 회외	dumbbell lying supination	미매칭
+exercises-dataset:0350	덤벨 라잉 바로 누워 컬	dumbbell lying supine curl	미매칭
+exercises-dataset:0352	덤벨 뉴트럴 그립 벤치 프레스	dumbbell neutral grip bench press	미매칭
+exercises-dataset:0353	덤벨 원암 컨센트레이션 컬 (짐볼 위)	dumbbell one arm concentration curl (on stability ball)	미매칭
+exercises-dataset:0354	덤벨 원암 킥백	dumbbell one arm kickback	미매칭
+exercises-dataset:0355	덤벨 원암 레터럴 레이즈	dumbbell one arm lateral raise	미매칭
+exercises-dataset:0356	덤벨 원암 레터럴 레이즈 (지지대 사용)	dumbbell one arm lateral raise with support	미매칭
+exercises-dataset:0358	덤벨 원암 리버스 리스트 컬	dumbbell one arm reverse wrist curl	미매칭
+exercises-dataset:0359	덤벨 원암 리버스 플라이 (지지대 사용)	dumbbell one arm reverse fly (with support)	미매칭
+exercises-dataset:0360	덤벨 원암 숄더 프레스 (2형)	dumbbell one arm shoulder press v. 2	미매칭
+exercises-dataset:0361	덤벨 원암 숄더 프레스	dumbbell one arm shoulder press	미매칭
+exercises-dataset:0362	덤벨 원암 트라이셉스 익스텐션 (벤치 위)	dumbbell one arm triceps extension (on bench)	미매칭
+exercises-dataset:0364	덤벨 원암 리스트 컬	dumbbell one arm wrist curl	미매칭
+exercises-dataset:0365	덤벨 벤치에 올려 뉴트럴 리스트 컬	dumbbell over bench neutral wrist curl	미매칭
+exercises-dataset:0366	덤벨 벤치에 올려 원암 뉴트럴 리스트 컬	dumbbell over bench one arm neutral wrist curl	미매칭
+exercises-dataset:0367	덤벨 벤치에 올려 원암 리스트 컬	dumbbell over bench one arm wrist curl	미매칭
+exercises-dataset:0368	덤벨 벤치에 올려 리버스 리스트 컬	dumbbell over bench revers wrist curl	미매칭
+exercises-dataset:0369	덤벨 벤치에 올려 리스트 컬	dumbbell over bench wrist curl	미매칭
+exercises-dataset:0371	덤벨 플라이오 스쿼트	dumbbell plyo squat	미매칭
+exercises-dataset:0372	덤벨 프리처 컬	dumbbell preacher curl	미매칭
+exercises-dataset:0373	덤벨 회내 그립 트라이셉스 익스텐션	dumbbell pronate-grip triceps extension	미매칭
+exercises-dataset:0375	덤벨 풀오버	dumbbell pullover	미매칭
+exercises-dataset:0376	덤벨 레이즈	dumbbell raise	미매칭
+exercises-dataset:0377	덤벨 후면 삼각근 로우 숄더	dumbbell rear delt row_shoulder	미매칭
+exercises-dataset:0379	덤벨 리어 레터럴 레이즈 (머리 지지)	dumbbell rear lateral raise (support head)	미매칭
+exercises-dataset:0381	덤벨 리버스 런지	dumbbell rear lunge	미매칭
+exercises-dataset:0382	덤벨 리버스 그립 바이셉스 컬	dumbbell revers grip biceps curl	미매칭
+exercises-dataset:0383	덤벨 리버스 플라이	dumbbell reverse fly	미매칭
+exercises-dataset:0384	덤벨 리버스 프리처 컬	dumbbell reverse preacher curl	미매칭
+exercises-dataset:0385	덤벨 리버스 리스트 컬	dumbbell reverse wrist curl	미매칭
+exercises-dataset:0386	덤벨 로테이션 리버스 플라이	dumbbell rotation reverse fly	미매칭
+exercises-dataset:0387	덤벨 시티드 교대 프론트 레이즈	dumbbell seated alternate front raise	미매칭
+exercises-dataset:0389	덤벨 시티드 벤치 익스텐션	dumbbell seated bench extension	미매칭
+exercises-dataset:0390	덤벨 시티드 바이셉스 컬 (짐볼 위)	dumbbell seated biceps curl (on stability ball)	미매칭
+exercises-dataset:0391	덤벨 시티드 컬	dumbbell seated curl	미매칭
+exercises-dataset:0393	덤벨 시티드 안쪽 바이셉스 컬	dumbbell seated inner biceps curl	미매칭
+exercises-dataset:0394	덤벨 시티드 킥백	dumbbell seated kickback	미매칭
+exercises-dataset:0395	덤벨 시티드 레터럴 레이즈 (2형)	dumbbell seated lateral raise v. 2	미매칭
+exercises-dataset:0397	덤벨 시티드 뉴트럴 리스트 컬	dumbbell seated neutral wrist curl	미매칭
+exercises-dataset:0398	덤벨 시티드 원암 킥백	dumbbell seated one arm kickback	미매칭
+exercises-dataset:0399	덤벨 시티드 원암 회전	dumbbell seated one arm rotate	미매칭
+exercises-dataset:0400	덤벨 시티드 싱글 레그 카프 레이즈	dumbbell seated one leg calf raise	미매칭
+exercises-dataset:0401	덤벨 시티드 리스트 컬 (언더핸드)	dumbbell seated palms up wrist curl	미매칭
+exercises-dataset:0402	덤벨 시티드 프리처 컬	dumbbell seated preacher curl	미매칭
+exercises-dataset:0403	덤벨 시티드 리버스 그립 컨센트레이션 컬	dumbbell seated revers grip concentration curl	미매칭
+exercises-dataset:0404	덤벨 시티드 숄더 프레스 (평행 그립)	dumbbell seated shoulder press (parallel grip)	미매칭
+exercises-dataset:0408	덤벨 사이드 라잉 한 손 레이즈	dumbbell side lying one hand raise	미매칭
+exercises-dataset:0409	덤벨 싱글 레그 카프 레이즈	dumbbell single leg calf raise	미매칭
+exercises-dataset:0413	덤벨 스쿼트	dumbbell squat	미매칭
+exercises-dataset:0414	덤벨 스탠딩 교대 오버헤드 프레스	dumbbell standing alternate overhead press	미매칭
+exercises-dataset:0415	덤벨 스탠딩 교대 레이즈	dumbbell standing alternate raise	미매칭
+exercises-dataset:0417	덤벨 스탠딩 카프 레이즈	dumbbell standing calf raise	미매칭
+exercises-dataset:0419	덤벨 스탠딩 프론트 레이즈 위 머리	dumbbell standing front raise above head	미매칭
+exercises-dataset:0420	덤벨 스탠딩 킥백	dumbbell standing kickback	미매칭
+exercises-dataset:0421	덤벨 스탠딩 원암 컨센트레이션 컬	dumbbell standing one arm concentration curl	미매칭
+exercises-dataset:0422	덤벨 원암 프리처 컬 (인클라인 벤치)	dumbbell standing one arm curl (over incline bench)	미매칭
+exercises-dataset:0423	덤벨 스탠딩 원암 익스텐션	dumbbell standing one arm extension	미매칭
+exercises-dataset:0424	덤벨 스탠딩 원암 손바닥 안쪽 프레스	dumbbell standing one arm palm in press	미매칭
+exercises-dataset:0425	덤벨 스탠딩 원암 리버스 컬	dumbbell standing one arm reverse curl	미매칭
+exercises-dataset:0427	덤벨 스탠딩 손바닥 안쪽 프레스	dumbbell standing palms in press	미매칭
+exercises-dataset:0428	덤벨 스탠딩 프리처 컬	dumbbell standing preacher curl	미매칭
+exercises-dataset:0429	덤벨 스탠딩 리버스 컬	dumbbell standing reverse curl	미매칭
+exercises-dataset:0432	덤벨 스티프 레그 데드리프트	dumbbell stiff leg deadlift	미매칭
+exercises-dataset:0433	덤벨 스트레이트 암 풀오버	dumbbell straight arm pullover	미매칭
+exercises-dataset:0434	덤벨 스트레이트 레그 데드리프트	dumbbell straight leg deadlift	미매칭
+exercises-dataset:0436	덤벨 테이트 프레스	dumbbell tate press	미매칭
+exercises-dataset:0437	덤벨 업라이트 로우	dumbbell upright row	미매칭
+exercises-dataset:0438	덤벨 W 프레스	dumbbell w-press	미매칭
+exercises-dataset:0439	덤벨 조트맨 컬	dumbbell zottman curl	미매칭
+exercises-dataset:0443	팔꿈치 무릎 터치	elbow-to-knee	미매칭
+exercises-dataset:0445	EZ바 방지 중력 프레스	ez barbell anti gravity press	미매칭
+exercises-dataset:0446	EZ바 클로즈 그립 컬	ez barbell close-grip curl	미매칭
+exercises-dataset:0448	EZ바 디클라인 클로즈 그립 페이스 프레스	ez barbell decline close grip face press	미매칭
+exercises-dataset:0449	EZ바 인클라인 트라이셉스 익스텐션	ez barbell incline triceps extension	미매칭
+exercises-dataset:0450	EZ바 JM 벤치 프레스	ez barbell jm bench press	미매칭
+exercises-dataset:0451	EZ바 리버스 그립 컬	ez barbell reverse grip curl	미매칭
+exercises-dataset:0452	EZ바 리버스 그립 프리처 컬	ez barbell reverse grip preacher curl	미매칭
+exercises-dataset:0453	EZ바 시티드 트라이셉스 익스텐션	ez barbell seated triceps extension	미매칭
+exercises-dataset:0454	EZ바 스파이더 컬	ez barbell spider curl	미매칭
+exercises-dataset:0455	손가락 컬	finger curls	미매칭
+exercises-dataset:0456	무릎 굽혀 싯업	flexion leg sit up (bent knee)	미매칭
+exercises-dataset:0457	굴곡 레그 싯업 (스트레이트 암)	flexion leg sit up (straight arm)	미매칭
+exercises-dataset:0458	바닥 플라이 (바벨)	floor fly (with barbell)	미매칭
+exercises-dataset:0459	플러터 킥	flutter kicks	미매칭
+exercises-dataset:0464	플랭크 트위스트	front plank with twist	미매칭
+exercises-dataset:0466	지론다 흉골 친	gironda sternum chin	미매칭
+exercises-dataset:0467	고릴라 친	gorilla chin	미매칭
+exercises-dataset:0469	사타구니 크런치	groin crunch	미매칭
+exercises-dataset:0473	행잉 파이크	hanging pike	미매칭
+exercises-dataset:0476	행잉 스트레이트 회전 레그 힙 레이즈	hanging straight twisting leg hip raise	미매칭
+exercises-dataset:0484	힙 레이즈 (무릎 굽힌 자세)	hip raise (bent knee)	미매칭
+exercises-dataset:0488	하이퍼 익스텐션 (벤치 위)	hyperextension (on bench)	미매칭
+exercises-dataset:0491	인클라인 레그 힙 레이즈 (레그 스트레이트)	incline leg hip raise (leg straight)	미매칭
+exercises-dataset:0495	인클라인 회전 싯업	incline twisting sit-up	미매칭
+exercises-dataset:0496	인버스 레그 컬 (벤치 지지)	inverse leg curl (bench support)	미매칭
+exercises-dataset:0497	인버티드 로우 (2형)	inverted row v. 2	미매칭
+exercises-dataset:0498	인버티드 로우 스트랩	inverted row with straps	미매칭
+exercises-dataset:0500	등척성 와이퍼	isometric wipers	미매칭
+exercises-dataset:0501	잭 버피	jack burpee	미매칭
+exercises-dataset:0513	점프 스쿼트 (2형)	jump squat v. 2	미매칭
+exercises-dataset:0517	케틀벨 고급 윈드밀	kettlebell advanced windmill	미매칭
+exercises-dataset:0518	케틀벨 교대 행 클린	kettlebell alternating hang clean	미매칭
+exercises-dataset:0519	케틀벨 교대 플로어 프레스	kettlebell alternating press on floor	미매칭
+exercises-dataset:0520	케틀벨 교대 프레스	kettlebell alternating press	미매칭
+exercises-dataset:0521	케틀벨 교대 레니게이드 로우	kettlebell alternating renegade row	미매칭
+exercises-dataset:0522	케틀벨 교대 로우	kettlebell alternating row	미매칭
+exercises-dataset:0523	케틀벨 아놀드 프레스	kettlebell arnold press	미매칭
+exercises-dataset:0524	케틀벨 굽혀 프레스	kettlebell bent press	미매칭
+exercises-dataset:0525	케틀벨 바텀업 클린 행 자세	kettlebell bottoms up clean from the hang position	미매칭
+exercises-dataset:0526	케틀벨 더블 교대 행 클린	kettlebell double alternating hang clean	미매칭
+exercises-dataset:0527	케틀벨 더블 저크	kettlebell double jerk	미매칭
+exercises-dataset:0528	케틀벨 더블 푸시 프레스	kettlebell double push press	미매칭
+exercises-dataset:0529	케틀벨 더블 스내치	kettlebell double snatch	미매칭
+exercises-dataset:0530	케틀벨 더블 윈드밀	kettlebell double windmill	미매칭
+exercises-dataset:0531	케틀벨 원암 플로어 프레스 (가동 범위 확대)	kettlebell extended range one arm press on floor	미매칭
+exercises-dataset:0532	케틀벨 피겨 8	kettlebell figure 8	미매칭
+exercises-dataset:0533	케틀벨 프론트 스쿼트	kettlebell front squat	미매칭
+exercises-dataset:0534	케틀벨 고블릿 스쿼트	kettlebell goblet squat	미매칭
+exercises-dataset:0535	케틀벨 행 클린	kettlebell hang clean	미매칭
+exercises-dataset:0536	케틀벨 런지 패스 통과	kettlebell lunge pass through	미매칭
+exercises-dataset:0537	케틀벨 원암 클린 앤 저크	kettlebell one arm clean and jerk	미매칭
+exercises-dataset:0538	케틀벨 원암 저크	kettlebell one arm jerk	미매칭
+exercises-dataset:0539	케틀벨 원암 사이드 밀리터리 프레스	kettlebell one arm military press to the side	미매칭
+exercises-dataset:0540	케틀벨 원암 푸시 프레스	kettlebell one arm push press	미매칭
+exercises-dataset:0541	케틀벨 원암 로우	kettlebell one arm row	미매칭
+exercises-dataset:0542	케틀벨 원암 스내치	kettlebell one arm snatch	미매칭
+exercises-dataset:0543	케틀벨 파이리트 슈퍼 다리	kettlebell pirate supper legs	미매칭
+exercises-dataset:0544	케틀벨 피스톨 스쿼트	kettlebell pistol squat	미매칭
+exercises-dataset:0545	케틀벨 플라이오 푸시업	kettlebell plyo push-up	미매칭
+exercises-dataset:0546	케틀벨 시티드 프레스	kettlebell seated press	미매칭
+exercises-dataset:0547	케틀벨 시소 프레스	kettlebell seesaw press	미매칭
+exercises-dataset:0548	케틀벨 스모 하이 풀	kettlebell sumo high pull	미매칭
+exercises-dataset:0550	케틀벨 쓰러스터	kettlebell thruster	미매칭
+exercises-dataset:0551	케틀벨 터키시 겟업 (스쿼트 방식)	kettlebell turkish get up (squat style)	미매칭
+exercises-dataset:0552	케틀벨 양팔 클린	kettlebell two arm clean	미매칭
+exercises-dataset:0553	케틀벨 양팔 밀리터리 프레스	kettlebell two arm military press	미매칭
+exercises-dataset:0554	케틀벨 윈드밀	kettlebell windmill	미매칭
+exercises-dataset:0555	킥 바깥으로 싯	kick out sit	미매칭
+exercises-dataset:0558	키핑 머슬업	kipping muscle up	미매칭
+exercises-dataset:0562	랜드마인 180	landmine 180	미매칭
+exercises-dataset:0570	레그 풀 안쪽 플랫 벤치	leg pull in flat bench	미매칭
+exercises-dataset:0571	레버 머신 교대 내로우 그립 시티드 로우	lever alternating narrow grip seated row	미매칭
+exercises-dataset:0573	레버 머신 백 익스텐션	lever back extension	미매칭
+exercises-dataset:0575	레버 머신 바이셉스 컬	lever bicep curl	미매칭
+exercises-dataset:0578	레버 머신 데드리프트	lever deadlift	미매칭
+exercises-dataset:0579	레버 머신 프론트 풀다운	lever front pulldown	미매칭
+exercises-dataset:0580	레버 머신 그립 없이 슈러그	lever gripless shrug	미매칭
+exercises-dataset:0581	레버 머신 하이 로우	lever high row	미매칭
+exercises-dataset:0583	레버 머신 닐링 트위스트	lever kneeling twist	미매칭
+exercises-dataset:0587	레버 머신 밀리터리 프레스	lever military press	미매칭
+exercises-dataset:0588	레버 머신 내로우 그립 시티드 로우	lever narrow grip seated row	미매칭
+exercises-dataset:0589	레버 머신 원암 벤트오버 로우	lever one arm bent over row	미매칭
+exercises-dataset:0590	레버 머신 원암 숄더 프레스	lever one arm shoulder press	미매칭
+exercises-dataset:0591	레버 머신 오버핸드 트라이셉스 딥스	lever overhand triceps dip	미매칭
+exercises-dataset:0595	레버 머신 시티드 크런치 (체스트 패드)	lever seated crunch (chest pad)	미매칭
+exercises-dataset:0596	레버 머신 시티드 플라이	lever seated fly	미매칭
+exercises-dataset:0600	레버 머신 시티드 레그 레이즈 크런치	lever seated leg raise crunch	미매칭
+exercises-dataset:0601	레버 머신 시티드 리버스 플라이 (평행 그립)	lever seated reverse fly (parallel grip)	미매칭
+exercises-dataset:0602	레버 머신 시티드 리버스 플라이	lever seated reverse fly	미매칭
+exercises-dataset:0604	레버 머신 슈러그	lever shrug	미매칭
+exercises-dataset:0607	레버 머신 트라이셉스 익스텐션	lever triceps extension	미매칭
+exercises-dataset:0609	런던 브리지	london bridge	미매칭
+exercises-dataset:0613	라잉 (사이드) 대퇴사두근 스트레칭	lying (side) quads stretch	미매칭
+exercises-dataset:0627	믹스드 그립 친업	mixed grip chin-up	미매칭
+exercises-dataset:0628	몬스터 걷기	monster walk	미매칭
+exercises-dataset:0631	머슬업	muscle up	미매칭
+exercises-dataset:0634	네거티브 크런치	negative crunch	미매칭
+exercises-dataset:0635	복사근 크런치 바닥	oblique crunches floor	미매칭
+exercises-dataset:0636	올림픽 바벨 해머 컬	olympic barbell hammer curl	미매칭
+exercises-dataset:0637	올림픽 바벨 트라이셉스 익스텐션	olympic barbell triceps extension	미매칭
+exercises-dataset:0638	원암 친업	one arm chin-up	미매칭
+exercises-dataset:0639	원암 딥스	one arm dip	미매칭
+exercises-dataset:0640	원암 슬램 (메디신볼)	one arm slam (with medicine ball)	미매칭
+exercises-dataset:0641	오티스 싯업	otis up	미매칭
+exercises-dataset:0642	바깥쪽 레그 킥 푸시업	outside leg kick push-up	미매칭
+exercises-dataset:0643	오버헤드 삼두근 스트레칭	overhead triceps stretch	미매칭
+exercises-dataset:0648	파워 클린	power clean	미매칭
+exercises-dataset:0650	풀 안쪽 (짐볼 위)	pull-in (on stability ball)	미매칭
+exercises-dataset:0653	푸시업 (보수볼)	push-up (bosu ball)	미매칭
+exercises-dataset:0655	푸시업 (짐볼 위)	push-up (on stability ball)	미매칭
+exercises-dataset:0656	푸시업 (짐볼 위)	push-up (on stability ball)	미매칭
+exercises-dataset:0660	푸시업 클로즈 그립 떼고 덤벨	push-up close-grip off dumbbell	미매칭
+exercises-dataset:0661	푸시업 안쪽 레그 킥	push-up inside leg kick	미매칭
+exercises-dataset:0663	푸시업 메디신볼	push-up medicine ball	미매칭
+exercises-dataset:0664	푸시업 후 사이드 플랭크	push-up to side plank	미매칭
+exercises-dataset:0666	레이즈 원암 푸시업	raise single arm push-up	미매칭
+exercises-dataset:0668	리어 디클라인 브리지	rear decline bridge	미매칭
+exercises-dataset:0669	리어 삼각근 스트레칭	rear deltoid stretch	미매칭
+exercises-dataset:0672	리버스 딥스	reverse dip	미매칭
+exercises-dataset:0673	리버스 그립 머신 랫 풀다운	reverse grip machine lat pulldown	미매칭
+exercises-dataset:0675	리버스 하이퍼 익스텐션 (짐볼 위)	reverse hyper extension (on stability ball)	미매칭
+exercises-dataset:0677	링 딥스	ring dips	미매칭
+exercises-dataset:0678	로키 풀업 풀다운	rocky pull-up pulldown	미매칭
+exercises-dataset:0680	로프 클라임	rope climb	미매칭
+exercises-dataset:0684	트레드밀 달리기	run (equipment)	미매칭
+exercises-dataset:0690	시티드 허리 스트레칭	seated lower back stretch	미매칭
+exercises-dataset:0691	시티드 사이드 크런치 (벽)	seated side crunch (wall)	미매칭
+exercises-dataset:0696	자가 보조 인버스 레그 컬 (바닥에서)	self assisted inverse leg curl (on floor)	미매칭
+exercises-dataset:0697	자가 보조 인버스 레그 컬	self assisted inverse leg curl	미매칭
+exercises-dataset:0705	사이드 브리지 (2형)	side bridge v. 2	미매칭
+exercises-dataset:0709	사이드 힙 (패럴렐 바)	side hip (on parallel bars)	미매칭
+exercises-dataset:0716	사이드 푸시 목 스트레칭	side push neck stretch	미매칭
+exercises-dataset:0720	사이드 연결 사이드 친	side-to-side chin	미매칭
+exercises-dataset:0721	사이드 손목 풀 스트레칭	side wrist pull stretch	미매칭
+exercises-dataset:0725	원암 푸시업	single arm push-up	미매칭
+exercises-dataset:0727	싱글 레그 카프 레이즈 (덤벨)	single leg calf raise (on a dumbbell)	미매칭
+exercises-dataset:0730	싱글 레그 플랫폼 슬라이드	single leg platform slide	미매칭
+exercises-dataset:0735	싯업 (2형)	sit-up v. 2	미매칭
+exercises-dataset:0738	슬레드 45° 카프 프레스	sled 45в° calf press	미매칭
+exercises-dataset:0740	슬레드 45° 레그 와이드 프레스	sled 45в° leg wide press	미매칭
+exercises-dataset:0741	슬레드 더 좁게 핵 스쿼트	sled closer hack squat	미매칭
+exercises-dataset:0742	슬레드 앞으로 각도 조절 카프 레이즈	sled forward angled calf raise	미매칭
+exercises-dataset:0744	슬레드 라잉 스쿼트	sled lying squat	미매칭
+exercises-dataset:0746	스미스 머신 백 슈러그	smith back shrug	미매칭
+exercises-dataset:0747	스미스 머신 비하인드 넥 프레스	smith behind neck press	미매칭
+exercises-dataset:0749	스미스 머신 굿모닝 (무릎 굽힌 자세)	smith bent knee good morning	미매칭
+exercises-dataset:0752	스미스 머신 데드리프트	smith deadlift	미매칭
+exercises-dataset:0754	스미스 머신 디클라인 리버스 그립 프레스	smith decline reverse-grip press	미매칭
+exercises-dataset:0756	스미스 머신 힙 레이즈	smith hip raise	미매칭
+exercises-dataset:0758	스미스 머신 인클라인 리버스 그립 프레스	smith incline reverse-grip press	미매칭
+exercises-dataset:0759	스미스 머신 인클라인 숄더 레이즈	smith incline shoulder raises	미매칭
+exercises-dataset:0760	스미스 머신 레그 프레스	smith leg press	미매칭
+exercises-dataset:0761	스미스 머신 내로우 로우	smith narrow row	미매칭
+exercises-dataset:0762	스미스 머신 후면 삼각근 로우	smith rear delt row	미매칭
+exercises-dataset:0763	스미스 머신 리버스 카프 레이즈	smith reverse calf raises	미매칭
+exercises-dataset:0764	스미스 머신 리버스 그립 프레스	smith reverse-grip press	미매칭
+exercises-dataset:0765	스미스 머신 시티드 숄더 프레스	smith seated shoulder press	미매칭
+exercises-dataset:0766	스미스 머신 숄더 프레스	smith shoulder press	미매칭
+exercises-dataset:0767	스미스 머신 슈러그	smith shrug	미매칭
+exercises-dataset:0769	스미스 머신 스프린트 런지	smith sprint lunge	미매칭
+exercises-dataset:0771	스미스 머신 스탠딩 백 리스트 컬	smith standing back wrist curl	미매칭
+exercises-dataset:0772	스미스 머신 스탠딩 비하인드 넥 밀리터리 프레스	smith standing behind head military press	미매칭
+exercises-dataset:0773	스미스 머신 스탠딩 레그 카프 레이즈	smith standing leg calf raise	미매칭
+exercises-dataset:0774	스미스 머신 스탠딩 밀리터리 프레스	smith standing military press	미매칭
+exercises-dataset:0775	스미스 머신 업라이트 로우	smith upright row	미매칭
+exercises-dataset:0776	스내치 풀	snatch pull	미매칭
+exercises-dataset:0777	스펠 캐스터	spell caster	미매칭
+exercises-dataset:0778	스파이더 크롤 푸시업	spider crawl push up	미매칭
+exercises-dataset:0786	스쿼트 저크	squat jerk	미매칭
+exercises-dataset:0788	스탠딩 비하인드 넥 프레스	standing behind neck press	미매칭
+exercises-dataset:0794	스탠딩 레터럴 스트레칭	standing lateral stretch	미매칭
+exercises-dataset:0795	스탠딩 싱글 레그 컬	standing single leg curl	미매칭
+exercises-dataset:0796	스탠딩 AB 휠 롤아웃	standing wheel rollerout	미매칭
+exercises-dataset:0798	실내 사이클 가볍게 타기	stationary bike walk	미매칭
+exercises-dataset:0805	서스펜션 복부 폴아웃	suspended abdominal fallout	미매칭
+exercises-dataset:0808	서스펜션 로우	suspended row	미매칭
+exercises-dataset:0809	서스펜션 스플릿 스쿼트	suspended split squat	미매칭
+exercises-dataset:0812	트라이셉스 딥스 (벤치 레그)	triceps dip (bench leg)	미매칭
+exercises-dataset:0813	트라이셉스 딥스 (사이 벤치)	triceps dip (between benches)	미매칭
+exercises-dataset:0814	트라이셉스 딥스	triceps dip	미매칭
+exercises-dataset:0815	삼두근 딥스 바닥	triceps dips floor	미매칭
+exercises-dataset:0816	삼두근 프레스	triceps press	미매칭
+exercises-dataset:0817	삼두근 스트레칭	triceps stretch	미매칭
+exercises-dataset:0818	듀얼 핸들 뉴트럴 그립 랫 풀다운	twin handle parallel grip lat pulldown	미매칭
+exercises-dataset:0826	수직 레그 레이즈 (패럴렐 바)	vertical leg raise (on parallel bars)	미매칭
+exercises-dataset:0830	중량 벤치 딥스	weighted bench dip	미매칭
+exercises-dataset:0833	중량 동키 카프 레이즈	weighted donkey calf raise	미매칭
+exercises-dataset:0835	중량 하이퍼 익스텐션 (짐볼 위)	weighted hyperextension (on stability ball)	미매칭
+exercises-dataset:0840	중량 오버헤드 크런치 (짐볼 위)	weighted overhead crunch (on stability ball)	미매칭
+exercises-dataset:0844	중량 라운드 팔	weighted round arm	미매칭
+exercises-dataset:0845	중량 러시안 트위스트 (다리를 든 자세)	weighted russian twist (legs up)	미매칭
+exercises-dataset:0847	중량 시티드 바이셉스 컬 (짐볼 위)	weighted seated bicep curl (on stability ball)	미매칭
+exercises-dataset:0849	중량 시티드 트위스트 (짐볼 위)	weighted seated twist (on stability ball)	미매칭
+exercises-dataset:0850	중량 사이드 벤드 (짐볼 위)	weighted side bend (on stability ball)	미매칭
+exercises-dataset:0851	중량 시시 스쿼트	weighted sissy squat	미매칭
+exercises-dataset:0852	중량 스쿼트	weighted squat	미매칭
+exercises-dataset:0853	중량 스탠딩 컬	weighted standing curl	미매칭
+exercises-dataset:0854	중량 스탠딩 손 스퀴즈	weighted standing hand squeeze	미매칭
+exercises-dataset:0856	중량 스벤드 프레스	weighted svend press	미매칭
+exercises-dataset:0858	윈드 스프린트	wind sprints	미매칭
+exercises-dataset:0859	리스트 롤러	wrist rollerer	미매칭
+exercises-dataset:0860	케이블 킥백	cable kickback	미매칭
+exercises-dataset:0862	케이블 트위스트 (올리기 내리기)	cable twist (up-down)	미매칭
+exercises-dataset:0863	덤벨 라잉 외측 숄더 로테이션	dumbbell lying external shoulder rotation	미매칭
+exercises-dataset:0864	덤벨 업라이트 숄더 외회전	dumbbell upright shoulder external rotation	미매칭
+exercises-dataset:0866	중량 행잉 레그 힙 레이즈	weighted hanging leg-hip raise	미매칭
+exercises-dataset:0869	레버 머신 숄더 프레스 (2형)	lever shoulder press v. 2	미매칭
+exercises-dataset:0870	엉덩이 올리기	butt-ups	미매칭
+exercises-dataset:0871	턱 크런치	tuck crunch	미매칭
+exercises-dataset:0873	케이블 리버스 크런치	cable reverse crunch	미매칭
+exercises-dataset:0874	케이블 로프 스탠딩 크런치	cable standing crunch (with rope attachment)	미매칭
+exercises-dataset:0968	밴드 교대 바이셉스 컬	band alternating biceps curl	미매칭
+exercises-dataset:0969	밴드 교대 V업	band alternating v-up	미매칭
+exercises-dataset:0970	밴드 보조 풀업	band assisted pull-up	미매칭
+exercises-dataset:0971	밴드 보조 AB 휠 롤아웃	band assisted wheel rollerout	미매칭
+exercises-dataset:0972	밴드 바이시클 크런치	band bicycle crunch	미매칭
+exercises-dataset:0974	밴드 클로즈 그립 풀다운	band close-grip pulldown	미매칭
+exercises-dataset:0975	밴드 클로즈 그립 푸시업	band close-grip push-up	미매칭
+exercises-dataset:0976	밴드 컨센트레이션 컬	band concentration curl	미매칭
+exercises-dataset:0977	밴드 프론트 레터럴 레이즈	band front lateral raise	미매칭
+exercises-dataset:0978	밴드 프론트 레이즈	band front raise	미매칭
+exercises-dataset:0980	밴드 벤트오버 힙 익스텐션	band bent-over hip extension	미매칭
+exercises-dataset:0981	밴드 잭나이프 싯업	band jack knife sit-up	미매칭
+exercises-dataset:0983	밴드 닐링 원암 풀다운	band kneeling one arm pulldown	미매칭
+exercises-dataset:0984	밴드 라잉 고관절 내회전	band lying hip internal rotation	미매칭
+exercises-dataset:0985	밴드 닐링 회전 크런치	band kneeling twisting crunch	미매칭
+exercises-dataset:0986	밴드 원암 오버헤드 바이셉스 컬	band one arm overhead biceps curl	미매칭
+exercises-dataset:0987	밴드 원암 싱글 레그 스플릿 스쿼트	band one arm single leg split squat	미매칭
+exercises-dataset:0988	밴드 스탠딩 원암 로우 (낮은 위치)	band one arm standing low row	미매칭
+exercises-dataset:0989	밴드 원암 회전 체스트 프레스	band one arm twisting chest press	미매칭
+exercises-dataset:0990	밴드 원암 회전 시티드 로우	band one arm twisting seated row	미매칭
+exercises-dataset:0991	밴드 풀스루	band pull through	미매칭
+exercises-dataset:0992	밴드 푸시 싯업	band push sit-up	미매칭
+exercises-dataset:0993	밴드 리버스 플라이	band reverse fly	미매칭
+exercises-dataset:0994	밴드 리버스 리스트 컬	band reverse wrist curl	미매칭
+exercises-dataset:0996	밴드 시티드 고관절 내회전	band seated hip internal rotation	미매칭
+exercises-dataset:0997	밴드 숄더 프레스	band shoulder press	미매칭
+exercises-dataset:0998	밴드 사이드 트라이셉스 익스텐션	band side triceps extension	미매칭
+exercises-dataset:0999	밴드 싱글 레그 카프 레이즈	band single leg calf raise	미매칭
+exercises-dataset:1000	밴드 싱글 레그 리버스 카프 레이즈	band single leg reverse calf raise	미매칭
+exercises-dataset:1001	밴드 싱글 레그 스플릿 스쿼트	band single leg split squat	미매칭
+exercises-dataset:1002	밴드 라잉 스트레이트 레그 레이즈	band lying straight leg raise	미매칭
+exercises-dataset:1003	밴드 스쿼트 로우	band squat row	미매칭
+exercises-dataset:1004	밴드 스쿼트	band squat	미매칭
+exercises-dataset:1005	밴드 스탠딩 크런치	band standing crunch	미매칭
+exercises-dataset:1007	밴드 스탠딩 회전 크런치	band standing twisting crunch	미매칭
+exercises-dataset:1008	밴드 스텝업	band step-up	미매칭
+exercises-dataset:1009	밴드 스티프 레그 데드리프트	band stiff leg deadlift	미매칭
+exercises-dataset:1010	밴드 스트레이트 레그 데드리프트	band straight leg deadlift	미매칭
+exercises-dataset:1011	밴드 시티드 트위스트	band seated twist	미매칭
+exercises-dataset:1012	밴드 회전 오버헤드 프레스	band twisting overhead press	미매칭
+exercises-dataset:1013	밴드 언더핸드 풀다운	band underhand pulldown	미매칭
+exercises-dataset:1014	밴드 V업	band v-up	미매칭
+exercises-dataset:1016	밴드 리스트 컬	band wrist curl	미매칭
+exercises-dataset:1017	밴드 Y 레이즈	band y-raise	미매칭
+exercises-dataset:1018	밴드 슈러그	band shrug	미매칭
+exercises-dataset:1022	밴드 스탠딩 후면 삼각근 로우	band standing rear delt row	미매칭
+exercises-dataset:1023	밴드 허리 곧게 스티프 레그 데드리프트	band straight back stiff leg deadlift	미매칭
+exercises-dataset:1201	덤벨 버피	dumbbell burpee	미매칭
+exercises-dataset:1254	밴드 벤치 프레스	band bench press	미매칭
+exercises-dataset:1255	바벨 디클라인 풀오버	barbell decline pullover	미매칭
+exercises-dataset:1259	비하인드 넥 체스트 스트레칭	behind head chest stretch	미매칭
+exercises-dataset:1260	케이블 디클라인 원암 프레스	cable decline one arm press	미매칭
+exercises-dataset:1261	케이블 디클라인 프레스	cable decline press	미매칭
+exercises-dataset:1262	케이블 원암 디클라인 체스트 플라이	cable one arm decline chest fly	미매칭
+exercises-dataset:1263	케이블 원암 플라이 (짐볼 위)	cable one arm fly on exercise ball	미매칭
+exercises-dataset:1264	케이블 원암 인클라인 플라이 (짐볼 위)	cable one arm incline fly on exercise ball	미매칭
+exercises-dataset:1265	케이블 원암 인클라인 프레스	cable one arm incline press	미매칭
+exercises-dataset:1266	케이블 원암 인클라인 프레스 (짐볼 위)	cable one arm incline press on exercise ball	미매칭
+exercises-dataset:1267	케이블 원암 프레스 (짐볼 위)	cable one arm press on exercise ball	미매칭
+exercises-dataset:1268	케이블 프레스 (짐볼 위)	cable press on exercise ball	미매칭
+exercises-dataset:1269	케이블 스탠딩 크로스오버 (상체를 세운 자세)	cable standing up straight crossovers	미매칭
+exercises-dataset:1270	케이블 상부 가슴 크로스오버	cable upper chest crossovers	미매칭
+exercises-dataset:1271	체스트 및 프론트 숄더 스트레칭	chest and front of shoulder stretch	미매칭
+exercises-dataset:1272	체스트 스트레칭 짐볼	chest stretch with exercise ball	미매칭
+exercises-dataset:1274	딥 푸시업	deep push up	미매칭
+exercises-dataset:1276	덤벨 디클라인 원암 플라이	dumbbell decline one arm fly	미매칭
+exercises-dataset:1277	덤벨 플라이 (짐볼 위)	dumbbell fly on exercise ball	미매칭
+exercises-dataset:1278	덤벨 인클라인 플라이 (짐볼 위)	dumbbell incline fly on exercise ball	미매칭
+exercises-dataset:1279	덤벨 인클라인 원암 플라이	dumbbell incline one arm fly	미매칭
+exercises-dataset:1280	덤벨 인클라인 원암 플라이 (짐볼 위)	dumbbell incline one arm fly on exercise ball	미매칭
+exercises-dataset:1281	덤벨 인클라인 원암 프레스	dumbbell incline one arm press	미매칭
+exercises-dataset:1282	덤벨 인클라인 원암 프레스 (짐볼 위)	dumbbell incline one arm press on exercise ball	미매칭
+exercises-dataset:1283	덤벨 인클라인 프레스 (짐볼 위)	dumbbell incline press on exercise ball	미매칭
+exercises-dataset:1284	덤벨 라잉 풀오버 (짐볼 위)	dumbbell lying pullover on exercise ball	미매칭
+exercises-dataset:1285	덤벨 원암 벤치 플라이	dumbbell one arm bench fly	미매칭
+exercises-dataset:1286	덤벨 원암 체스트 플라이 (짐볼 위)	dumbbell one arm chest fly on exercise ball	미매칭
+exercises-dataset:1287	덤벨 원암 디클라인 체스트 프레스	dumbbell one arm decline chest press	미매칭
+exercises-dataset:1288	덤벨 원암 플라이 (짐볼 위)	dumbbell one arm fly on exercise ball	미매칭
+exercises-dataset:1289	덤벨 원암 인클라인 체스트 프레스	dumbbell one arm incline chest press	미매칭
+exercises-dataset:1290	덤벨 원암 프레스 (짐볼 위)	dumbbell one arm press on exercise ball	미매칭
+exercises-dataset:1291	덤벨 원암 풀오버 (짐볼 위)	dumbbell one arm pullover on exercise ball	미매칭
+exercises-dataset:1292	덤벨 싱글 레그 플라이 (짐볼 위)	dumbbell one leg fly on exercise ball	미매칭
+exercises-dataset:1293	덤벨 프레스 (짐볼 위)	dumbbell press on exercise ball	미매칭
+exercises-dataset:1294	덤벨 풀오버 힙 익스텐션 (짐볼 위)	dumbbell pullover hip extension on exercise ball	미매칭
+exercises-dataset:1295	덤벨 풀오버 (짐볼 위)	dumbbell pullover on exercise ball	미매칭
+exercises-dataset:1296	짐볼 파이크 푸시업	exercise ball pike push up	미매칭
+exercises-dataset:1297	등척성 체스트 스퀴즈	isometric chest squeeze	미매칭
+exercises-dataset:1298	케틀벨 원암 플로어 프레스	kettlebell one arm floor press	미매칭
+exercises-dataset:1302	메디신볼 체스트 패스	medicine ball chest pass	미매칭
+exercises-dataset:1303	메디신볼 체스트 푸시 3 포인트 스탠스	medicine ball chest push from 3 point stance	미매칭
+exercises-dataset:1304	메디신볼 체스트 푸시 여러 반응	medicine ball chest push multiple response	미매칭
+exercises-dataset:1305	메디신볼 체스트 푸시 싱글 반응	medicine ball chest push single response	미매칭
+exercises-dataset:1307	푸시업 (보수볼 위)	push up on bosu ball	미매칭
+exercises-dataset:1309	스미스 머신 와이드 그립 디클라인 벤치 프레스	smith wide grip decline bench press	미매칭
+exercises-dataset:1312	메디신볼 체스트 푸시 달리기 릴리스	medicine ball chest push with run release	미매칭
+exercises-dataset:1313	레버 머신 한쪽 로우	lever unilateral row	미매칭
+exercises-dataset:1314	백 익스텐션 (짐볼 위)	back extension on exercise ball	미매칭
+exercises-dataset:1316	바벨 팔꿈치 굽혀 풀오버	barbell bent arm pullover	미매칭
+exercises-dataset:1317	바벨 리버스 그립 인클라인 벤치 로우	barbell reverse grip incline bench row	미매칭
+exercises-dataset:1318	케이블 인클라인 벤치 로우	cable incline bench row	미매칭
+exercises-dataset:1319	케이블 손바닥 회전 로우	cable palm rotational row	미매칭
+exercises-dataset:1320	케이블 로프 크로스오버 시티드 로우	cable rope crossover seated row	미매칭
+exercises-dataset:1321	케이블 로프 높여 시티드 로우	cable rope elevated seated row	미매칭
+exercises-dataset:1322	케이블 로프 익스텐션 인클라인 벤치 로우	cable rope extension incline bench row	미매칭
+exercises-dataset:1324	케이블 상부 로우	cable upper row	미매칭
+exercises-dataset:1325	케이블 와이드 그립 리어 풀다운 비하인드 넥	cable wide grip rear pulldown behind neck	미매칭
+exercises-dataset:1327	클로즈 그립 친업	close grip chin-up	미매칭
+exercises-dataset:1328	덤벨 라잉 후면 삼각근 로우	dumbbell lying rear delt row	미매칭
+exercises-dataset:1330	덤벨 리버스 그립 인클라인 벤치 원암 로우	dumbbell reverse grip incline bench one arm row	미매칭
+exercises-dataset:1331	덤벨 리버스 그립 인클라인 벤치 양팔 로우	dumbbell reverse grip incline bench two arm row	미매칭
+exercises-dataset:1332	짐볼 교대 팔 올리기	exercise ball alternating arm ups	미매칭
+exercises-dataset:1333	짐볼 백 익스텐션 팔을 편 자세	exercise ball back extension with arms extended	미매칭
+exercises-dataset:1334	짐볼 백 익스텐션 (손을 머리 뒤에)	exercise ball back extension with hands behind head	미매칭
+exercises-dataset:1335	짐볼 백 익스텐션 (무릎을 바닥에서 뗀 자세)	exercise ball back extension with knees off ground	미매칭
+exercises-dataset:1336	짐볼 백 익스텐션 로테이션	exercise ball back extension with rotation	미매칭
+exercises-dataset:1338	짐볼 끌어안기	exercise ball hug	미매칭
+exercises-dataset:1339	짐볼 광배근 스트레칭	exercise ball lat stretch	미매칭
+exercises-dataset:1341	짐볼 허리 스트레칭 (피라미드)	exercise ball lower back stretch (pyramid)	미매칭
+exercises-dataset:1342	짐볼 라잉 사이드 광배근 스트레칭	exercise ball lying side lat stretch	미매칭
+exercises-dataset:1343	짐볼 엎드려 레그 레이즈	exercise ball prone leg raise	미매칭
+exercises-dataset:1344	EZ바 리버스 그립 벤트오버 로우	ez bar reverse grip bent over row	미매칭
+exercises-dataset:1345	케틀벨 양팔 로우	kettlebell two arm row	미매칭
+exercises-dataset:1346	닐링 광배근 스트레칭	kneeling lat stretch	미매칭
+exercises-dataset:1347	레버 머신 원암 레터럴 와이드 풀다운	lever one arm lateral wide pulldown	미매칭
+exercises-dataset:1348	레버 머신 리버스 그립 수직 로우	lever reverse grip vertical row	미매칭
+exercises-dataset:1352	허리 컬	lower back curl	미매칭
+exercises-dataset:1353	메디신볼 캐치 및 오버헤드 던지기	medicine ball catch and overhead throw	미매칭
+exercises-dataset:1354	메디신볼 오버헤드 슬램	medicine ball overhead slam	미매칭
+exercises-dataset:1355	원암 대고 벽	one arm against wall	미매칭
+exercises-dataset:1356	레버 머신 원암 레터럴 하이 로우	lever one arm lateral high row	미매칭
+exercises-dataset:1358	사이드 라잉 바닥 스트레칭	side lying floor stretch	미매칭
+exercises-dataset:1359	스미스 머신 벤트오버 로우	smith bent over row	미매칭
+exercises-dataset:1360	스미스 머신 원암 로우	smith one arm row	미매칭
+exercises-dataset:1361	스미스 머신 리버스 그립 벤트오버 로우	smith reverse grip bent over row	미매칭
+exercises-dataset:1362	스핑크스	sphinx	미매칭
+exercises-dataset:1363	척추 스트레칭	spine stretch	미매칭
+exercises-dataset:1364	스탠딩 골반 틸트	standing pelvic tilt	미매칭
+exercises-dataset:1365	상부 백 스트레칭	upper back stretch	미매칭
+exercises-dataset:1366	업독 자세	upward facing dog	미매칭
+exercises-dataset:1368	발목 돌리기	ankle circles	미매칭
+exercises-dataset:1369	밴드 카프 레이즈 (양발로 밴드 고정, 2형)	band two legs calf raise - (band under both legs) v. 2	미매칭
+exercises-dataset:1370	바벨 바닥 카프 레이즈	barbell floor calf raise	미매칭
+exercises-dataset:1371	바벨 시티드 카프 레이즈	barbell seated calf raise	미매칭
+exercises-dataset:1372	바벨 스탠딩 카프 레이즈	barbell standing calf raise	미매칭
+exercises-dataset:1374	박스 점프 내리기 싱글 레그 안정화	box jump down with one leg stabilization	미매칭
+exercises-dataset:1375	케이블 스탠딩 카프 레이즈	cable standing calf raise	미매칭
+exercises-dataset:1376	케이블 스탠딩 싱글 레그 카프 레이즈	cable standing one leg calf raise	미매칭
+exercises-dataset:1377	종아리 스트레칭 손 대고 벽	calf stretch with hands against wall	미매칭
+exercises-dataset:1378	종아리 스트레칭 로프 사용	calf stretch with rope	미매칭
+exercises-dataset:1379	덤벨 시티드 카프 레이즈	dumbbell seated calf raise	미매칭
+exercises-dataset:1380	덤벨 시티드 싱글 레그 카프 레이즈 해머 그립	dumbbell seated one leg calf raise - hammer grip	미매칭
+exercises-dataset:1381	덤벨 시티드 싱글 레그 카프 레이즈 (손바닥 위)	dumbbell seated one leg calf raise - palm up	미매칭
+exercises-dataset:1382	짐볼을 벽에 댄 카프 레이즈	exercise ball on the wall calf raise	미매칭
+exercises-dataset:1385	레그 프레스 머신 시티드 카프 레이즈	lever seated squat calf raise on leg press machine	미매칭
+exercises-dataset:1388	비골근 스트레칭	peroneals stretch	미매칭
+exercises-dataset:1389	후면 전경골근 스트레칭	posterior tibialis stretch	미매칭
+exercises-dataset:1392	레그 프레스 싱글 레그 카프 레이즈	sled one leg calf press on leg press	미매칭
+exercises-dataset:1393	스미스 머신 싱글 레그 바닥 카프 레이즈	smith one leg floor calf raise	미매칭
+exercises-dataset:1394	스미스 머신 리버스 카프 레이즈	smith reverse calf raises	미매칭
+exercises-dataset:1395	스미스 머신 시티드 싱글 레그 카프 레이즈	smith seated one leg calf raise	미매칭
+exercises-dataset:1396	스미스 머신 발끝 레이즈	smith toe raise	미매칭
+exercises-dataset:1397	스탠딩 종아리	standing calves	미매칭
+exercises-dataset:1398	스탠딩 종아리 스트레칭	standing calves calf stretch	미매칭
+exercises-dataset:1399	벤치 딥스 (바닥에서)	bench dip on floor	미매칭
+exercises-dataset:1401	머슬업 (수직 바)	muscle-up (on vertical bar)	미매칭
+exercises-dataset:1403	목 옆 스트레칭	neck side stretch	미매칭
+exercises-dataset:1405	백 가슴 스트레칭	back pec stretch	미매칭
+exercises-dataset:1407	종아리 푸시 스트레칭 손 대고 벽	calf push stretch with hands against wall	미매칭
+exercises-dataset:1408	밴드 힙 리프트	band hip lift	미매칭
+exercises-dataset:1410	바벨 사이드 런지	barbell lateral lunge	미매칭
+exercises-dataset:1411	바벨 리버스 리스트 컬 (벤치에 전완 지지)	barbell palms down wrist curl over a bench	미매칭
+exercises-dataset:1412	바벨 리스트 컬 (벤치에 전완 지지)	barbell palms up wrist curl over a bench	미매칭
+exercises-dataset:1413	케이블 리버스 원암 컬	cable reverse one arm curl	미매칭
+exercises-dataset:1414	덤벨 원암 리버스 프리처 컬	dumbbell one arm reverse preacher curl	미매칭
+exercises-dataset:1415	덤벨 원암 시티드 뉴트럴 리스트 컬	dumbbell one arm seated neutral wrist curl	미매칭
+exercises-dataset:1416	짐볼 싱글 레그 엎드려 하부 몸통 로테이션	exercise ball one leg prone lower body rotation	미매칭
+exercises-dataset:1417	짐볼 한쪽 다리 대각선 킥 햄스트링 컬	exercise ball one legged diagonal kick hamstring curl	미매칭
+exercises-dataset:1418	무릎 끌어안기 스트레칭	hug keens to chest	미매칭
+exercises-dataset:1419	아이언 크로스 스트레칭	iron cross stretch	미매칭
+exercises-dataset:1420	닐링 점프 스쿼트	kneeling jump squat	미매칭
+exercises-dataset:1421	전완으로 내려가는 변형 푸시업	modified push up to lower arms	미매칭
+exercises-dataset:1422	골반 틸트 후 브리지	pelvic tilt into bridge	미매칭
+exercises-dataset:1423	리버스 하이퍼 (플랫 벤치)	reverse hyper on flat bench	미매칭
+exercises-dataset:1424	시티드 둔근 스트레칭	seated glute stretch	미매칭
+exercises-dataset:1425	45° 싱글 레그 프레스	sled 45 degrees one leg press	미매칭
+exercises-dataset:1426	스미스 머신 시티드 리스트 컬	smith seated wrist curl	미매칭
+exercises-dataset:1427	스트레이트 레그 바깥쪽 힙 외전근	straight leg outer hip abductor	미매칭
+exercises-dataset:1428	손목 돌리기	wrist circles	미매칭
+exercises-dataset:1430	체스트 딥스 (딥스 풀업 랙)	chest dip (on dip-pull-up cage)	미매칭
+exercises-dataset:1433	스미스 머신 프론트 스쿼트 (클린 그립)	smith front squat (clean grip)	미매칭
+exercises-dataset:1434	스미스 머신 로우바 스쿼트	smith low bar squat	미매칭
+exercises-dataset:1435	바벨 로우바 스쿼트	barbell low bar squat	미매칭
+exercises-dataset:1436	바벨 하이바 스쿼트	barbell high bar squat	미매칭
+exercises-dataset:1437	덤벨 손가락 컬	dumbbell finger curls	미매칭
+exercises-dataset:1438	케틀벨 시티드 양팔 밀리터리 프레스	kettlebell seated two arm military press	미매칭
+exercises-dataset:1439	레버 머신 그립 없이 슈러그 (2형)	lever gripless shrug v. 2	미매칭
+exercises-dataset:1441	덤벨 벤치에 올려 원암 리버스 리스트 컬	dumbbell over bench one arm reverse wrist curl	미매칭
+exercises-dataset:1451	레버 머신 시티드 딥스	lever seated dip	미매칭
+exercises-dataset:1452	레버 머신 시티드 크런치	lever seated crunch	미매칭
+exercises-dataset:1457	바벨 스탠딩 와이드 밀리터리 프레스	barbell standing wide military press	미매칭
+exercises-dataset:1458	EZ바 시티드 컬	ez barbell seated curls	미매칭
+exercises-dataset:1460	워킹 런지	walking lunge	미매칭
+exercises-dataset:1466	트위스트 힙 리프트	twist hip lift	미매칭
+exercises-dataset:1467	전완 푸시업	push-up on lower arms	미매칭
+exercises-dataset:1468	크랩 트위스트 토 터치	crab twist toe touch	미매칭
+exercises-dataset:1472	앞으로 점프	forward jump	미매칭
+exercises-dataset:1473	뒤로 점프	backward jump	미매칭
+exercises-dataset:1476	싱글 레그 스쿼트	one leg squat	미매칭
+exercises-dataset:1479	레버 머신 인클라인 체스트 프레스 (2형)	lever incline chest press v. 2	미매칭
+exercises-dataset:1490	스탠딩 카프 레이즈 (계단)	standing calf raise (on a staircase)	미매칭
+exercises-dataset:1494	버터플라이 요가 자세	butterfly yoga pose	미매칭
+exercises-dataset:1495	복사근 크런치 (2형)	oblique crunch v. 2	미매칭
+exercises-dataset:1496	슬레지 해머	sledge hammer	미매칭
+exercises-dataset:1512	네발 자세 스쿼트 스트레칭	all fours squad stretch	미매칭
+exercises-dataset:1545	바벨 풀 저처 스쿼트	barbell full zercher squat	미매칭
+exercises-dataset:1548	의자 레그 펴고 스트레칭	chair leg extended stretch	미매칭
+exercises-dataset:1559	짐볼 고관절 굴곡근 스트레칭	exercise ball hip flexor stretch	미매칭
+exercises-dataset:1560	짐볼 시티드 햄스트링 스트레칭	exercise ball seated hamstring stretch	미매칭
+exercises-dataset:1564	중급 고관절 굴곡근 및 대퇴사두근 스트레칭	intermediate hip flexor and quad stretch	미매칭
+exercises-dataset:1576	레그 올리기 햄스트링 스트레칭	leg up hamstring stretch	미매칭
+exercises-dataset:1582	누워서 햄스트링 스트레칭 (로프 사용)	reclining big toe pose with rope	미매칭
+exercises-dataset:1585	러너스 스트레칭	runners stretch	미매칭
+exercises-dataset:1587	시티드 와이드 각도 자세 연속	seated wide angle pose sequence	미매칭
+exercises-dataset:1599	스탠딩 햄스트링 및 종아리 스트레칭 스트랩	standing hamstring and calf stretch with strap	미매칭
+exercises-dataset:1614	레버 머신 프리처 컬 (2형)	lever preacher curl v. 2	미매칭
+exercises-dataset:1615	레버 머신 해머 그립 프리처 컬	lever hammer grip preacher curl	미매칭
+exercises-dataset:1616	레버 머신 리버스 그립 프리처 컬	lever reverse grip preacher curl	미매칭
+exercises-dataset:1617	덤벨 디클라인 원암 해머 프레스	dumbbell decline one arm hammer press	미매칭
+exercises-dataset:1618	덤벨 인클라인 해머 프레스 (짐볼 위)	dumbbell incline hammer press on exercise ball	미매칭
+exercises-dataset:1619	덤벨 인클라인 원암 해머 프레스	dumbbell incline one arm hammer press	미매칭
+exercises-dataset:1620	덤벨 인클라인 원암 해머 프레스 (짐볼 위)	dumbbell incline one arm hammer press on exercise ball	미매칭
+exercises-dataset:1621	덤벨 원암 해머 프레스 (짐볼 위)	dumbbell one arm hammer press on exercise ball	미매칭
+exercises-dataset:1622	덤벨 원암 리버스 그립 프레스	dumbbell one arm reverse grip press	미매칭
+exercises-dataset:1623	덤벨 손바닥 안쪽 인클라인 벤치 프레스	dumbbell palms in incline bench press	미매칭
+exercises-dataset:1626	스미스 머신 리버스 디클라인 클로즈 그립 벤치 프레스	smith machine reverse decline close grip bench press	미매칭
+exercises-dataset:1627	EZ바 클로즈 그립 프리처 컬	ez barbell close grip preacher curl	미매칭
+exercises-dataset:1628	EZ바 스파이더 컬	ez barbell spider curl	미매칭
+exercises-dataset:1629	바벨 스탠딩 와이드 그립 바이셉스 컬	barbell standing wide grip biceps curl	미매칭
+exercises-dataset:1630	케이블 클로즈 그립 컬	cable close grip curl	미매칭
+exercises-dataset:1631	케이블 컨센트레이션 컬	cable concentration curl	미매칭
+exercises-dataset:1632	케이블 드래그 컬	cable drag curl	미매칭
+exercises-dataset:1633	케이블 원암 프리처 컬	cable one arm preacher curl	미매칭
+exercises-dataset:1634	케이블 라잉 바이셉스 컬	cable lying bicep curl	미매칭
+exercises-dataset:1635	케이블 원암 리버스 프리처 컬	cable one arm reverse preacher curl	미매칭
+exercises-dataset:1636	케이블 오버헤드 컬	cable overhead curl	미매칭
+exercises-dataset:1637	케이블 오버헤드 컬 (짐볼 위)	cable overhead curl on exercise ball	미매칭
+exercises-dataset:1638	케이블 풀다운 바이셉스 컬	cable pulldown bicep curl	미매칭
+exercises-dataset:1640	케이블 로프 원암 해머 프리처 컬	cable rope one arm hammer preacher curl	미매칭
+exercises-dataset:1641	케이블 시티드 컬	cable seated curl	미매칭
+exercises-dataset:1642	케이블 시티드 원암 컨센트레이션 컬	cable seated one arm concentration curl	미매칭
+exercises-dataset:1643	케이블 시티드 오버헤드 컬	cable seated overhead curl	미매칭
+exercises-dataset:1644	케이블 스쿼트 자세 컬	cable squatting curl	미매칭
+exercises-dataset:1645	케이블 양팔 컬 (인클라인 벤치에서)	cable two arm curl on incline bench	미매칭
+exercises-dataset:1646	덤벨 교대 해머 프리처 컬	dumbbell alternate hammer preacher curl	미매칭
+exercises-dataset:1647	덤벨 교대 프리처 컬	dumbbell alternate preacher curl	미매칭
+exercises-dataset:1648	덤벨 교대 시티드 해머 컬	dumbbell alternate seated hammer curl	미매칭
+exercises-dataset:1649	덤벨 교대 바이셉스 컬 한쪽 다리를 든 자세 (짐볼 위)	dumbbell alternating bicep curl with leg raised on exercise ball	미매칭
+exercises-dataset:1650	덤벨 교대 시티드 바이셉스 컬 (짐볼 위)	dumbbell alternating seated bicep curl on exercise ball	미매칭
+exercises-dataset:1651	덤벨 바이셉스 컬 런지 (볼링 동작)	dumbbell bicep curl lunge with bowling motion	미매칭
+exercises-dataset:1652	덤벨 바이셉스 컬 (짐볼에서 한쪽 다리 들기)	dumbbell bicep curl on exercise ball with leg raised	미매칭
+exercises-dataset:1653	덤벨 바이셉스 컬 스토크 스탠스	dumbbell bicep curl with stork stance	미매칭
+exercises-dataset:1656	덤벨 바이셉스 컬 V 싯 (보수볼 위)	dumbbell biceps curl v sit on bosu ball	미매칭
+exercises-dataset:1657	덤벨 크로스바디 해머 컬 (2형)	dumbbell cross body hammer curl v. 2	미매칭
+exercises-dataset:1658	덤벨 런지 바이셉스 컬	dumbbell lunge with bicep curl	미매칭
+exercises-dataset:1659	덤벨 해머 컬 (짐볼 위)	dumbbell hammer curl on exercise ball	미매칭
+exercises-dataset:1660	덤벨 닐링 바이셉스 컬 짐볼	dumbbell kneeling bicep curl exercise ball	미매칭
+exercises-dataset:1661	덤벨 라잉 바로 누워 바이셉스 컬	dumbbell lying supine biceps curl	미매칭
+exercises-dataset:1662	덤벨 라잉 와이드 컬	dumbbell lying wide curl	미매칭
+exercises-dataset:1663	덤벨 원암 해머 프리처 컬	dumbbell one arm hammer preacher curl	미매칭
+exercises-dataset:1664	덤벨 하이 컬	dumbbell high curl	미매칭
+exercises-dataset:1665	덤벨 원암 엎드려 컬	dumbbell one arm prone curl	미매칭
+exercises-dataset:1666	덤벨 원암 엎드려 해머 컬	dumbbell one arm prone hammer curl	미매칭
+exercises-dataset:1667	덤벨 원암 리버스 스파이더 컬	dumbbell one arm reverse spider curl	미매칭
+exercises-dataset:1668	덤벨 원암 시티드 바이셉스 컬 (짐볼 위)	dumbbell one arm seated bicep curl on exercise ball	미매칭
+exercises-dataset:1669	덤벨 원암 시티드 해머 컬	dumbbell one arm seated hammer curl	미매칭
+exercises-dataset:1670	덤벨 원암 스탠딩 컬	dumbbell one arm standing curl	미매칭
+exercises-dataset:1671	덤벨 원암 스탠딩 해머 컬	dumbbell one arm standing hammer curl	미매칭
+exercises-dataset:1672	덤벨 원암 조트맨 프리처 컬	dumbbell one arm zottman preacher curl	미매칭
+exercises-dataset:1673	덤벨 프리처 컬 (짐볼에 팔 지지)	dumbbell preacher curl over exercise ball	미매칭
+exercises-dataset:1674	덤벨 엎드려 인클라인 해머 컬	dumbbell prone incline hammer curl	미매칭
+exercises-dataset:1676	덤벨 시티드 교대 해머 컬 (짐볼 위)	dumbbell seated alternate hammer curl on exercise ball	미매칭
+exercises-dataset:1679	덤벨 시티드 원암 바이셉스 컬 (짐볼에서 한쪽 다리 들기)	dumbbell seated one arm bicep curl on exercise ball with leg raised	미매칭
+exercises-dataset:1680	덤벨 원암 프리처 컬 (인클라인 벤치)	dumbbell standing one arm curl over incline bench	미매칭
+exercises-dataset:1682	EZ바 시티드 클로즈 그립 컨센트레이션 컬	ez bar seated close grip concentration curl	미매칭
+exercises-dataset:1683	스미스 머신 바이셉스 컬	smith machine bicep curl	미매칭
+exercises-dataset:1684	덤벨 스텝업 싱글 레그 밸런스 바이셉스 컬	dumbbell step up single leg balance with bicep curl	미매칭
+exercises-dataset:1685	스쿼트 후 머리 위로 팔 뻗기	squat to overhead reach	미매칭
+exercises-dataset:1686	스쿼트 후 몸통을 돌려 머리 위로 팔 뻗기	squat to overhead reach with twist	미매칭
+exercises-dataset:1687	뒤로 한 발 내디디며 머리 위로 팔 뻗기	posterior step to overhead reach	미매칭
+exercises-dataset:1688	런지 트위스트	lunge with twist	미매칭
+exercises-dataset:1689	푸시 및 풀 맨몸	push and pull bodyweight	미매칭
+exercises-dataset:1700	덤벨 푸시 프레스	dumbbell push press	미매칭
+exercises-dataset:1701	메디신볼 클로즈 그립 푸시업	medicine ball close grip push up	미매칭
+exercises-dataset:1705	스쿼트 (보수볼 위)	squat on bosu ball	미매칭
+exercises-dataset:1707	엎드려 트위스트 (짐볼 위)	prone twist on stability ball	미매칭
+exercises-dataset:1708	보조 라잉 종아리 스트레칭	assisted lying calves stretch	미매칭
+exercises-dataset:1709	보조 라잉 둔근 스트레칭	assisted lying glutes stretch	미매칭
+exercises-dataset:1710	보조 라잉 둔근 및 이상근 스트레칭	assisted lying gluteus and piriformis stretch	미매칭
+exercises-dataset:1712	보조 사이드 라잉 내전근 스트레칭	assisted side lying adductor stretch	미매칭
+exercises-dataset:1713	보조 엎드려 라잉 대퇴사두근 스트레칭	assisted prone lying quads stretch	미매칭
+exercises-dataset:1714	보조 엎드려 직근 대퇴근 스트레칭	assisted prone rectus femoris stretch	미매칭
+exercises-dataset:1716	보조 시티드 흉근 대 스트레칭 짐볼	assisted seated pectoralis major stretch with stability ball	미매칭
+exercises-dataset:1717	케이블 로프 스쿼트 로우	cable squat row (with rope attachment)	미매칭
+exercises-dataset:1718	바벨 시티드 클로즈 그립 비하인드 넥 트라이셉스 익스텐션	barbell seated close grip behind neck triceps extension	미매칭
+exercises-dataset:1720	바벨 라잉 머리 뒤 트라이셉스 익스텐션	barbell lying back of the head tricep extension	미매칭
+exercises-dataset:1721	바벨 리버스 그립 스컬 크러셔	barbell reverse grip skullcrusher	미매칭
+exercises-dataset:1723	케이블 원암 삼두근 푸시다운	cable one arm tricep pushdown	미매칭
+exercises-dataset:1724	케이블 로프 하이 풀리 오버헤드 트라이셉스 익스텐션	cable rope high pulley overhead tricep extension	미매칭
+exercises-dataset:1725	케이블 로프 인클라인 트라이셉스 익스텐션	cable rope incline tricep extension	미매칭
+exercises-dataset:1726	케이블 로프 라잉 트라이셉스 익스텐션 (바닥)	cable rope lying on floor tricep extension	미매칭
+exercises-dataset:1727	케이블 스탠딩 리버스 그립 원암 오버헤드 트라이셉스 익스텐션	cable standing reverse grip one arm overhead tricep extension	미매칭
+exercises-dataset:1728	케이블 양팔 삼두근 킥백	cable two arm tricep kickback	미매칭
+exercises-dataset:1729	덤벨 라잉 교대 익스텐션	dumbbell lying alternate extension	미매칭
+exercises-dataset:1730	덤벨 시티드 벤트오버 교대 킥백	dumbbell seated bent over alternate kickback	미매칭
+exercises-dataset:1731	덤벨 클로즈 그립 프레스	dumbbell close grip press	미매칭
+exercises-dataset:1732	덤벨 앞으로 런지 트라이셉스 익스텐션	dumbbell forward lunge triceps extension	미매칭
+exercises-dataset:1733	덤벨 인클라인 양팔 익스텐션	dumbbell incline two arm extension	미매칭
+exercises-dataset:1734	덤벨 킥백 (짐볼 위)	dumbbell kickbacks on exercise ball	미매칭
+exercises-dataset:1735	덤벨 라잉 싱글 익스텐션	dumbbell lying single extension	미매칭
+exercises-dataset:1736	덤벨 원암 프렌치 프레스 (짐볼 위)	dumbbell one arm french press on exercise ball	미매칭
+exercises-dataset:1737	덤벨 시티드 벤트오버 트라이셉스 익스텐션	dumbbell seated bent over triceps extension	미매칭
+exercises-dataset:1738	덤벨 시티드 리버스 그립 원암 오버헤드 트라이셉스 익스텐션	dumbbell seated reverse grip one arm overhead tricep extension	미매칭
+exercises-dataset:1739	덤벨 스탠딩 교대 삼두근 킥백	dumbbell standing alternating tricep kickback	미매칭
+exercises-dataset:1740	덤벨 스탠딩 벤트오버 원암 트라이셉스 익스텐션	dumbbell standing bent over one arm triceps extension	미매칭
+exercises-dataset:1741	덤벨 스탠딩 벤트오버 양팔 트라이셉스 익스텐션	dumbbell standing bent over two arm triceps extension	미매칭
+exercises-dataset:1742	덤벨 삼두근 킥백 스토크 스탠스	dumbbell tricep kickback with stork stance	미매칭
+exercises-dataset:1744	짐볼 딥스	exercise ball dip	미매칭
+exercises-dataset:1745	짐볼 시티드 삼두근 스트레칭	exercise ball seated triceps stretch	미매칭
+exercises-dataset:1746	짐볼 바로 누워 트라이셉스 익스텐션	exercise ball supine triceps extension	미매칭
+exercises-dataset:1747	EZ바 프렌치 프레스 (짐볼 위)	ez bar french press on exercise ball	미매칭
+exercises-dataset:1748	EZ바 라잉 클로즈 그립 트라이셉스 익스텐션 비하인드 넥	ez bar lying close grip triceps extension behind head	미매칭
+exercises-dataset:1749	EZ바 스탠딩 프렌치 프레스	ez bar standing french press	미매칭
+exercises-dataset:1750	메디신볼 바로 누워 체스트 던지기	medicine ball supine chest throw	미매칭
+exercises-dataset:1751	바벨 핀 프레스	barbell pin presses	미매칭
+exercises-dataset:1752	스미스 머신 인클라인 트라이셉스 익스텐션	smith machine incline tricep extension	미매칭
+exercises-dataset:1754	중량 3 벤치 딥스	weighted three bench dips	미매칭
+exercises-dataset:1755	중량 삼두근 딥스	weighted tricep dips	미매칭
+exercises-dataset:1756	바벨 싱글 레그 데드리프트	barbell single leg deadlift	미매칭
+exercises-dataset:1758	보조 싯업	assisted sit-up	미매칭
+exercises-dataset:1765	덤벨 업라이트 로우 (후면)	dumbbell upright row (back pov)	미매칭
+exercises-dataset:1766	자가 보조 인버스 레그 컬	self assisted inverse leg curl	미매칭
+exercises-dataset:1767	중량 트라이셉스 딥스 (높은 평행봉)	weighted triceps dip on high parallel bars	미매칭
+exercises-dataset:1769	맨몸 사이드 라잉 바이셉스 컬	bodyweight side lying biceps curl	미매칭
+exercises-dataset:1770	이두근 레그 컨센트레이션 컬	biceps leg concentration curl	미매칭
+exercises-dataset:1771	맨몸 닐링 트라이셉스 익스텐션	bodyweight kneeling triceps extension	미매칭
+exercises-dataset:1772	팔꿈치 리프트 리버스 푸시업	elbow lift - reverse push-up	미매칭
+exercises-dataset:1773	원암 수건 로우	one arm towel row	미매칭
+exercises-dataset:1775	사이드 플랭크 힙 어덕션	side plank hip adduction	미매칭
+exercises-dataset:2135	중량 프론트 플랭크	weighted front plank	미매칭
+exercises-dataset:2136	덤벨 쿠반 프레스 (2형)	dumbbell cuban press v. 2	미매칭
+exercises-dataset:2138	실내 사이클 빠르게 타기 (3형)	stationary bike run v. 3	미매칭
+exercises-dataset:2139	손 사이클	hands bike	미매칭
+exercises-dataset:2142	스키 에르고미터	ski ergometer	미매칭
+exercises-dataset:2143	덤벨 스탠딩 둘레 월드	dumbbell standing around world	미매칭
+exercises-dataset:2144	케이블 시티드 체스트 프레스	cable seated chest press	미매칭
+exercises-dataset:2186	EZ바 디클라인 트라이셉스 익스텐션	ez barbell decline triceps extension	미매칭
+exercises-dataset:2202	롤러 힙 스트레칭	roller hip stretch	미매칭
+exercises-dataset:2203	롤러 시티드 어깨 굴곡근 하강근 후인근	roller seated shoulder flexor depresor retractor	미매칭
+exercises-dataset:2204	롤러 몸통 소우	roller body saw	미매칭
+exercises-dataset:2205	롤러 힙 광배근 스트레칭	roller hip lat stretch	미매칭
+exercises-dataset:2206	롤러 리버스 크런치	roller reverse crunch	미매칭
+exercises-dataset:2207	롤러 사이드 광배근 스트레칭	roller side lat stretch	미매칭
+exercises-dataset:2208	롤러 백 스트레칭	roller back stretch	미매칭
+exercises-dataset:2209	롤러 시티드 싱글 레그 어깨 굴곡근 하강근 후인근	roller seated single leg shoulder flexor depresor retractor	미매칭
+exercises-dataset:2271	왼쪽 훅 복싱	left hook. boxing	미매칭
+exercises-dataset:2285	레버 머신 풀오버	lever pullover	미매칭
+exercises-dataset:2286	레버 머신 힙 익스텐션 (2형)	lever hip extension v. 2	미매칭
+exercises-dataset:2288	레버 머신 악력기 손	lever gripper hands	미매칭
+exercises-dataset:2289	레버 머신 카프 프레스	lever calf press	미매칭
+exercises-dataset:2293	덤벨 스탠딩 조트맨 프리처 컬	dumbbell standing zottman preacher curl	미매칭
+exercises-dataset:2294	덤벨 조트맨 프리처 컬	dumbbell zottman preacher curl	미매칭
+exercises-dataset:2297	짐볼 크런치 (풀 가동 범위 손 비하인드 넥)	stability ball crunch (full range hands behind head)	미매칭
+exercises-dataset:2298	인버티드 로우 (벤치 위)	inverted row on bench	미매칭
+exercises-dataset:2300	인버티드 로우 무릎 굽힌 자세	inverted row bent knees	미매칭
+exercises-dataset:2312	라잉 팔꿈치 무릎 터치	lying elbow to knee	미매칭
+exercises-dataset:2315	레버 머신 로터리 종아리	lever rotary calf	미매칭
+exercises-dataset:2317	덤벨 시티드 팔꿈치 굽혀 레터럴 레이즈	dumbbell seated bent arm lateral raise	미매칭
+exercises-dataset:2318	레버 머신 숄더 프레스 (3형)	lever shoulder press v. 3	미매칭
+exercises-dataset:2321	덤벨 스탠딩 안쪽 바이셉스 컬 (2형)	dumbbell standing inner biceps curl v. 2	미매칭
+exercises-dataset:2327	덤벨 리버스 그립 로우 (여성 시범)	dumbbell reverse grip row (female)	미매칭
+exercises-dataset:2328	내로우 푸시업 (짐볼 위)	narrow push-up on exercise ball	미매칭
+exercises-dataset:2329	척추 트위스트	spine twist	미매칭
+exercises-dataset:2330	케이블 랫 풀다운 (전체 가동 범위)	cable lat pulldown full range of motion	미매칭
+exercises-dataset:2331	사이클 크로스 트레이너	cycle cross trainer	미매칭
+exercises-dataset:2333	암 슬링 행잉 다리 편 자세	arm slingers hanging straight legs	미매칭
+exercises-dataset:2334	슬레드 라잉 카프 프레스	sled lying calf press	미매칭
+exercises-dataset:2355	암 슬링 행잉 무릎 굽힌 자세 다리	arm slingers hanging bent knee legs	미매칭
+exercises-dataset:2363	와이드 그립 체스트 딥스 (높은 평행봉)	wide-grip chest dip on high parallel bars	미매칭
+exercises-dataset:2364	보조 와이드 그립 체스트 딥스 (닐링)	assisted wide-grip chest dip (kneeling)	미매칭
+exercises-dataset:2368	스플릿 스쿼트	split squats	미매칭
+exercises-dataset:2371	중량 러시안 트위스트 (2형)	weighted russian twist v. 2	미매칭
+exercises-dataset:2397	덤벨 스캇 프레스	dumbbell scott press	미매칭
+exercises-dataset:2398	클로즈 그립 푸시업 (무릎)	close-grip push-up (on knees)	미매칭
+exercises-dataset:2399	케이블 시티드 트위스트	cable seated twist	미매칭
+exercises-dataset:2400	인버스 레그 컬 (풀업 케이블 머신)	inverse leg curl (on pull-up cable machine)	미매칭
+exercises-dataset:2401	덤벨 바이셉스 컬 (암 블래스터)	dumbbell biceps curl (with arm blaster)	미매칭
+exercises-dataset:2402	덤벨 해머 컬 (암 블래스터)	dumbbell hammer curls (with arm blaster)	미매칭
+exercises-dataset:2403	덤벨 교대 바이셉스 컬 (암 블래스터)	dumbbell alternate biceps curl (with arm blaster)	미매칭
+exercises-dataset:2404	EZ바 바이셉스 컬 (암 블래스터)	ez-bar biceps curl (with arm blaster)	미매칭
+exercises-dataset:2405	케이블 트라이셉스 푸시다운 (V 바) (암 블래스터)	cable triceps pushdown (v-bar) (with arm blaster)	미매칭
+exercises-dataset:2406	케이블 리버스 그립 트라이셉스 푸시다운 (SZ 바) (암 블래스터)	cable reverse grip triceps pushdown (sz-bar) (with arm blaster)	미매칭
+exercises-dataset:2407	바벨 바이셉스 컬 (암 블래스터)	barbell biceps curl (with arm blaster)	미매칭
+exercises-dataset:2414	바벨 스탠딩 컨센트레이션 컬	barbell standing concentration curl	미매칭
+exercises-dataset:2429	프로그 크런치	frog crunch	미매칭
+exercises-dataset:2432	EZ바 클로즈 그립 벤치 프레스	ez-bar close-grip bench press	미매칭
+exercises-dataset:2459	타이어 뒤집기	tire flip	미매칭
+exercises-dataset:2462	체스트 딥스 (일자 바)	chest dip on straight bar	미매칭
+exercises-dataset:2464	케이블 티보도 카약 로우	cable thibaudeau kayak row	미매칭
+exercises-dataset:2466	브리지 마운틴 클라이머 (크로스바디)	bridge - mountain climber (cross body)	미매칭
+exercises-dataset:2470	덤벨 라잉 바닥에서 후면 삼각근 레이즈	dumbbell lying on floor rear delt raise	미매칭
+exercises-dataset:2567	시티드 이상근 스트레칭	seated piriformis stretch	미매칭
+exercises-dataset:2571	로킹 프로그 스트레칭	rocking frog stretch	미매칭
+exercises-dataset:2611	레버 머신 수평 싱글 레그 프레스	lever horizontal one leg press	미매칭
+exercises-dataset:2616	케이블 랫 풀다운 V 바	cable lateral pulldown with v-bar	미매칭
+exercises-dataset:2705	덤벨 라잉 회내 (바닥에서)	dumbbell lying pronation on floor	미매칭
+exercises-dataset:2706	덤벨 라잉 회외 (바닥에서)	dumbbell lying supination on floor	미매칭
+exercises-dataset:2736	레버 머신 리버스 그립 랫 풀다운	lever reverse grip lateral pulldown	미매칭
+exercises-dataset:2741	EZ바 스탠딩 와이드 그립 바이셉스 컬	ez-barbell standing wide grip biceps curl	미매칭
+exercises-dataset:2798	바벨 스쿼트 점프 스텝 리버스 런지	barbell squat jump step rear lunge	미매칭
+exercises-dataset:2799	바벨 시티드 교대 레그 레이즈	barbell sitted alternate leg raise	미매칭
+exercises-dataset:2800	바벨 시티드 교대 레그 레이즈 (여성 시범)	barbell sitted alternate leg raise (female)	미매칭
+exercises-dataset:2803	덤벨 지지 스쿼트	dumbbell supported squat	미매칭
+exercises-dataset:2805	덤벨 싱글 레그 데드리프트 스텝박스 지지	dumbbell single leg deadlift with stepbox support	미매칭
+exercises-dataset:2808	덤벨 스모 풀스루	dumbbell sumo pull through	미매칭
+exercises-dataset:2810	바벨 스플릿 스쿼트 (2형)	barbell split squat v. 2	미매칭
+exercises-dataset:2812	덤벨 스텝업 스플릿 스쿼트	dumbbell step-up split squat	미매칭
+exercises-dataset:2963	캡틴스 의자 스트레이트 레그 레이즈	captains chair straight leg raise	미매칭
+exercises-dataset:2987	중량 클로즈 그립 친업 (딥스 랙)	weighted close grip chin-up on dip cage	미매칭
+exercises-dataset:3007	저항 밴드 레그 익스텐션	resistance band leg extension	미매칭
+exercises-dataset:3010	EZ바 라잉 팔꿈치 굽혀 풀오버	ez bar lying bent arms pullover	미매칭
+exercises-dataset:3012	견갑골 딥스	scapula dips	미매칭
+exercises-dataset:3013	로우 글루트 브리지 (바닥에서)	low glute bridge on floor	미매칭
+exercises-dataset:3016	컬업	curl-up	미매칭
+exercises-dataset:3019	벤치 풀업	bench pull-ups	미매칭
+exercises-dataset:3116	밴드 고정 백 언더핸드 풀다운	band fixed back underhand pulldown	미매칭
+exercises-dataset:3117	밴드 고정 백 클로즈 그립 풀다운	band fixed back close grip pulldown	미매칭
+exercises-dataset:3119	포티 스쿼트	potty squat	미매칭
+exercises-dataset:3122	저항 밴드 시티드 숄더 프레스	resistance band seated shoulder press	미매칭
+exercises-dataset:3123	저항 밴드 시티드 바이셉스 컬	resistance band seated biceps curl	미매칭
+exercises-dataset:3124	저항 밴드 시티드 체스트 프레스	resistance band seated chest press	미매칭
+exercises-dataset:3132	포티 스쿼트 (지지대 사용)	potty squat with support	미매칭
+exercises-dataset:3144	저항 밴드 시티드 허리 곧게 로우	resistance band seated straight back row	미매칭
+exercises-dataset:3147	골반 틸트	pelvic tilt	미매칭
+exercises-dataset:3156	맨몸 스탠딩 클로즈 그립 원암 로우	bodyweight standing close-grip one arm row	미매칭
+exercises-dataset:3158	맨몸 스탠딩 클로즈 그립 로우	bodyweight standing close-grip row	미매칭
+exercises-dataset:3161	맨몸 스탠딩 원암 로우 (수건 사용)	bodyweight standing one arm row (with towel)	미매칭
+exercises-dataset:3162	맨몸 스탠딩 원암 로우	bodyweight standing one arm row	미매칭
+exercises-dataset:3165	맨몸 스탠딩 로우 (수건 사용)	bodyweight standing row (with towel)	미매칭
+exercises-dataset:3166	맨몸 스탠딩 로우	bodyweight standing row	미매칭
+exercises-dataset:3167	맨몸 스쿼트 자세 로우 (수건 사용)	bodyweight squatting row (with towel)	미매칭
+exercises-dataset:3168	맨몸 스쿼트 자세 로우	bodyweight squatting row	미매칭
+exercises-dataset:3193	둔근 햄스트링 레이즈	glute-ham raise	미매칭
+exercises-dataset:3194	프랑켄슈타인 스쿼트	frankenstein squat	미매칭
+exercises-dataset:3200	레버 머신 벤트오버 로우 V 바	lever bent-over row with v-bar	미매칭
+exercises-dataset:3203	프리즈너 하프 싯업 (남성 시범)	prisoner half sit-up (male)	미매칭
+exercises-dataset:3204	풀 싯업 (양팔 머리 위, 남성 시범)	arms overhead full sit-up (male)	미매칭
+exercises-dataset:3212	기본 토 터치 (남성 시범)	basic toe touch (male)	미매칭
+exercises-dataset:3213	사이드 연결 사이드 토 터치 (남성 시범)	side-to-side toe touch (male)	미매칭
+exercises-dataset:3214	팔 벌려 원 그리기 토 터치 (남성 시범)	arms apart circular toe touch (male)	미매칭
+exercises-dataset:3215	손 리버스 깍지 끼고 원 그리기 토 터치 (남성 시범)	hands reversed clasped circular toe touch (male)	미매칭
+exercises-dataset:3216	체스트 탭 푸시업 (남성 시범)	chest tap push-up (male)	미매칭
+exercises-dataset:3218	손 깍지 끼고 원 그리기 토 터치 (남성 시범)	hands clasped circular toe touch (male)	미매칭
+exercises-dataset:3219	시저 점프 (남성 시범)	scissor jumps (male)	미매칭
+exercises-dataset:3220	양발 벌려 점프 (남성 시범)	astride jumps (male)	미매칭
+exercises-dataset:3221	하프 스쿼트 (남성 시범)	half knee bends (male)	미매칭
+exercises-dataset:3223	스타 점프 (남성 시범)	star jump (male)	미매칭
+exercises-dataset:3224	점핑 잭 (남성 시범)	jack jump (male)	미매칭
+exercises-dataset:3231	양쪽 토 터치 (남성 시범)	two toe touch (male)	미매칭
+exercises-dataset:3234	하이 덤벨 플라이	hyght dumbbell fly	미매칭
+exercises-dataset:3235	케이블 보조 인버스 레그 컬	cable assisted inverse leg curl	미매칭
+exercises-dataset:3236	저항 밴드 니링 힙 쓰러스트 (여성 시범)	resistance band hip thrusts on knees (female)	미매칭
+exercises-dataset:3237	랜드마인 레터럴 레이즈	landmine lateral raise	미매칭
+exercises-dataset:3240	짐볼을 벽에 댄 카프 레이즈 (무릎 사이에 테니스공)	exercise ball on the wall calf raise (tennis ball between knees)	미매칭
+exercises-dataset:3241	짐볼을 벽에 댄 카프 레이즈 (발목 사이에 테니스공)	exercise ball on the wall calf raise (tennis ball between ankles)	미매칭
+exercises-dataset:3286	중량 머슬업	weighted muscle up	미매칭
+exercises-dataset:3287	팔꿈치 딥스	elbow dips	미매칭
+exercises-dataset:3288	코리안 딥스	korean dips	미매칭
+exercises-dataset:3289	임파서블 딥스	impossible dips	미매칭
+exercises-dataset:3290	중량 한 손 풀업	weighted one hand pull up	미매칭
+exercises-dataset:3291	슈탈더 프레스	stalder press	미매칭
+exercises-dataset:3292	엘리베이터	elevator	미매칭
+exercises-dataset:3295	프론트 레버 머신 반복	front lever reps	미매칭
+exercises-dataset:3296	프론트 레버 머신	front lever	미매칭
+exercises-dataset:3297	백 레버 머신	back lever	미매칭
+exercises-dataset:3298	스트래들 플란체	straddle planche	미매칭
+exercises-dataset:3299	풀 플란체	full planche	미매칭
+exercises-dataset:3300	기울여 플란체	lean planche	미매칭
+exercises-dataset:3301	프로그 플란체	frog planche	미매칭
+exercises-dataset:3302	물구나무	handstand	미매칭
+exercises-dataset:3303	플래그	flag	미매칭
+exercises-dataset:3304	스킨 캣	skin the cat	미매칭
+exercises-dataset:3305	바벨 쓰러스터	barbell thruster	미매칭
+exercises-dataset:3312	중량 머슬업 (바)	weighted muscle up (on bar)	미매칭
+exercises-dataset:3313	중량 스트레이트 바 딥스	weighted straight bar dip	미매칭
+exercises-dataset:3314	스트래들 몰티즈	straddle maltese	미매칭
+exercises-dataset:3315	풀 몰티즈	full maltese	미매칭
+exercises-dataset:3318	스윙 360	swing 360	미매칭
+exercises-dataset:3327	풀 플란체 푸시업	full planche push-up	미매칭
+exercises-dataset:3361	스케이터 홉	skater hops	미매칭
+exercises-dataset:3419	L 싯 (바닥에서)	l-sit on floor	미매칭
+exercises-dataset:3420	V 싯 (바닥에서)	v-sit on floor	미매칭
+exercises-dataset:3433	스위머 킥 (2형) (남성 시범)	swimmer kicks v. 2 (male)	미매칭
+exercises-dataset:3523	글루트 브리지 양다리 (벤치 위) (남성 시범)	glute bridge two legs on bench (male)	미매칭
+exercises-dataset:3533	대퇴사두근	quads	미매칭
+exercises-dataset:3541	덤벨 인클라인 Y 레이즈	dumbbell incline y-raise	미매칭
+exercises-dataset:3542	덤벨 인클라인 T 레이즈	dumbbell incline t-raise	미매칭
+exercises-dataset:3546	덤벨 시티드 교대 숄더	dumbbell seated alternate shoulder	미매칭
+exercises-dataset:3547	덤벨 시티드 바이셉스 컬 후 숄더 프레스	dumbbell seated biceps curl to shoulder press	미매칭
+exercises-dataset:3548	덤벨 원암 오버헤드 캐리	dumbbell single arm overhead carry	미매칭
+exercises-dataset:3552	빠르게 발 (2형)	quick feet v. 2	미매칭
+exercises-dataset:3560	덤벨 스탠딩 교대 해머 컬 및 프레스	dumbbell standing alternate hammer curl and press	미매칭
+exercises-dataset:3562	바벨 글루트 브리지 양다리 (벤치 위) (남성 시범)	barbell glute bridge two legs on bench (male)	미매칭
+exercises-dataset:3582	런지 점프	lunge with jump	미매칭
+exercises-dataset:3635	덤벨 반대쪽 앞으로 런지	dumbbell contralateral forward lunge	미매칭
+exercises-dataset:3636	벽 짚고 하이 니	high knee against wall	미매칭
+exercises-dataset:3637	휠 런	wheel run	미매칭
+exercises-dataset:3638	푸시 투 런	push to run	미매칭
+exercises-dataset:3639	무릎 굽힌 자세 라잉 트위스트 (남성 시범)	bent knee lying twist (male)	미매칭
+exercises-dataset:3640	무릎 터치 크런치	knee touch crunch	미매칭
+exercises-dataset:3641	중량 닐링 스텝 스윙	weighted kneeling step with swing	미매칭
+exercises-dataset:3642	중량 스트레칭 런지	weighted stretch lunge	미매칭
+exercises-dataset:3643	중량 코사크 스쿼트 (남성 시범)	weighted cossack squats (male)	미매칭
+exercises-dataset:3644	중량 런지 스윙	weighted lunge with swing	미매칭
+exercises-dataset:3655	워킹 하이 무릎 런지	walking high knees lunge	미매칭
+exercises-dataset:3656	짧은 보폭 달리기	short stride run	미매칭
+exercises-dataset:3663	리버스 플랭크 레그 리프트	reverse plank with leg lift	미매칭
+exercises-dataset:3664	덤벨 사이드 플랭크 리어 플라이	dumbbell side plank with rear fly	미매칭
+exercises-dataset:3665	파워 포인트 플랭크	power point plank	미매칭
+exercises-dataset:3666	인클라인 트레드밀 걷기	walking on incline treadmill	미매칭
+exercises-dataset:3669	스탠딩 아처	standing archer	미매칭
+exercises-dataset:3671	스키 스텝	ski step	미매칭
+exercises-dataset:3672	앞뒤 스텝	back and forth step	미매칭
+exercises-dataset:3679	싯업 팔 체스트	sit-up with arms on chest	미매칭
+exercises-dataset:3697	케이블 닐링 후면 삼각근 로우 (로프 사용) (남성 시범)	cable kneeling rear delt row (with rope) (male)	미매칭
+exercises-dataset:3698	인치웜 (2형)	inchworm v. 2	미매칭
+exercises-dataset:3759	레버 머신 시티드 굿모닝	lever seated good morning	미매칭
+exercises-dataset:3760	레버 머신 시티드 크런치 (2형)	lever seated crunch v. 2	미매칭
+exercises-dataset:3769	커티 스쿼트	curtsey squat	미매칭
+exercises-dataset:3888	덤벨 원암 스내치	dumbbell one arm snatch	미매칭
+gymnote-barbell-curl	바벨 컬	Barbell Curl	미매칭
+gymnote-chest-supported-row	체스트 서포티드 로우	Chest Supported Row	미매칭
+gymnote-dip	딥스	Dip	미매칭
+gymnote-dumbbell-lunge	덤벨 런지	Dumbbell Lunge	미매칭
+gymnote-dumbbell-rdl	덤벨 루마니안 데드리프트	Dumbbell Romanian Deadlift	미매칭
+gymnote-goblet-squat	고블릿 스쿼트	Goblet Squat	미매칭
+gymnote-hip-adduction	힙 어덕션	Hip Adduction	미매칭
+gymnote-kettlebell-swing	케틀벨 스윙	Kettlebell Swing	미매칭
+gymnote-preacher-curl	프리처 컬	Preacher Curl	미매칭
+gymnote-rear-delt-fly	덤벨 리버스 플라이	Dumbbell Reverse Fly	미매칭
+gymnote-wrist-curl	리스트 컬	Wrist Curl	미매칭

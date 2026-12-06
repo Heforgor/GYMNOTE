@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.math.RoundingMode
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import com.gymnote.app.data.exerciseCsvNameKey
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -88,10 +89,13 @@ internal class FleekCsvFile private constructor(
     }
 }
 
-internal fun fleekMappingKey(name: String): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(name.toByteArray(Charsets.UTF_8))
-    return "csv:fleek:exercise:" + digest.joinToString("") { "%02x".format(it) }
-}
+internal fun fleekMappingKey(name: String): String = "csv:fleek:exercise:" + mappingDigest(name)
+
+internal fun fleekNormalizedMappingKey(name: String): String =
+    "csv:fleek:exercise:normalized:" + mappingDigest(exerciseCsvNameKey(name))
+
+private fun mappingDigest(value: String): String = MessageDigest.getInstance("SHA-256")
+    .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
 private data class RawSet(
     val index: Int, val date: String, val timestamp: Instant, val name: String, val weight: Long?,

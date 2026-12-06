@@ -81,28 +81,29 @@ internal object CatalogDesign {
 
     val collectionFilters = listOf("전체", "좋아하는", "자주하는", "최근", "커스텀")
     val muscleFilters = listOf("전체", "가슴", "등", "어깨", "삼두", "이두", "전완", "복근",
-        "둔근", "햄스트링", "대퇴사두", "승모", "종아리")
+        "둔근", "햄스트링", "대퇴사두", "승모", "종아리", "내전근", "외전근")
     val equipmentFilters = listOf("전체", "맨몸", "유산소", "스트레칭", "덤벨", "바벨",
         "스미스머신", "밴드", "머신", "케이블")
 }
 
 private val pickerMuscleAliases = mapOf(
-    "가슴" to setOf("가슴 상부", "흉근", "대흉근"),
+    "가슴" to setOf("가슴 상부", "흉근", "대흉근", "대흉근 하부"),
     "등" to setOf("광배근", "등 상부", "능형근", "척추", "허리", "척추기립근"),
     "어깨" to setOf("삼각근", "전면 삼각근", "측면 삼각근", "후면 삼각근", "회전근개"),
     "삼두" to setOf("삼두근", "상완삼두근"),
     "이두" to setOf("상완", "상완근", "이두근", "상완이두근"),
     "전완" to setOf("손", "손목", "악력 근육", "손목 신전근", "손목 굴곡근", "아래팔"),
-    "복근" to setOf("코어", "하복부", "복사근", "복부", "전거근"),
-    "둔근" to setOf("외전근", "엉덩이", "둔부"),
+    "복근" to setOf("코어", "하복부", "복사근", "복직근", "복횡근", "복부", "전거근"),
+    "둔근" to setOf("엉덩이", "둔부", "중둔근", "대둔근"),
     "햄스트링" to setOf("대퇴이두", "대퇴이두근"),
-    "대퇴사두" to setOf("대퇴사두근", "내전근", "허벅지", "허벅지 안쪽", "서혜부", "고관절 굴곡근"),
+    "대퇴사두" to setOf("대퇴사두근", "허벅지 앞쪽"),
+    "내전근" to setOf("허벅지 안쪽", "서혜부"),
     "승모" to setOf("승모근", "견갑거근"),
-    "종아리" to setOf("가자미근", "비복근", "전경골근", "발목", "발목 안정근")
+    "종아리" to setOf("가자미근", "비복근", "전경골근")
 )
 
-internal fun Exercise.matchesPickerMuscle(filter: String): Boolean =
-    filter == "전체" || (muscles(primaryMuscle) + muscles(secondaryMuscle)).any {
+internal fun Exercise.matchesPickerMuscle(filter: String, reviewedFocus: String? = null): Boolean =
+    filter == "전체" || muscles(reviewedFocus?.takeUnless { custom } ?: primaryMuscle).any {
         it == filter || it in pickerMuscleAliases[filter].orEmpty()
     }
 
@@ -182,14 +183,15 @@ internal fun CatalogFilterStrip(values: List<String>, selected: String, accent: 
 @Composable
 internal fun CatalogPickerRow(
     row: Exercise, title: String, subtitle: String, count: Int, asset: ExerciseVisualAsset?,
-    open: () -> Unit, favorite: () -> Unit, more: () -> Unit, favoriteEnabled: Boolean = true, sessionCount: Int? = null
+    open: () -> Unit, favorite: () -> Unit, more: () -> Unit, favoriteEnabled: Boolean = true, sessionCount: Int? = null,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     val d = CatalogDesign
     Row(Modifier.fillMaxWidth().heightIn(min = d.rowHeight).clickable(onClick = open)
         .padding(start = d.thumbnailInset, end = d.controlGap), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(d.thumbnail)) {
-            ExerciseThumbnail(asset, d.thumbnail, neutralizeBackdrop = true)
-            IconButton(onClick = favorite, enabled = favoriteEnabled, modifier = Modifier.align(Alignment.TopStart).size(d.touch)
+            ZoomableExerciseThumbnail(row, title, asset, Modifier.size(d.thumbnail))
+            if (trailing == null) IconButton(onClick = favorite, enabled = favoriteEnabled, modifier = Modifier.align(Alignment.TopStart).size(d.touch)
                 .testTag("catalog-favorite:${row.id}")) {
                 AnimatedContent(row.favorite, transitionSpec = {
                     ContentTransform(GymMotion.pulseIn(.88f), fadeOut(tween(GymMotion.pulse / 2)), sizeTransform = null)
@@ -216,7 +218,8 @@ internal fun CatalogPickerRow(
             Text("$it ${gymString(R.string.stats_count_workouts)}", Modifier.padding(start = d.subtitleGap),
                 color = d.muted, fontSize = d.subtitleSize)
         }
-        IconButton(onClick = more) { CatalogMark("more", d.muted, gymString(R.string.more)) }
+        if (trailing != null) trailing()
+        else IconButton(onClick = more) { CatalogMark("more", d.muted, gymString(R.string.more)) }
     }
 }
 
