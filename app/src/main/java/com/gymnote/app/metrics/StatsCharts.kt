@@ -9,6 +9,9 @@ import com.gymnote.app.ui.GymMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,18 +105,28 @@ private fun PlotTick(label: String, centerX: Dp, top: Dp, width: Dp, color: Colo
 }
 
 @Composable
-internal fun ChangePlot(values: List<Double>, labels: List<String>, formatK: (Double) -> String) {
-    val maxValue = values.maxOfOrNull { abs(it) } ?: 0.0
+internal fun ChangePlot(values: List<MuscleVolumeComparison>, labels: List<String>, weekly: Boolean, formatK: (Double) -> String) {
+    val tops = values.map { if (weekly) it.weeklyBarTop else abs(it.change) }
+    val maxValue = tops.maxOrNull() ?: 0.0
     val magnitude = if (maxValue > 0.0) 10.0.pow(floor(log10(maxValue / 4))) else 1000.0
     val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).first { it * magnitude >= maxValue / 4 } * magnitude
     val levels = if (maxValue == 0.0) 3 else ceil(maxValue / step).toInt().coerceAtLeast(1)
     val ceiling = levels * step
     StatsPlot(d.barsRatio, left = d.barsAxis) { plot ->
-        val heights = values.map { animateFloatAsState((abs(it) / ceiling).toFloat(), tween(GymMotion.graph), label = "Muscle volume") }
-        val colors = values.map { animateColorAsState(if (it >= 0.0) d.green else d.red, tween(GymMotion.graph), label = "Muscle change") }
+        val heights = tops.map { animateFloatAsState((it / ceiling).toFloat(), tween(GymMotion.graph), label = "Muscle volume") }
+        val actual = if (weekly) values.map {
+            animateFloatAsState((it.current / ceiling).toFloat(), tween(GymMotion.graph), label = "Current volume")
+        } else emptyList()
+        val colors = values.map { animateColorAsState(if (it.change >= 0.0) d.green else d.red, tween(GymMotion.graph), label = "Muscle change") }
         Canvas(Modifier.matchParentSize()) {
             heights.forEachIndexed { index, height ->
-                bar(plot, index, values.size, height.value.toDouble(), 1.0, d.deltaBar, colors[index].value)
+                val top = height.value.toDouble()
+                if (weekly) {
+                    val current = actual[index].value.toDouble().coerceIn(0.0, top)
+                    val split = plot.y(current, 1.0).toPx()
+                    clipRect(bottom = split) { bar(plot, index, values.size, top, 1.0, d.deltaBar, d.red) }
+                    clipRect(top = split) { bar(plot, index, values.size, top, 1.0, d.deltaBar, d.green) }
+                } else bar(plot, index, values.size, top, 1.0, d.deltaBar, colors[index].value)
             }
         }
         for (tick in 0..levels) {
@@ -122,8 +136,10 @@ internal fun ChangePlot(values: List<Double>, labels: List<String>, formatK: (Do
         val band = plot.drawableWidth / values.size
         values.forEachIndexed { index, value ->
             val x = plot.x(index, values.size, true)
-            PlotTick(formatK(value), x, plot.y(abs(value), ceiling) - d.chartTop, band,
-                if (value < 0) d.red else d.green, font = d.axisTick)
+            val change = value.change
+            val label = (if (weekly && change > 0) "+" else "") + formatK(change)
+            PlotTick(label, x, plot.y(tops[index], ceiling) - d.chartTop, band,
+                if (change < 0) d.red else d.green, font = d.axisTick)
             PlotTick(labels[index], x, plot.baseline + d.contentGap, band)
         }
     }
@@ -140,19 +156,54 @@ private fun DrawScope.bar(plot: Plot, index: Int, count: Int, value: Double, cei
 
 private fun Plot.curve(draw: DrawScope, points: List<Double>, ceiling: Double): Path = with(draw) {
     val path = Path()
+    val zero = baseline.toPx()
+    val startX = left.toPx()
+    val riseX = (startX + x(0, 7, true).toPx()) / 2f
+    path.moveTo(startX, zero)
+    path.lineTo(riseX, zero)
     points.forEachIndexed { i, value ->
         val x = x(i, 7, true).toPx()
         val y = y(value, ceiling).toPx()
-        if (i == 0) path.moveTo(x, y) else {
-            val lastX = x(i - 1, 7, true).toPx()
-            val lastY = y(points[i - 1], ceiling).toPx()
-            // 제어점의 y는 끝점과 같아서 누적값이 감소하거나 양 끝값을 넘어가지 않는다.
-            val middle = (lastX + x) / 2
-            path.cubicTo(middle, lastY, middle, y, x, y)
-        }
+        val lastX = if (i == 0) riseX else x(i - 1, 7, true).toPx()
+        val lastY = if (i == 0) zero else y(points[i - 1], ceiling).toPx()
+        // 제어점의 y는 끝점과 같아서 누적값이 감소하거나 양 끝값을 넘어가지 않는다.
+        val middle = (lastX + x) / 2
+        path.cubicTo(middle, lastY, middle, y, x, y)
     }
     path
 }
+
+private fun Modifier.weeklyTouch(left: Dp, right: Dp, select: (Int) -> Unit): Modifier =
+    pointerInput(left, right, select) {
+        val width = (size.width - left.toPx() - right.toPx()).coerceAtLeast(1f)
+        fun selectAt(x: Float) = select((((x - left.toPx()) / width) * 7).toInt().coerceIn(0, 6))
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            selectAt(down.position.x)
+            var scrubbing = false
+            try {
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed || change.isConsumed) break
+                    val travel = change.position - down.position
+                    if (!scrubbing) {
+                        val horizontal = abs(travel.x)
+                        val vertical = abs(travel.y)
+                        if (vertical >= viewConfiguration.touchSlop && vertical >= horizontal) break
+                        scrubbing = horizontal >= viewConfiguration.touchSlop
+                    }
+                    if (scrubbing) {
+                        change.consume()
+                        selectAt(change.position.x)
+                    } else if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.id == down.id && it.isConsumed }) {
+                        break
+                    }
+                }
+            } finally {
+                select(-1)
+            }
+        }
+    }
 
 @Composable
 internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Double) -> String) {
@@ -163,13 +214,13 @@ internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Dou
     val currentValue = data.current.getOrNull(selected)?.takeIf { selected in data.currentRecordedDays }
     val previousValue = data.previous.getOrNull(selected)
     StatsPlot(d.chartRatio) { plot ->
-        Canvas(Modifier.matchParentSize().chartTouch(7, plot.left, plot.right, true, true, onSelect)) {
+        Canvas(Modifier.matchParentSize().weeklyTouch(plot.left, plot.right, onSelect)) {
             val seriesToDraw = listOf(data.previous to d.orange) +
                 listOfNotNull((data.current to d.lime).takeIf { data.currentRecordedDays.isNotEmpty() })
             seriesToDraw.forEach { (series, color) ->
-                if (series.size == 1) {
-                    drawCircle(color, d.point.toPx() / 2, Offset(plot.x(0, 7, true).toPx(), plot.y(series[0], ceiling).toPx()))
-                } else drawPath(plot.curve(this, series, ceiling), color, style = Stroke(d.lineWidth.toPx(), cap = StrokeCap.Round))
+                if (series.isNotEmpty()) {
+                    drawPath(plot.curve(this, series, ceiling), color, style = Stroke(d.lineWidth.toPx(), cap = StrokeCap.Round))
+                }
             }
             if (previousValue != null) {
                 val x = plot.x(selected, 7, true).toPx()

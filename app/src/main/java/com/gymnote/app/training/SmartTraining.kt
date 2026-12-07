@@ -19,14 +19,17 @@ internal class SmartTraining(private val db: GymDatabase) {
         PriorExercise(record, matched, dao.rows(matched.id).filter { it.done })
     }
 
-    suspend fun recentSetGroups(item: WorkoutExercise, includeIncomplete: Boolean = false): List<RecentSetGroup> = db.withTransaction {
-        val groups = dao.completedMovementSets(item.exerciseId, item.weightMode, null, false)
+    suspend fun recentSetGroups(item: WorkoutExercise, includeIncomplete: Boolean = false): List<RecentSetGroup> =
+        recentSetGroups(item.exerciseId, item.weightMode, includeIncomplete)
+
+    suspend fun recentSetGroups(exerciseId: String, weightMode: String, includeIncomplete: Boolean): List<RecentSetGroup> = db.withTransaction {
+        val groups = dao.completedMovementSets(exerciseId, weightMode, null, false)
             .groupBy { it.parentWorkoutId }
         groups.mapNotNull { (id, rows) ->
             val workout = dao.workout(id) ?: return@mapNotNull null
             val exercises = dao.items(id)
             val sets = if (includeIncomplete) {
-                exercises.filter { it.exerciseId == item.exerciseId && it.weightMode == item.weightMode }
+                exercises.filter { it.exerciseId == exerciseId && it.weightMode == weightMode }
                     .flatMap { dao.rows(it.id) }
             } else {
                 val completed = rows.map { it.set }.groupBy { it.instanceId }

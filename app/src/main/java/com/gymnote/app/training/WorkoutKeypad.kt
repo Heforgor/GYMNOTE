@@ -2,6 +2,9 @@ package com.gymnote.app.training
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -60,6 +63,8 @@ private fun LayoutCoordinates.verticalBounds(): KeypadVerticalBounds {
 
 internal class KeypadViewport {
     val visibility = MutableTransitionState(false)
+    var dragOffset by mutableFloatStateOf(0f)
+    var dragging by mutableStateOf(false)
     var bounds by mutableStateOf<KeypadVerticalBounds?>(null)
         private set
     private var activeField: KeypadField? = null
@@ -113,12 +118,19 @@ internal fun rememberKeypadViewport(list: LazyListState, field: KeypadField?, it
 
 @Composable
 internal fun AnimatedWorkoutKeypad(viewport: KeypadViewport, content: @Composable () -> Unit) {
+    val closing = !viewport.visibility.targetState
+    val offset by animateFloatAsState(viewport.dragOffset,
+        if (viewport.dragging || closing) snap() else tween(GymMotion.keypad), label = "Keypad drag")
+    LaunchedEffect(viewport) {
+        snapshotFlow { !viewport.visibility.currentState && !viewport.visibility.targetState && viewport.visibility.isIdle }
+            .collect { hidden -> if (hidden) viewport.dragOffset = 0f }
+    }
     AnimatedVisibility(visibleState = viewport.visibility,
         enter = slideInVertically(tween(GymMotion.keypad)) { it } +
             expandVertically(tween(GymMotion.keypad), expandFrom = Alignment.Bottom, clip = false),
         exit = slideOutVertically(tween(GymMotion.keypad)) { it } +
             shrinkVertically(tween(GymMotion.keypad), shrinkTowards = Alignment.Bottom, clip = false),
-    ) { content() }
+    ) { Box(Modifier.graphicsLayer { translationY = offset }) { content() } }
 }
 
 internal data class KeyAmounts(val small: Double, val large: Double)

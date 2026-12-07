@@ -8,6 +8,7 @@ import java.math.RoundingMode
 import java.time.*
 import java.time.format.DateTimeFormatter
 import com.gymnote.app.metrics.workoutEnergyKcal
+import com.gymnote.app.training.copySetForInsertion
 
 internal val timeDisplay: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(java.time.format.ResolverStyle.STRICT)
 internal const val trashDays = 30L
@@ -94,12 +95,13 @@ internal suspend fun loadLog(db: GymDatabase, id: String): LoggedWorkout =
 internal data class SetInput(
     val row: WorkoutSet, val weight: String, val reps: String, val unit: String
 ) {
-    fun materialize(position: Int): WorkoutSet {
+    fun materialize(position: Int, timedHold: Boolean = false): WorkoutSet {
         val unchanged = weight == weightText(row.weightMg, unit)
         val mg = if (unchanged) row.weightMg else parseWeight(weight, unit)
         val count = if (reps.isBlank()) null else reps.toIntOrNull()?.takeIf { it >= 0 }
             ?: throw IllegalArgumentException("횟수는 0 이상의 정수로 입력하세요.")
-        require(!row.done || count != null && count > 0) { "완료 세트의 횟수를 입력하세요." }
+        val recordedHold = timedHold && row.holdMillis()?.let { it > 0 } == true
+        require(!row.done || recordedHold || count != null && count > 0) { "완료 세트의 횟수를 입력하세요." }
         return row.copy(position = position, weightMg = mg, reps = count,
             originalUnit = if (unchanged) row.originalUnit else unit,
             originalWeight = if (unchanged) row.originalWeight else weight.ifBlank { null },
@@ -118,16 +120,30 @@ internal data class HistoryDraft(
     val exercises: List<ExerciseInput>,
     val unit: String,
 ) {
-    fun add(ex: Exercise, replaceId: String? = null): HistoryDraft {
+    fun add(ex: Exercise, replaceId: String? = null, recentSets: List<WorkoutSet> = emptyList()): HistoryDraft {
         require(!ex.isCardio) { "유산소 종목은 근력 세트에 추가할 수 없습니다." }
         val instance = WorkoutExercise(workoutId = row.id, exerciseId = ex.id, nameKo = ex.nameKo,
             nameEn = ex.nameEn, primaryMuscle = ex.primaryMuscle, secondaryMuscle = ex.secondaryMuscle,
             equipment = ex.equipment, weightMode = ex.weightMode)
-        val addition = ExerciseInput(instance, listOf(newSet(instance.id, unit)))
+        val sets = recentSets.map { previous ->
+            val row = WorkoutSet(instanceId = instance.id, weightMg = previous.weightMg, reps = previous.reps)
+            SetInput(row, weightText(row.weightMg, unit), row.reps?.toString().orEmpty(), unit)
+        }.ifEmpty { listOf(newSet(instance.id, unit)) }
+        val addition = ExerciseInput(instance, sets)
         return copy(exercises = if (replaceId == null) exercises + addition else exercises.map {
             if (it.row.id == replaceId) addition else it
         })
     }
+
+    fun withValidSetsCompleted(): HistoryDraft = copy(exercises = exercises.map { item ->
+        if (item.row.isTimedHold) item else item.copy(sets = item.sets.map { set ->
+            val valid = runCatching {
+                val input = set.copy(row = set.row.copy(done = false)).materialize(0)
+                requireSetCompletion(item.row, listOf(input), 0L)
+            }.isSuccess
+            set.copy(row = set.row.copy(done = valid))
+        })
+    })
 
     fun result(now: Long): LoggedWorkout {
         require(row.title.isNotBlank()) { "운동 이름을 입력하세요." }
@@ -166,7 +182,7 @@ internal data class HistoryDraft(
                 pair.size == 2 && pair[1].index - pair[0].index == 1
             }
             LoggedExercise(e.row.copy(position = i, groupId = group),
-                e.sets.mapIndexed { n, set -> set.materialize(n) })
+                e.sets.mapIndexed { n, set -> set.materialize(n, timedHold = e.row.isTimedHold) })
         }
         require(items.isNotEmpty()) { "운동을 하나 이상 추가하세요." }
         val changed = row.copy(title = row.title.trim(), date = date, startedAt = start, endedAt = end,
@@ -176,8 +192,13 @@ internal data class HistoryDraft(
     }
 }
 
-internal fun newSet(instanceId: String, unit: String): SetInput =
-    SetInput(WorkoutSet(instanceId = instanceId, done = true), "", "", unit)
+internal fun newSet(instanceId: String, unit: String, previous: SetInput? = null, position: Int = 0): SetInput {
+    val seed = WorkoutSet(instanceId = instanceId, weightMg = previous?.row?.weightMg,
+        reps = previous?.row?.reps, originalUnit = previous?.row?.originalUnit ?: unit,
+        originalWeight = previous?.row?.originalWeight)
+    return SetInput(copySetForInsertion(seed, position), previous?.weight.orEmpty(),
+        previous?.reps.orEmpty(), previous?.unit ?: unit)
+}
 
 internal fun editDraft(source: LoggedWorkout?, unit: String, defaultDate: String,
     now: ZonedDateTime = ZonedDateTime.now()): HistoryDraft {

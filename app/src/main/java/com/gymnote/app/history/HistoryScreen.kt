@@ -93,13 +93,14 @@ fun HistoryScreen(
     var muscles by rememberSaveable { mutableStateOf(false) }
     var details by rememberSaveable { mutableStateOf<String?>(null) }
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
+    var workoutDraftDate by rememberSaveable { mutableStateOf<String?>(null) }
     var action by rememberSaveable { mutableStateOf<String?>(null) }
     var remove by rememberSaveable { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var blocked by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focusCallback by rememberUpdatedState(onFocusChange)
-    val focused = editor != null || details != null || bodyEditor != null
+    val focused = workoutDraftDate != null || editor != null || details != null || bodyEditor != null
     val dayMarks = remember(workouts, instances, sets, bodies, muscles) {
         historyDayMarks(workouts, instances, sets, bodies, muscles)
     }
@@ -108,6 +109,7 @@ fun HistoryScreen(
             bodyTab = true
             details = null
             editor = null
+            workoutDraftDate = null
             action = null
             bodyDraftDate = newBodyDate
             bodyEditor = "new"
@@ -133,10 +135,9 @@ fun HistoryScreen(
             } catch (e: Exception) { problem = e.userMessage() }
         }
     }
-    val screen = Triple(editor?.takeIf { it == "new" }, details, bodyEditor)
-    ScreenMotion(screen, Modifier.fillMaxSize(), direction = { _, new ->
-        if (new.first == null && new.second == null && new.third == null) -1 else 1
-    }) { (selectedForEdit, selectedDetail, selectedBody) ->
+    ScreenMotion(details to bodyEditor, Modifier.fillMaxSize(), direction = { _, new ->
+        if (new.first == null && new.second == null) -1 else 1
+    }) { (selectedDetail, selectedBody) ->
     when {
         selectedBody != null -> key(selectedBody) {
             val record = bodies.find { it.id == selectedBody && it.deletedAt == null }
@@ -149,12 +150,6 @@ fun HistoryScreen(
                 BackHandler { bodyEditor = null }
             }
         }
-        selectedForEdit != null -> key(selectedForEdit) {
-            HistoryEditor(db, selectedForEdit.takeUnless { it == "new" },
-                day ?: LocalDate.now().toString(), options.unit,
-                onBack = { editor = null },
-                onSaved = { id -> editor = null; details = id })
-        }
         selectedDetail != null -> {
             BackHandler { details = null }
             HistoryDetail(db, selectedDetail, options, { details = null }, { action = selectedDetail }, onEnterWeight)
@@ -163,7 +158,7 @@ fun HistoryScreen(
             BackHandler(enabled = !bodyTab && query != null) { query = null }
             Column(Modifier.fillMaxSize().background(WorkoutDesign.background)) {
                 HistoryMainHeader(if (bodyTab) 1 else 0, { bodyTab = it == 1; query = null }) {
-                    if (!bodyTab) editor = "new" else {
+                    if (!bodyTab) workoutDraftDate = day ?: LocalDate.now().toString() else {
                         bodyDraftDate = null
                         bodyEditor = "new"
                     }
@@ -199,10 +194,22 @@ fun HistoryScreen(
         }
     }
     }
-    editor?.takeUnless { it == "new" }?.let { id ->
+    workoutDraftDate?.let { date ->
+        key(date) {
+            HistoryEditor(db, null, date, options.unit,
+                onBack = { workoutDraftDate = null },
+                onSaved = { _, savedDate ->
+                    workoutDraftDate = null
+                    query = null
+                    day = savedDate
+                    month = YearMonth.from(LocalDate.parse(savedDate)).toString()
+                })
+        }
+    }
+    editor?.let { id ->
         key(id) {
             HistoryEditor(db, id, day ?: LocalDate.now().toString(), options.unit,
-                onBack = { editor = null }, onSaved = { saved -> editor = null; details = saved })
+                onBack = { editor = null }, onSaved = { saved, _ -> editor = null; details = saved })
         }
     }
     val selected = workouts.find { it.id == action && it.deletedAt == null }

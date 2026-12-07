@@ -68,16 +68,25 @@ private fun LocalDate.shiftPeriod(count: Long, monthly: Boolean) = if (monthly) 
 private fun StatsRecord.beforeOrAt(cutoff: ZonedDateTime): Boolean =
     date < cutoff.toLocalDate() || (date == cutoff.toLocalDate() && time?.isAfter(cutoff.toInstant()) != true)
 
-internal fun comparisonChange(records: List<StatsRecord>, now: ZonedDateTime, monthly: Boolean): List<Double> {
+internal data class MuscleVolumeComparison(val current: Double, val previous: Double) {
+    val change get() = current - previous
+    val weeklyBarTop get() = maxOf(current, previous)
+}
+
+internal fun comparisonVolumes(records: List<StatsRecord>, now: ZonedDateTime, monthly: Boolean): List<MuscleVolumeComparison> {
     val current = now.toLocalDate().periodStart(monthly)
     val previous = current.shiftPeriod(-1, monthly)
-    val dayOffset = ChronoUnit.DAYS.between(current, now.toLocalDate())
-    val comparisonDay = previous.plusDays(dayOffset)
-    val previousRows = if (comparisonDay >= current) records.filter { it.date >= previous && it.date < current }
+    val previousRows = if (!monthly) {
+        records.filter { it.date >= previous && it.date < current }
+    } else {
+        val dayOffset = ChronoUnit.DAYS.between(current, now.toLocalDate())
+        val comparisonDay = previous.plusDays(dayOffset)
+        if (comparisonDay >= current) records.filter { it.date >= previous && it.date < current }
         else records.filter { it.date >= previous && it.beforeOrAt(comparisonDay.atTime(now.toLocalTime()).atZone(now.zone)) }
+    }
     val currentRows = records.filter { it.date >= current && it.beforeOrAt(now) }
     return StatsMuscle.entries.map { group ->
-        currentRows.total(StatsMetric.Volume, group) - previousRows.total(StatsMetric.Volume, group)
+        MuscleVolumeComparison(currentRows.total(StatsMetric.Volume, group), previousRows.total(StatsMetric.Volume, group))
     }
 }
 

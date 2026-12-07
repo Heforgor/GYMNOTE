@@ -42,6 +42,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -284,20 +290,47 @@ internal class EntryTimerActions(
 internal fun EntryRestBar(
     display: State<RestTimerDisplay>, timerSetId: String?, expand: () -> Unit, actions: EntryTimerActions,
     trace: RestTimerTrace?, source: String,
+    keypad: KeypadViewport, closeKeypad: () -> Unit,
 ) {
     val timer = display.value
     val remaining = timer.seconds
     val d = WorkoutEntryDesign
+    val onExpand by rememberUpdatedState(expand)
+    val onCloseKeypad by rememberUpdatedState(closeKeypad)
     SideEffect { trace?.mark("compact_ui_applied_$source") }
     Column(Modifier.traceRestDraw(trace, "compact", source).fillMaxWidth().heightIn(min = d.timerHeight)
         .clip(RoundedCornerShape(topStart = d.timerCorner, topEnd = d.timerCorner)).background(d.background)
-        .pointerInput(expand) {
-            var drag = 0f
-            detectVerticalDragGestures(
-                onDragStart = { drag = 0f },
-                onVerticalDrag = { change, delta -> change.consume(); drag += delta },
-                onDragEnd = { if (drag < -d.expandThreshold.toPx()) expand() }
-            )
+        .pointerInput(keypad) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val onHandle = kotlin.math.abs(down.position.x - size.width / 2f) <= 32.dp.toPx() &&
+                    down.position.y <= (d.timerPadding + 14.dp).toPx()
+                var drag = 0f
+                val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                    drag = overSlop
+                    change.consume()
+                } ?: return@awaitEachGesture
+                val movesKeypad = drag > 0f && onHandle && keypad.visibility.targetState
+                keypad.dragging = movesKeypad
+                var dismissed = false
+                try {
+                    if (movesKeypad) keypad.dragOffset = drag
+                    val released = verticalDrag(start.id) { change ->
+                        drag += change.position.y - change.previousPosition.y
+                        if (movesKeypad) keypad.dragOffset = drag.coerceAtLeast(0f)
+                        change.consume()
+                    }
+                    if (released && movesKeypad && drag >= 56.dp.toPx()) {
+                        dismissed = true
+                        onCloseKeypad()
+                    } else if (released && !movesKeypad && drag < -d.expandThreshold.toPx()) {
+                        onExpand()
+                    }
+                } finally {
+                    keypad.dragging = false
+                    if (movesKeypad && !dismissed) keypad.dragOffset = 0f
+                }
+            }
         }.padding(horizontal = d.inset, vertical = d.timerPadding)) {
         EntryTimerHandle(Modifier.align(Alignment.CenterHorizontally))
         Text(gymString(R.string.rest_time), Modifier.clickable(onClick = expand),

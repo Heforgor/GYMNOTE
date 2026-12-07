@@ -592,7 +592,7 @@ internal fun WorkoutEntry(
                             } else if (isLive) {
                                 val change = pendingChange?.takeIf { row.id in it.setIds }
                                 SetDoneCell(change?.done ?: row.done, editable && pendingChange == null, completion,
-                                    Modifier.weight(d.doneWeight)) {
+                                    Modifier.weight(d.doneWeight), rpe = row.rpe) {
                                     submitSetChange(listOf(row), !row.done) {
                                         if (fieldId == row.id) closeKeyboard()
                                         if (!row.done) reportCompletion(moveWithinPair = options["autoNext"] != "false")
@@ -705,7 +705,8 @@ internal fun WorkoutEntry(
             }
         }
         if (isLive) {
-            EntryRestBar(restDisplay, timerWorkout.timerSetId, { expandedTimer = true }, timerActions, timerTrace, timerSource)
+            EntryRestBar(restDisplay, timerWorkout.timerSetId, { expandedTimer = true }, timerActions, timerTrace, timerSource,
+                keypadViewport, ::closeKeyboard)
         }
         val step = options["stepMg:${item.exerciseId}"]?.toLongOrNull()
         AnimatedWorkoutKeypad(keypadViewport) {
@@ -996,14 +997,19 @@ internal fun SetCell(
 }
 
 @Composable
-internal fun SetDoneCell(done: Boolean, enabled: Boolean, label: String, modifier: Modifier, toggle: () -> Unit) {
+internal fun SetDoneCell(done: Boolean, enabled: Boolean, label: String, modifier: Modifier, rpe: Double? = null,
+    toggle: () -> Unit,
+) {
     val d = WorkoutEntryDesign
     val corner = RoundedCornerShape(d.cellCorner)
     Box(modifier.heightIn(min = d.cellHeight).clip(corner).background(d.cell)
         .then(if (done) Modifier.border(d.doneBorder, d.accent, corner) else Modifier)
         .toggleable(done, enabled = enabled, role = Role.Checkbox) { toggle() }
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        AnimatedVisibility(done, enter = GymMotion.pulseIn(),
+        if (rpe != null) {
+            Text(labelAmount(rpe), color = if (done) d.accent else d.muted,
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+        } else AnimatedVisibility(done, enter = GymMotion.pulseIn(),
             exit = scaleOut(tween(GymMotion.pulse), targetScale = .94f) + fadeOut(tween(GymMotion.pulse))) {
             EntryMark("check", d.accent, Modifier.size(d.doneIcon))
         }

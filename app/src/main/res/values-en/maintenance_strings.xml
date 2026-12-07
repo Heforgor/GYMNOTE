@@ -7,6 +7,9 @@
     <string name="routine_exercise_count">%1$d exercises</string>
     <string name="routine_duration_estimate">%1$d min</string>
     <string name="history_finish_edit">Save changes</string>
+    <string name="history_finish_create">Save record</string>
+    <string name="history_confirm_save">Save your changes?</string>
+    <string name="history_complete_all_sets">Mark all sets complete</string>
     <string name="history_remove_set">Remove set</string>
     <string name="history_set_help_title">Edit sets</string>
     <string name="history_set_help_text">Enter the weight and reps, then mark the set complete. Use the set menu to change the set type and settings.</string>

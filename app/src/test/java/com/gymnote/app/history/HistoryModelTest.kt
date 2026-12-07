@@ -1,6 +1,8 @@
 package com.gymnote.app.history
 
+import com.gymnote.app.data.Exercise
 import com.gymnote.app.data.Workout
+import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.data.WorkoutExercise
 import java.time.LocalDate
 import java.time.YearMonth
@@ -8,6 +10,48 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryModelTest {
+    @Test
+    fun appendedSetCopiesCurrentInputsAndStartsIncomplete() {
+        val previous = SetInput(WorkoutSet(instanceId = "exercise", weightMg = 75_000_000, reps = 10,
+            done = true, completedAt = 100, rpe = 8.0), "80", "15", "kg")
+        val appended = newSet("exercise", "kg", previous, position = 3)
+        assertEquals(80_000_000L, appended.materialize(3).weightMg)
+        assertEquals(15, appended.materialize(3).reps)
+        assertFalse(appended.row.done)
+        assertNull(appended.row.completedAt)
+        assertNull(appended.row.rpe)
+        assertNotEquals(previous.row.id, appended.row.id)
+        assertEquals(3, appended.row.position)
+        assertTrue(previous.row.done)
+        assertEquals("", newSet("exercise", "kg").weight)
+    }
+
+    @Test
+    fun recentInputsCopyOnlyWeightAndRepsAndBulkCompletionUsesExerciseRules() {
+        val source = WorkoutSet(instanceId = "old", weightMg = 60_000_001, reps = 8,
+            done = true, startedAt = 10, completedAt = 20, rpe = 8.0)
+        val strength = Exercise(id = "strength", nameKo = "근력")
+        val bodyweight = Exercise(id = "body", nameKo = "맨몸", weightMode = "bodyweight")
+        val plank = Exercise(id = "gymnote-plank", nameKo = "플랭크")
+        val blank = source.copy(weightMg = null, reps = 5)
+        val draft = editDraft(null, "lb", "2025-02-01")
+            .add(strength, recentSets = listOf(source, blank))
+            .add(bodyweight, recentSets = listOf(blank))
+            .add(plank, recentSets = listOf(blank))
+        val copied = draft.exercises.first().sets.first()
+        assertNotEquals(source.id, copied.row.id)
+        assertEquals(60_000_001L, copied.materialize(0).weightMg)
+        assertEquals("8", copied.reps)
+        assertNull(copied.row.completedAt)
+        assertNull(copied.row.startedAt)
+        assertNull(copied.row.rpe)
+        assertTrue(draft.exercises.flatMap { it.sets }.none { it.row.done })
+
+        val confirmed = draft.withValidSetsCompleted()
+        assertEquals(listOf(true, false, true, false), confirmed.exercises.flatMap { it.sets }.map { it.row.done })
+        assertTrue(draft.exercises.flatMap { it.sets }.none { it.row.done })
+    }
+
     @Test
     fun monthStartsAccordingToWeekPreference() {
         val month = YearMonth.of(2026, 12)

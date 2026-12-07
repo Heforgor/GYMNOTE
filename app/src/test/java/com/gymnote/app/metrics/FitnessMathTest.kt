@@ -1,9 +1,55 @@
 package com.gymnote.app.metrics
 
+import com.gymnote.app.data.Exercise
+import com.gymnote.app.history.editDraft
+import java.time.ZonedDateTime
 import org.junit.Assert.*
 import org.junit.Test
 
 class FitnessMathTest {
+    @Test fun weeklyMuscleComparisonUsesTheEntirePreviousWeek() {
+        val now = ZonedDateTime.parse("2026-12-07T12:00:00+09:00")
+        fun record(part: StatsMuscle, daysAgo: Long, kg: Long, hour: Int = 9): StatsRecord {
+            val session = now.minusDays(daysAgo).withHour(hour)
+            val date = session.toLocalDate()
+            val workout = com.gymnote.app.data.Workout(title = "운동", date = date.toString())
+            val item = com.gymnote.app.data.WorkoutExercise(workoutId = workout.id, exerciseId = "test", nameKo = "운동")
+            val set = com.gymnote.app.data.WorkoutSet(instanceId = item.id, weightMg = kg * 1_000_000, reps = 1)
+            return StatsRecord(Lift(workout, item, set), date, session.toInstant(), setOf(part))
+        }
+        val volumes = comparisonVolumes(listOf(
+            record(StatsMuscle.Back, 7, 80), record(StatsMuscle.Back, 0, 50),
+            record(StatsMuscle.Chest, 7, 40), record(StatsMuscle.Chest, 7, 90, hour = 15),
+            record(StatsMuscle.Legs, 7, 30), record(StatsMuscle.Legs, 0, 60),
+        ), now, monthly = false)
+        assertEquals(MuscleVolumeComparison(50.0, 80.0), volumes[StatsMuscle.Back.ordinal])
+        assertEquals(MuscleVolumeComparison(0.0, 130.0), volumes[StatsMuscle.Chest.ordinal])
+        assertEquals(MuscleVolumeComparison(60.0, 30.0), volumes[StatsMuscle.Legs.ordinal])
+        assertEquals(listOf(80.0, 130.0, 60.0), listOf(StatsMuscle.Back, StatsMuscle.Chest, StatsMuscle.Legs)
+            .map { volumes[it.ordinal].weeklyBarTop })
+    }
+
+    @Test fun backdatedManualRecordCountsByWorkoutDateAndOnlyCompletedSets() {
+        val now = ZonedDateTime.parse("2026-12-07T12:00:00+09:00")
+        val exercise = Exercise(nameKo = "벤치 프레스", primaryMuscle = "가슴")
+        val draft = editDraft(null, "kg", "2026-12-05", now).add(exercise)
+        val item = draft.exercises.single()
+        val input = item.sets.single().copy(weight = "80", reps = "15")
+        val unfinished = input.copy(row = input.row.copy(id = "unfinished"), weight = "99")
+        val saved = draft.copy(exercises = listOf(item.copy(sets = listOf(
+            input.copy(row = input.row.copy(done = true)), unfinished,
+        )))).result(now.toInstant().toEpochMilli())
+        fun volume(workout: com.gymnote.app.data.Workout, weight: Long): MuscleVolumeComparison {
+            val logged = saved.exercises.single()
+            val sets = logged.sets.map { if (it.done) it.copy(weightMg = weight) else it }
+            val rows = lifts(listOf(workout), listOf(logged.item), sets, warmup = false, drop = true)
+            return comparisonVolumes(statsRecords(rows, now, includeSecondary = false), now, monthly = false)[StatsMuscle.Chest.ordinal]
+        }
+        assertEquals(MuscleVolumeComparison(0.0, 1200.0), volume(saved.row, 80_000_000))
+        assertEquals(-900.0, volume(saved.row, 60_000_000).change, 0.0)
+        assertEquals(MuscleVolumeComparison(0.0, 0.0), volume(saved.row.copy(deletedAt = saved.row.updatedAt), 80_000_000))
+    }
+
     @Test fun calculatedResultsRoundHalfUpAndTrimTrailingZeros() {
         val grouped = resultNumberFormat(java.util.Locale.US)
         for ((number, expected) in listOf(44.80 to "44.8", 52.333 to "52.33", 60.0 to "60", 1.005 to "1.01")) {

@@ -188,7 +188,8 @@ private fun FatigueSection(records: List<StatsRecord>, now: ZonedDateTime, hours
 @Composable
 private fun ComparisonSection(records: List<StatsRecord>, now: ZonedDateTime, format: NumberFormat, locale: Locale) {
     var monthly by rememberSaveable { mutableStateOf(false) }
-    val deltas = remember(records, now, monthly) { comparisonChange(records, now, monthly) }
+    val volumes = remember(records, now, monthly) { comparisonVolumes(records, now, monthly) }
+    val deltas = volumes.map { it.change }
     val increase = deltas.indices.filter { deltas[it] > 0 }.maxByOrNull { deltas[it] }
     val decrease = deltas.indices.filter { deltas[it] < 0 }.minByOrNull { deltas[it] }
     val labels = StatsMuscle.entries.map { gymString(it.label) }
@@ -211,7 +212,7 @@ private fun ComparisonSection(records: List<StatsRecord>, now: ZonedDateTime, fo
             Text(gymString(R.string.stats_no_change), color = d.muted, fontSize = d.body)
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { PeriodToggle(monthly) { monthly = it } }
-        ChangePlot(deltas, labels, formatK = { value -> kFormat.formatResult(value / 1000) + "k" })
+        ChangePlot(volumes, labels, weekly = !monthly, formatK = { value -> kFormat.formatResult(value / 1000) + "k" })
         ChartLegend(listOf(gymString(R.string.stats_increase) to d.green, gymString(R.string.stats_decrease) to d.red))
     }
 }

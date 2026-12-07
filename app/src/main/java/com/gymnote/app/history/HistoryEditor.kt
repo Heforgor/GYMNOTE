@@ -84,7 +84,7 @@ private data class HistoryField(val exercise: String, val set: String, val weigh
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: String, onBack: () -> Unit, onSaved: (String) -> Unit) {
+internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: String, onBack: () -> Unit, onSaved: (String, String) -> Unit) {
     var initial by remember { mutableStateOf<HistoryDraft?>(null) }
     var draft by remember { mutableStateOf<HistoryDraft?>(null) }
     var editingSet by remember { mutableStateOf<Triple<String, String, String>?>(null) }
@@ -93,13 +93,16 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
     var discard by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var confirmSave by remember { mutableStateOf(false) }
+    var completeAll by remember { mutableStateOf(true) }
+    var adding by remember { mutableStateOf(false) }
+    val finish = gymString(if (id == null) R.string.history_finish_create else R.string.history_finish_edit)
     val scope = rememberCoroutineScope()
     val d = WorkoutEntryDesign
-    val compact = id != null
-    val setGap = if (compact) 8.dp else d.cellGap
-    val indexWeight = if (compact) 42f else d.indexWeight
-    val doneWeight = if (compact) 48f else d.doneWeight
-    val fontScale = if (compact) 1.10f else 1f
+    val setGap = 8.dp
+    val indexWeight = 42f
+    val doneWeight = 48f
+    val fontScale = 1.10f
     val options = LocalOptions.current
     val rir = options["useRir"] == "true"
     val invalidNumber = gymString(R.string.entry_number_required)
@@ -125,6 +128,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
     fun back() {
         if (saving) return
         when {
+            confirmSave -> confirmSave = false
             picker -> picker = false
             field != null -> field = null
             draft != initial -> discard = true
@@ -132,18 +136,27 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
         }
     }
     val latestBack by rememberUpdatedState(::back)
-    if (id == null) BackHandler(onBack = latestBack)
     val value = draft
     val keypadField = field?.let { KeypadField(it.set, it.weight) }
     val keypadIndex = value?.exercises?.indexOfFirst { it.row.id == field?.exercise } ?: -1
     val keypadViewport = rememberKeypadViewport(listState, keypadField, keypadIndex + 1)
-    fun save() {
+    fun requestSave() {
         if (saving || draft == null) return
+        completeAll = true
+        confirmSave = true
+    }
+    fun save() {
+        val current = draft ?: return
+        if (saving || !confirmSave) return
+        val markComplete = completeAll
         saving = true
+        confirmSave = false
         field = null
         scope.launch {
-            try { onSaved(saveHistory(db, requireNotNull(draft))) }
-            catch (e: Exception) { problem = e.userMessage() }
+            try {
+                val saved = if (markComplete) current.withValidSetsCompleted() else current
+                onSaved(saveHistory(db, saved), saved.date)
+            } catch (e: Exception) { problem = e.userMessage() }
             finally { saving = false }
         }
     }
@@ -168,20 +181,30 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
         if (picker) {
             BackHandler { picker = false }
             ExercisePicker(db, onBack = { picker = false }, single = replace != null, onAdd = { ids ->
-                scope.launch {
-                    try {
-                        var working = requireNotNull(draft)
-                        for (exerciseId in ids) {
-                            val exercise = requireNotNull(db.dao().exercise(exerciseId)?.takeIf { it.deletedAt == null })
-                            working = working.add(exercise, replace)
-                        }
-                        draft = working
-                        picker = false
-                    } catch (e: Exception) { problem = e.userMessage() }
+                if (!adding) {
+                    adding = true
+                    val replaceId = replace
+                    scope.launch {
+                        try {
+                            var working = requireNotNull(draft)
+                            for (exerciseId in ids) {
+                                val exercise = requireNotNull(db.dao().exercise(exerciseId)?.takeIf { it.deletedAt == null })
+                                val recent = if (replaceId == null) {
+                                    training.recentSetGroups(exercise.id, exercise.weightMode, includeIncomplete = true)
+                                        .firstOrNull { it.date <= working.date && it.workoutId != id }?.sets.orEmpty()
+                                } else emptyList()
+                                working = working.add(exercise, replaceId, recent)
+                            }
+                            if (picker) {
+                                draft = working
+                                picker = false
+                            }
+                        } catch (e: Exception) { problem = e.userMessage() }
+                        finally { adding = false }
+                    }
                 }
             })
         } else Column(Modifier.fillMaxSize().background(d.background)) {
-            val finish = gymString(if (id == null) R.string.save else R.string.history_finish_edit)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(value?.row?.title ?: gymString(R.string.history_edit_workout), Modifier.weight(1f, fill = false),
@@ -191,7 +214,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                         EntryMark("pencil", d.muted, Modifier.size(21.dp).semantics { contentDescription = renameLabel })
                     }
                 }
-                Button(onClick = ::save, enabled = value != null && !saving,
+                Button(onClick = ::requestSave, enabled = value != null && !saving,
                     colors = ButtonDefaults.buttonColors(containerColor = d.accent, contentColor = Color.Black)) {
                     Text(finish)
                 }
@@ -200,9 +223,9 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                 if (problem == null) CircularProgressIndicator(Modifier.padding(16.dp))
             } else {
                 LazyColumn(Modifier.weight(1f).then(keypadViewport.measure()), state = listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             HistoryTimeValue(value.date, gymString(R.string.date), CompletionGlyph.Calendar,
                                 !saving, Modifier.weight(1.5f)) { editingTime = "date" }
@@ -211,9 +234,9 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                             HistoryTimeValue("${value.minutes} ${gymString(R.string.minutes)}", gymString(R.string.minutes),
                                 null, !saving, Modifier.weight(.85f)) { editingTime = "duration" }
                         }
-                        RatingRow(value.row.rating, !saving, compact = compact) { draft = value.copy(row = value.row.copy(rating = it)) }
+                        RatingRow(value.row.rating, !saving, compact = true) { draft = value.copy(row = value.row.copy(rating = it)) }
                         OutlinedTextField(value.row.memo, { memo -> draft = value.copy(row = value.row.copy(memo = memo)) },
-                            Modifier.fillMaxWidth(), placeholder = { CompletionMemoHint() }, minLines = if (compact) 1 else 2, maxLines = 5,
+                            Modifier.fillMaxWidth(), placeholder = { CompletionMemoHint() }, minLines = 1, maxLines = 5,
                             shape = RoundedCornerShape(12.dp), enabled = !saving)
                     }
                     items(value.exercises, key = { it.row.id }) { item ->
@@ -242,12 +265,12 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                         }
                         Column(Modifier.fillMaxWidth().animateItem(placementSpec = tween(GymMotion.sets))
                             .animateContentSize(tween(GymMotion.sets)),
-                            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else d.cellGap)) {
+                            verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             HorizontalDivider(color = d.cell)
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 val nameStyle = MaterialTheme.typography.titleMedium
                                 Text("${index + 1}. $movement", Modifier.weight(1f),
-                                    style = if (compact) nameStyle.copy(fontSize = nameStyle.fontSize * 1.125f * fontScale) else nameStyle)
+                                    style = nameStyle.copy(fontSize = nameStyle.fontSize * 1.125f * fontScale))
                                 IconButton(enabled = !saving, onClick = {
                                     if (field?.exercise == item.row.id) field = null
                                     draft = draft?.let { it.copy(exercises = it.exercises.filterNot { exercise -> exercise.row.id == item.row.id }) }
@@ -282,7 +305,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                                     Box(Modifier.weight(weight), contentAlignment = Alignment.Center) {
                                         val labelStyle = MaterialTheme.typography.labelMedium
                                         Text(label, color = d.muted, style = labelStyle,
-                                            fontSize = labelStyle.fontSize * if (compact) 1.15f else 1f)
+                                            fontSize = labelStyle.fontSize * 1.15f)
                                     }
                                 }
                                 Spacer(Modifier.width(d.menuWidth))
@@ -292,7 +315,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                                 val reps = load.copy(weight = false)
                                 fun focus(next: HistoryField) { field = next; selectAll = true }
                                 Column(Modifier.fillMaxWidth().background(d.background),
-                                    verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else d.cellGap)) {
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(setGap)) {
                                         SetCell(if (set.row.type == "일반") (n + 1).toString() else optionLabel(set.row.type),
@@ -312,7 +335,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                                         }
                                         val menuLabel = gymString(R.string.set_menu_description, n + 1)
                                         IconButton(onClick = { editingSet = Triple(item.row.id, set.row.id, "menu") },
-                                            modifier = Modifier.width(d.menuWidth).then(if (compact) Modifier.height(44.dp) else Modifier), enabled = !saving) {
+                                            modifier = Modifier.width(d.menuWidth).height(44.dp), enabled = !saving) {
                                             EntryMark("more", d.muted, Modifier.size(d.setMenuIcon)
                                                 .semantics { contentDescription = menuLabel })
                                         }
@@ -329,7 +352,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                             } }
                             Row(Modifier.fillMaxWidth()) {
                                 EntryAction(gymString(R.string.more_sets).trimStart('＋', '+', ' '), "plus", d.accent, !saving, {
-                                    updateSets(item.sets + newSet(item.row.id, unit).let { it.copy(row = it.row.copy(done = false)) })
+                                    updateSets(item.sets + newSet(item.row.id, unit, item.sets.lastOrNull(), item.sets.size))
                                 }, Modifier.weight(1f), fontSize = d.actionText * fontScale)
                                 EntryAction(gymString(R.string.history_remove_set), "minus", d.yellow, !saving && item.sets.isNotEmpty(), {
                                     if (field?.set == item.sets.last().row.id) field = null
@@ -369,28 +392,28 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    EntryAction(gymString(R.string.add_exercises).removePrefix("＋ "), "plus", Color(0xFF32C979), !saving, {
+                    EntryAction(gymString(R.string.add_exercises).removePrefix("＋ "), "plus", Color(0xFF32C979), !saving && !adding, {
                         field = null
                         replace = null
                         picker = true
                     }, Modifier.weight(1f), fontSize = d.actionText * fontScale)
-                    if (!compact) TextButton(onClick = ::save, enabled = !saving, modifier = Modifier.weight(1f)) {
-                        WorkoutActionIcon("flag", Color.White, Modifier.size(20.dp))
+                    TextButton(onClick = ::requestSave, enabled = !saving, modifier = Modifier.weight(1f)) {
+                        WorkoutActionIcon("flag", d.accent, Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(finish, color = Color.White)
+                        Text(finish, color = d.accent)
                     }
                 }
             }
         }
     }
-    if (id == null) panel() else ModalBottomSheet(
+    ModalBottomSheet(
         onDismissRequest = latestBack,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
             confirmValueChange = { target ->
                 if (target != SheetValue.Hidden) true
                 else when {
-                    saving -> false
+                    saving || confirmSave -> false
                     picker -> { picker = false; false }
                     field != null -> { field = null; false }
                     draft != initial -> { discard = true; false }
@@ -480,6 +503,27 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
             }
         }
     }
+    if (confirmSave) AlertDialog(
+        onDismissRequest = { confirmSave = false },
+        icon = { EntryMark("pencil", d.yellow, Modifier.size(24.dp)) },
+        title = { Text(finish) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(gymString(R.string.history_confirm_save))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val label = gymString(R.string.history_complete_all_sets)
+                    Text(label, Modifier.weight(1f))
+                    Switch(checked = completeAll, onCheckedChange = { completeAll = it },
+                        modifier = Modifier.semantics { contentDescription = label },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = d.accent))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirmSave = false }) { Text(gymString(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = ::save) { Text(gymString(R.string.confirm), color = d.accent) } },
+        containerColor = d.background, titleContentColor = d.text, textContentColor = d.text,
+        shape = RoundedCornerShape(d.cellCorner),
+    )
     if (discard) HistoryConfirm("변경 취소", "저장하지 않은 편집을 폐기할까요?", "폐기", { discard = false }, onBack)
     HistoryError(problem) { problem = null }
 }
