@@ -241,7 +241,7 @@ private fun WeeklySection(
         }, day to d.text, quantity(abs(diff)) to if (diff < 0) d.red else d.green)
         GraphMotion(graph) { WeeklyPlot(it, labels, ::quantity) }
         ChartLegend(listOf(gymString(R.string.stats_this_week_legend) to d.lime,
-            gymString(R.string.stats_last_week_legend) to d.orange))
+            gymString(R.string.stats_last_week_legend) to d.previousWeekOrange))
     }
 }
 

@@ -40,6 +40,8 @@ internal object StatsDesign {
     const val fatigueLookbackHours = 168L
     val lineWidth = 3.dp
     val plotInset = 10.dp
+    val trendInset = 2.dp
+    val trendOutset = 12.dp
     val barsAxis = 35.dp
     val deltaBar = 21.dp
     val trendBar = 15.dp
@@ -60,6 +62,7 @@ internal object StatsDesign {
     val red = Color(0xFFF04B4B)
     val yellow = Color(0xFFF5CC57)
     val orange = Color(0xFFF28C35)
+    val previousWeekOrange = orange.copy(alpha = .4f)
     val blue = Color(0xFF55A9F5)
     val tooltip = Color(0xFF334651)
 

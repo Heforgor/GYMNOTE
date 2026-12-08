@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,11 +67,17 @@ private data class Plot(val width: Dp, val height: Dp, val left: Dp, val right: 
 
 @Composable
 private fun StatsPlot(
-    ratio: Float, left: Dp = d.plotInset, content: @Composable BoxScope.(Plot) -> Unit,
+    ratio: Float, left: Dp = d.plotInset, wide: Boolean = false, content: @Composable BoxScope.(Plot) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val height = (this.maxWidth * ratio).coerceIn(d.minChart, d.maxChart) + d.axisFooter
-        val plot = Plot(maxWidth, height, left)
+    val room = if (wide) d.trendOutset else 0.dp
+    val modifier = if (wide) Modifier.layout { measurable, constraints ->
+        val extra = room.roundToPx()
+        val chart = measurable.measure(constraints.offset(horizontal = extra * 2))
+        layout(chart.width - extra * 2, chart.height) { chart.placeRelative(-extra, 0) }
+    } else Modifier
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val height = ((this.maxWidth - room * 2) * ratio).coerceIn(d.minChart, d.maxChart) + d.axisFooter
+        val plot = if (wide) Plot(maxWidth, height, d.trendInset, d.trendInset) else Plot(maxWidth, height, left)
         Box(Modifier.fillMaxWidth().height(height)) { content(plot) }
     }
 }
@@ -211,11 +219,11 @@ internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Dou
     val select by rememberUpdatedState<(Int) -> Unit> { selected = it }
     val onSelect = remember { { index: Int -> select(index) } }
     val ceiling = maxOf(1.0, data.current.lastOrNull() ?: 0.0, data.previous.lastOrNull() ?: 0.0) * 1.06
-    val currentValue = data.current.getOrNull(selected)?.takeIf { selected in data.currentRecordedDays }
+    val currentValue = data.current.getOrNull(selected)
     val previousValue = data.previous.getOrNull(selected)
-    StatsPlot(d.chartRatio) { plot ->
+    StatsPlot(d.chartRatio, wide = true) { plot ->
         Canvas(Modifier.matchParentSize().weeklyTouch(plot.left, plot.right, onSelect)) {
-            val seriesToDraw = listOf(data.previous to d.orange) +
+            val seriesToDraw = listOf(data.previous to d.previousWeekOrange) +
                 listOfNotNull((data.current to d.lime).takeIf { data.currentRecordedDays.isNotEmpty() })
             seriesToDraw.forEach { (series, color) ->
                 if (series.isNotEmpty()) {
@@ -226,9 +234,11 @@ internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Dou
                 val x = plot.x(selected, 7, true).toPx()
                 val actual = currentValue?.let { plot.y(it, ceiling).toPx() }
                 val prior = plot.y(previousValue, ceiling).toPx()
-                drawLine(d.muted, Offset(x, minOf(actual ?: prior, prior)), Offset(x, plot.baseline.toPx()), d.lineWidth.toPx() / 2)
-                drawCircle(d.orange, d.point.toPx() * 1.28f, Offset(x, prior))
-                if (actual != null) drawCircle(d.lime, d.point.toPx(), Offset(x, actual))
+                val baseline = plot.baseline.toPx()
+                drawLine(d.previousWeekOrange, Offset(x, prior), Offset(x, baseline), d.lineWidth.toPx() * 1.2f)
+                if (actual != null) drawLine(d.lime, Offset(x, actual), Offset(x, baseline), d.lineWidth.toPx() * .8f)
+                drawCircle(d.previousWeekOrange, d.point.toPx() * 1.65f, Offset(x, prior))
+                if (actual != null) drawCircle(d.lime, d.point.toPx() * 1.3f, Offset(x, actual))
             }
         }
         labels.forEachIndexed { index, label ->
@@ -240,7 +250,7 @@ internal fun WeeklyPlot(data: WeeklyGrowth, labels: List<String>, quantity: (Dou
             val x = plot.x(selected, 7, true)
             val y = plot.y(maxOf(currentValue ?: 0.0, previousValue), ceiling)
             Box(Modifier.align(Alignment.TopStart)) {
-                ChartTooltip(plot, x, y, listOf(quantity(currentValue ?: 0.0) to d.lime, quantity(previousValue) to d.orange))
+                ChartTooltip(plot, x, y, listOf((currentValue?.let(quantity) ?: "—") to d.lime, quantity(previousValue) to d.orange))
             }
         }
     }
@@ -254,7 +264,7 @@ internal fun PeriodPlot(
     val select = remember(periods) { { index: Int -> selected = if (index == selected) -1 else index } }
     val average = periods.map { it.value }.average()
     val ceiling = (periods.maxOfOrNull { it.value } ?: 0.0).coerceAtLeast(1.0) * 1.06
-    StatsPlot(d.periodRatio) { plot ->
+    StatsPlot(d.periodRatio, wide = true) { plot ->
         val heights = periods.map { animateFloatAsState((it.value / ceiling).toFloat(), tween(GymMotion.graph), label = "Period volume") }
         val averageFraction by animateFloatAsState((average / ceiling).toFloat(), tween(GymMotion.graph), label = "Average volume")
         val averageY = plot.y(averageFraction.toDouble(), 1.0)

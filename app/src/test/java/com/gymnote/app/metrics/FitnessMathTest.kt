@@ -7,6 +7,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FitnessMathTest {
+    @Test fun weeklyGrowthCarriesVolumeAcrossRestDaysAndStopsAtToday() {
+        val now = ZonedDateTime.parse("2026-12-08T12:00:00+09:00")
+        fun record(daysAgo: Long, volume: Long): StatsRecord {
+            val day = now.toLocalDate().minusDays(daysAgo)
+            val workout = com.gymnote.app.data.Workout(title = "운동", date = day.toString())
+            val item = com.gymnote.app.data.WorkoutExercise(workoutId = workout.id, exerciseId = "test", nameKo = "운동")
+            val set = com.gymnote.app.data.WorkoutSet(instanceId = item.id, weightMg = volume * 1_000_000, reps = 1)
+            return StatsRecord(Lift(workout, item, set), day, null, setOf(StatsMuscle.Back))
+        }
+
+        val growth = weeklyGrowth(listOf(record(2, 2180), record(9, 1500), record(4, 500)), now, StatsMetric.Volume, null)
+        assertEquals(listOf(2180.0, 2180.0, 2180.0), growth.current)
+        assertNull(growth.current.getOrNull(3))
+        assertEquals(listOf(1500.0, 1500.0, 1500.0, 1500.0, 1500.0, 2000.0, 2000.0), growth.previous)
+    }
+
     @Test fun weeklyMuscleComparisonUsesTheEntirePreviousWeek() {
         val now = ZonedDateTime.parse("2026-12-07T12:00:00+09:00")
         fun record(part: StatsMuscle, daysAgo: Long, kg: Long, hour: Int = 9): StatsRecord {
