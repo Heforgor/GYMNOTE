@@ -4,7 +4,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.gymnote.app.ui.GymMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -149,6 +153,36 @@ internal fun ChangePlot(values: List<MuscleVolumeComparison>, labels: List<Strin
             PlotTick(label, x, plot.y(tops[index], ceiling) - d.chartTop, band,
                 if (change < 0) d.red else d.green, font = d.axisTick)
             PlotTick(labels[index], x, plot.baseline + d.contentGap, band)
+        }
+    }
+}
+
+@Composable
+internal fun MuscleSetPlot(values: List<Double>, labels: List<String>, format: @Composable (Double) -> String) {
+    val highest = values.maxOrNull()?.takeIf { it > 0.0 } ?: 1.0
+    val shape = RoundedCornerShape(7.dp)
+    val quantities = values.map { format(it) }
+    val textStyle = androidx.compose.material3.MaterialTheme.typography.bodyLarge.copy(
+        fontSize = (d.body.value + 1).sp, fontWeight = FontWeight.Medium)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun columnWidth(text: List<String>): Dp = with(density) {
+        text.maxOf { measurer.measure(it, style = textStyle, maxLines = 1).size.width }.toDp()
+    }
+    val labelWidth = columnWidth(labels)
+    val quantityWidth = columnWidth(quantities)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        values.forEachIndexed { index, value ->
+            val fraction by animateFloatAsState((value / highest).toFloat(), tween(GymMotion.graph), label = "Muscle sets")
+            Row(Modifier.fillMaxWidth().heightIn(min = 29.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(labels[index], Modifier.width(labelWidth), color = d.text, style = textStyle, maxLines = 1)
+                Box(Modifier.weight(1f).height(21.dp).clip(shape).background(Color(0xFF2D2D2D))) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(shape).background(d.lime))
+                }
+                Text(quantities[index], Modifier.width(quantityWidth), color = d.text, style = textStyle,
+                    textAlign = TextAlign.End, maxLines = 1)
+            }
         }
     }
 }

@@ -5,6 +5,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
 import android.os.Build
+import android.provider.OpenableColumns
+import androidx.room.withTransaction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,6 +47,8 @@ import com.gymnote.app.data.Setting
 import com.gymnote.app.training.Confirm
 import com.gymnote.app.training.EditText
 import com.gymnote.app.metrics.DetailChoices
+import com.gymnote.app.metrics.SimpleChoiceRows
+import com.gymnote.app.training.EntryOptionSheet
 import com.gymnote.app.training.rememberWrite
 import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.CancellationException
@@ -66,7 +72,7 @@ internal fun VoiceScreen(db: GymDatabase) {
     val options = LocalOptions.current
     val write = rememberWrite()
     val dao = db.dao()
-    val voices = options.filterKeys { it.startsWith("voice:") }.mapKeys { it.key.removePrefix("voice:") }.filterValues { it.isNotBlank() }
+    val voices = remember(options) { registeredVoices(options) }
     var chooser by rememberSaveable { mutableStateOf("") }
     var text by rememberSaveable { mutableStateOf(false) }
     var delete by remember { mutableStateOf<String?>(null) }
@@ -95,13 +101,18 @@ internal fun VoiceScreen(db: GymDatabase) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) start() }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) write {
-            val path = withContext(Dispatchers.IO) {
+            val (path, name) = withContext(Dispatchers.IO) {
                 val extension = when (context.contentResolver.getType(uri)) {
                     "audio/mpeg", "audio/mp3" -> "mp3"
                     "audio/wav", "audio/x-wav", "audio/wave" -> "wav"
                     "audio/mp4", "audio/x-m4a" -> "m4a"
                     else -> error("MP3, WAV, M4A 파일을 선택하세요.")
                 }
+                val name = runCatching {
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    }
+                }.getOrNull()?.trim()?.takeIf { it.isNotBlank() } ?: "가져온 음성"
                 val destination = voiceFile(context, extension)
                 try {
                     requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
@@ -118,10 +129,17 @@ internal fun VoiceScreen(db: GymDatabase) {
                             require(bytes > 0) { "빈 음성 파일입니다." }
                         }
                     }
-                    destination.name
+                    destination.name to name
                 } catch (e: Exception) { destination.delete(); throw e }
             }
-            dao.save(Setting("voice:$path", "가져온 음성"))
+            try {
+                dao.save(Setting("voice:$path", name))
+            } catch (failure: Exception) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                    RestAudio.asset(context, path)?.delete()
+                }
+                throw failure
+            }
         }
     }
     val liveRecorder by rememberUpdatedState(recorder)
@@ -137,7 +155,7 @@ internal fun VoiceScreen(db: GymDatabase) {
         "silent" to gymString(R.string.count_voice_silent),
     )
     val storedAlarm = options["endVoice"]
-    val alarm = RestAudio.endOption(storedAlarm)
+    val alarm = registeredEndOption(storedAlarm, voices[storedAlarm])
     LaunchedEffect(storedAlarm) {
         if (storedAlarm in listOf("beep", "bell", "whistle", "spoken")) dao.save(Setting("endVoice", alarm))
     }
@@ -178,7 +196,7 @@ internal fun VoiceScreen(db: GymDatabase) {
     }
     MenuPage {
         MenuCard(icon = "bell") {
-            PrefAction(gymString(R.string.end_sound), soundOptions.getValue(alarm)) { chooser = "endVoice" }
+            PrefAction(gymString(R.string.end_sound), voices[alarm] ?: soundOptions.getValue(alarm)) { chooser = "endVoice" }
             PrefAction(gymString(R.string.countdown), countdownLabels[countdown.ordinal]) { chooser = "countVoice" }
             AnimatedVisibility(deep) {
                 DeepStartChoices(deepStart) { seconds ->
@@ -232,14 +250,34 @@ internal fun VoiceScreen(db: GymDatabase) {
             }
         }
     }
-    val entries = soundOptions.entries.toList()
-    DetailChoices(gymString(R.string.end_sound), entries.map { it.value },
-        entries.indexOfFirst { it.key == alarm }, close = { chooser = "" },
-        highlightSelectedLabel = true, visible = chooser == "endVoice") { index ->
-        val value = entries[index].key
+    fun selectAlarm(value: String) {
         chooser = ""
-        write { dao.save(Setting("endVoice", value)) }
+        write {
+            db.withTransaction {
+                if (!isVoiceAssetName(value) || !dao.setting("voice:$value").isNullOrBlank()) {
+                    dao.save(Setting("endVoice", value))
+                }
+            }
+        }
         preview(value)
+    }
+    val choosingAlarm = chooser == "endVoice"
+    EntryOptionSheet(gymString(R.string.end_sound), { chooser = "" }, visible = choosingAlarm) {
+        val builtIns = soundOptions.keys.toList()
+        SimpleChoiceRows(soundOptions.values.toList(), builtIns.indexOf(alarm), highlightSelectedLabel = true,
+            visible = choosingAlarm) { selectAlarm(builtIns[it]) }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Text(gymString(R.string.voice), Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        val files = voices.keys.toList()
+        SimpleChoiceRows(voices.values.toList(), files.indexOf(alarm), highlightSelectedLabel = true,
+            visible = choosingAlarm, trailing = { index ->
+                val label = gymString(R.string.delete_audio)
+                IconButton(onClick = { delete = files[index] }, enabled = choosingAlarm) {
+                    MenuIcon("trash", MaterialTheme.colorScheme.onSurfaceVariant,
+                        Modifier.size(18.dp).semantics { contentDescription = label })
+                }
+            }) { selectAlarm(files[it]) }
     }
     DetailChoices(gymString(R.string.countdown), countdownLabels, countdown.ordinal,
         close = { chooser = "" }, highlightSelectedLabel = true, visible = chooser == "countVoice") { index ->
@@ -264,13 +302,20 @@ internal fun VoiceScreen(db: GymDatabase) {
     } }
     delete?.let { file -> Confirm(gymString(R.string.delete_audio), "선택한 음성을 삭제하시겠습니까?", { delete = null }, {
         write {
-            dao.save(Setting("voice:$file", ""))
-            if (storedAlarm == file) dao.save(Setting("endVoice", "classic"))
-            withContext(Dispatchers.IO) { RestAudio.asset(context, file)?.delete() }
+            db.withTransaction {
+                dao.deleteVoiceSetting("voice:$file")
+                if (dao.setting("endVoice") == file) dao.save(Setting("endVoice", "classic"))
+            }
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { RestAudio.asset(context, file)?.delete() }
             delete = null
         }
     }, "삭제") }
 }
+
+internal fun registeredVoices(options: Map<String, String>): Map<String, String> = options.mapNotNull { (key, value) ->
+    val file = key.removePrefix("voice:")
+    if (file != key && isVoiceAssetName(file) && value.isNotBlank()) file to value else null
+}.toMap()
 
 @Composable
 private fun DeepStartChoices(current: Int, select: (Int) -> Unit) {

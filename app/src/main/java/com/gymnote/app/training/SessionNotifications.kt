@@ -30,6 +30,8 @@ import com.gymnote.app.data.restBudget
 import com.gymnote.app.data.restReady
 import com.gymnote.app.data.restRemaining
 import com.gymnote.app.preferences.RestAudio
+import com.gymnote.app.preferences.isVoiceAssetName
+import com.gymnote.app.preferences.registeredEndOption
 import com.gymnote.app.preferences.CountdownVoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -168,7 +170,9 @@ internal object SessionNotifications {
             if (dao.setting("timerVibration") != "false" &&
                 notifications(context).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
             ) vibrateEnd(context)
-            val option = if (dao.setting("timerEndSound") != "false") RestAudio.endOption(dao.setting("endVoice")) else "silent"
+            val selected = dao.setting("endVoice")
+            val registered = selected?.takeIf(::isVoiceAssetName)?.let { dao.setting("voice:$it") }
+            val option = if (dao.setting("timerEndSound") != "false") registeredEndOption(selected, registered) else "silent"
             val volume = dao.setting("voiceVolume")?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
             val duck = dao.setting("duckAudio") != "false"
             if (deep) coroutineScope {

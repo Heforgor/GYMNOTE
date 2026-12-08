@@ -7,6 +7,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FitnessMathTest {
+    @Test fun muscleSetsCountOnlyPrimaryMusclesOncePerGroup() {
+        val now = ZonedDateTime.parse("2026-12-08T12:00:00+09:00")
+        val current = com.gymnote.app.data.Workout(title = "운동", status = "FINISHED", date = "2026-12-08")
+        val earlier = current.copy(id = "earlier", date = "2026-12-03")
+        val item = com.gymnote.app.data.WorkoutExercise(workoutId = current.id, exerciseId = "press", nameKo = "운동",
+            primaryMuscle = "가슴, 가슴 상부, 등", secondaryMuscle = "가슴, 삼두, 이두")
+        val oldItem = item.copy(id = "old-item", workoutId = earlier.id)
+        val set = com.gymnote.app.data.WorkoutSet(instanceId = item.id, weightMg = 50_000_000, reps = 10, done = true)
+        val rows = lifts(listOf(current, earlier), listOf(item, oldItem), listOf(
+            set, set, set.copy(id = "warm-up", type = "웜업"), set.copy(id = "incomplete", done = false),
+            set.copy(id = "invalid", reps = null), set.copy(id = "previous-week", instanceId = oldItem.id),
+        ), warmup = false, drop = true)
+        val records = statsRecords(rows, now, includeSecondary = false)
+        val weekly = muscleSetTotals(records, now, monthly = false)
+        assertEquals(1, weekly.completed)
+        assertEquals(1.0, weekly.byPart[StatsMuscle.Chest.ordinal], 0.0)
+        assertEquals(0.0, weekly.byPart[StatsMuscle.Arms.ordinal], 0.0)
+        assertEquals(1.0, weekly.byPart[StatsMuscle.Back.ordinal], 0.0)
+        assertEquals(0.0, weekly.byPart[StatsMuscle.Legs.ordinal], 0.0)
+        val monthly = muscleSetTotals(records, now, monthly = true)
+        assertEquals(2, monthly.completed)
+        assertEquals(0.0, monthly.byPart[StatsMuscle.Arms.ordinal], 0.0)
+        assertEquals(2.0, monthly.byPart[StatsMuscle.Chest.ordinal], 0.0)
+    }
+
     @Test fun weeklyGrowthCarriesVolumeAcrossRestDaysAndStopsAtToday() {
         val now = ZonedDateTime.parse("2026-12-08T12:00:00+09:00")
         fun record(daysAgo: Long, volume: Long): StatsRecord {

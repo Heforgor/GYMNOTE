@@ -5,6 +5,19 @@ import org.junit.Test
 
 class WorkoutTimingTest {
     @Test
+    fun timerAdjustmentProvidesThePersistedExerciseDefault() {
+        val item = WorkoutExercise(workoutId = "w", exerciseId = "e", nameKo = "운동", restSeconds = 60)
+        assertEquals(90, restDurationSeconds(adjustedRestDuration(null, 60_000, 30_000)))
+        assertEquals(80, restDurationSeconds(adjustedRestDuration(49_500, 60_000, 30_000)))
+        assertEquals(0, restDurationSeconds(adjustedRestDuration(10_000, 60_000, -30_000)))
+        assertEquals(600, restDurationSeconds(adjustedRestDuration(null, 590_000, 30_000)))
+        assertEquals(90, item.configuredRestSeconds("90"))
+        assertEquals(0, item.configuredRestSeconds("0"))
+        assertEquals(null, item.configuredRestSeconds("default"))
+        assertEquals(60, item.configuredRestSeconds(null))
+    }
+
+    @Test
     fun runningTimeResistsWallClockChanges() {
         val workout = Workout(title = "운동", status = "ACTIVE", elapsedMs = 15_000,
             activeSince = 50_000, activeMonotonicMs = 10_000)

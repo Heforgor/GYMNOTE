@@ -2,6 +2,7 @@ package com.gymnote.app.training
 
 import com.gymnote.app.ui.displayMuscles
 import com.gymnote.app.ui.displayName
+import com.gymnote.app.ui.popupBackground
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import com.gymnote.app.ui.ScreenMotion
@@ -17,6 +18,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.gymnote.app.ui.pressScale
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import com.gymnote.app.metrics.DetailChoices
 import com.gymnote.app.metrics.rememberWorkoutEnergyEstimator
 import com.gymnote.app.metrics.workoutEnergyLabel
@@ -114,7 +120,9 @@ fun TrainingScreen(
     var stopRequest by remember { mutableStateOf<WorkoutStopRequest?>(null) }
     var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
     var changes by remember { mutableStateOf(emptyList<RoutineChange>()) }
-    var prBanner by remember { mutableStateOf<String?>(null) }
+    var prBanner by remember { mutableStateOf<PersonalRecordNotice?>(null) }
+    var prVisible by remember { mutableStateOf(false) }
+    var prRevision by remember { mutableIntStateOf(0) }
     var choosePlace by remember { mutableStateOf(false) }
     val selected = workouts.find { it.id == workoutId }
     val routine = routines.find { it.id == routineMenuId }
@@ -206,18 +214,30 @@ fun TrainingScreen(
         page = "sets"
         write { edits.changeWorkout(row.workoutId) { it.copy(activeInstanceId = row.id) } }
     }
-    LaunchedEffect(prBanner) {
-        if (prBanner != null) {
-            delay(3500)
-            prBanner = null
+    var restDialogOwnsPrOverlay by remember { mutableStateOf(false) }
+    val prProgress = remember(prRevision) { mutableFloatStateOf(1f) }
+    LaunchedEffect(prRevision, prVisible) {
+        if (prVisible) {
+            val start = withFrameNanos { it }
+            while (prProgress.floatValue > 0f) {
+                withFrameNanos { frame ->
+                    prProgress.floatValue = (1f - (frame - start) / 5_000_000_000f).coerceAtLeast(0f)
+                }
+            }
+            prVisible = false
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        prBanner?.let {
-            Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(9.dp),
-                color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodySmall)
+    val prOverlay: @Composable (Modifier) -> Unit = { modifier ->
+        AnimatedVisibility(prVisible && (page == "sets" || page == "overview"),
+            modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            enter = slideInVertically(tween(200)) { -it / 2 } + fadeIn(tween(200)),
+            exit = slideOutVertically(tween(160)) { -it / 2 } + fadeOut(tween(160)),
+        ) {
+            prBanner?.let { notice -> PersonalRecordCard(notice, prProgress, prRevision) { prVisible = false } }
         }
-        ScreenMotion(page, Modifier.weight(1f).fillMaxWidth(),
+    }
+    Box(Modifier.fillMaxSize()) {
+        ScreenMotion(page, Modifier.fillMaxSize(),
             direction = { old, new -> if (new == "home" || (new == "overview" && old != "home")) -1 else 1 },
         ) { screen ->
             when (screen) {
@@ -317,7 +337,9 @@ fun TrainingScreen(
                                 sessionItems.getOrNull(sessionItems.indexOfFirst { it.id == current.id } - 1)?.let(::selectItem)
                             },
                             selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
-                            notifyPr = { prBanner = it },
+                            notifyPr = { prBanner = it; prRevision++; prVisible = true },
+                            prOverlay = prOverlay,
+                            onRestDialogVisible = { restDialogOwnsPrOverlay = it },
                             add = { returnPage = "sets"; page = "pick-overview" },
                             replace = { replacingId = current.id; returnPage = "sets"; page = "replace-exercise" },
                             stop = { stopRequest = WorkoutStopRequest(selected.id) },
@@ -337,6 +359,10 @@ fun TrainingScreen(
                 "result" -> workoutId?.let { WorkoutResultScreen(db, it, ::back, onEnterWeight) }
             }
         }
+        if (!restDialogOwnsPrOverlay) prOverlay(Modifier.align(Alignment.TopCenter).zIndex(1f))
+    }
+    LaunchedEffect(page) {
+        if (page != "sets" && page != "overview") prVisible = false
     }
 
     if (homeMenu) AddRoutineSheet(
@@ -527,7 +553,7 @@ private fun HomeScreen(
                         .semantics { contentDescription = label })
                 }
                 DropdownMenu(expanded = showListMenu, onDismissRequest = { showListMenu = false },
-                    containerColor = Color(0xFF202020)) {
+                    containerColor = popupBackground(Color(0xFF202020))) {
                     DropdownMenuItem(text = { Text(gymString(R.string.routine_order_edit), color = Color.White) },
                         onClick = { showListMenu = false; editOrder = true })
                     DropdownMenuItem(text = { Text(gymString(R.string.home_optional_widgets), color = Color.White) },

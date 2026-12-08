@@ -24,6 +24,12 @@ import java.io.File
 
 val LocalOptions = compositionLocalOf<Map<String, String>> { emptyMap() }
 
+private val deepCharcoalPopup = Color(0xFF191B1A)
+
+@Composable
+internal fun popupBackground(lightColor: Color): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < .5f) deepCharcoalPopup else lightColor
+
 // IDE에서 관리하는 텍스트 에셋을 한 번만 TTF로 복원하고 오프라인에서 재사용한다.
 @Synchronized
 private fun packagedJua(context: Context): FontFamily? = runCatching {
@@ -104,7 +110,7 @@ fun GymTheme(options: Map<String, String>, content: @Composable () -> Unit) {
     val ink = if (primary.luminance() > .18f) Color.Black else Color.White
     val scheme = if (dark) darkColorScheme(primary = primary, onPrimary = ink, secondary = primary,
         background = Color(0xff121212), surface = Color(0xff121212), surfaceContainer = Color(0xff202020),
-        surfaceContainerLow = Color(0xff191919), surfaceContainerHigh = Color(0xff252525),
+        surfaceContainerLow = Color(0xff191919), surfaceContainerHigh = deepCharcoalPopup,
         surfaceContainerHighest = Color(0xff303030), surfaceTint = Color.Transparent,
         primaryContainer = Color(0xff2b381c), onPrimaryContainer = Color(0xffd9f6b6),
         surfaceVariant = Color(0xff272727), onSurfaceVariant = Color(0xffbbbbbb))

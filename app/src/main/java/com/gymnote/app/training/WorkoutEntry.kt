@@ -90,7 +90,8 @@ internal fun WorkoutEntry(
     workout: Workout, item: WorkoutExercise, allItems: List<WorkoutExercise>, allSets: List<WorkoutSet>,
     repo: GymRepository, edits: TrainingEdits, back: () -> Unit,
     nextExercise: () -> Unit, previous: () -> Unit, selectItem: (String) -> Unit,
-    notifyPr: (String) -> Unit, add: () -> Unit, replace: () -> Unit, stop: () -> Unit,
+    notifyPr: (PersonalRecordNotice) -> Unit, add: () -> Unit, replace: () -> Unit, stop: () -> Unit,
+    prOverlay: @Composable (Modifier) -> Unit, onRestDialogVisible: (Boolean) -> Unit,
     persist: (suspend () -> Unit) -> Unit,
     pendingSetChange: MutableState<PendingSetChange?>,
     openStats: () -> Unit = {},
@@ -142,6 +143,7 @@ internal fun WorkoutEntry(
     var lastRestTrace by remember(workout.id) { mutableStateOf<RestTimerTrace?>(null) }
     val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     val restSeconds = options["restSeconds"]?.toIntOrNull()?.coerceIn(0, 600) ?: 60
+    val exerciseRest = item.configuredRestSeconds(options[exerciseRestKey(item.exerciseId)])
     val restStep = restAdjustment(options["restLiveStep"], 5)
     val editable = workout.status != "PAUSED"
     val isLive = workout.status in listOf("ACTIVE", "PAUSED")
@@ -299,23 +301,16 @@ internal fun WorkoutEntry(
             focus(sets[offset / 2], offset % 2 == 0)
         }
     }
-    suspend fun reportCompletion(moveWithinPair: Boolean = false) {
-        val banners = records.afterCompletion(item).map { record ->
-            val metric = recordResources.getString(when (record.kind) {
-                "weight" -> R.string.record_max_weight
-                "1rm" -> R.string.estimated_1rm
-                "volume" -> R.string.record_volume_per_exercise
-                "dailyVolume" -> R.string.record_volume_per_day
-                else -> R.string.pr_reps_same_weight
-            })
-            val value = if (record.kind.startsWith("reps:"))
-                recordResources.getString(R.string.completed_rep_count, record.value.toInt())
-            else "${displayWeight((record.value * 1_000_000).toLong(), record.unit)} ${record.unit}"
+    suspend fun reportCompletion(completed: List<WorkoutSet>, moveWithinPair: Boolean = false) {
+        records.afterCompletion(item, completed.mapTo(mutableSetOf()) { it.id })?.let { record ->
+            val byWeight = record.kind == "weight"
+            val metric = recordResources.getString(if (byWeight) R.string.record_max_weight else R.string.pr_reps_same_weight)
+            fun format(value: Double) = if (byWeight)
+                "${displayWeight((value * 1_000_000).toLong(), record.unit)} ${record.unit}"
+            else recordResources.getString(R.string.completed_rep_count, value.toInt())
             val name = exerciseName(item.nameKo, item.nameEn, options["language"])
-            recordResources.getString(R.string.personal_record_message,
-                if (record.kind == "dailyVolume") recordResources.getString(R.string.all_exercises) else name, metric, value)
+            notifyPr(PersonalRecordNotice(name, metric, format(record.value), format(record.increase)))
         }
-        if (banners.isNotEmpty()) notifyPr(banners.joinToString("\n"))
         val target = repo.dao.workout(workout.id)?.activeInstanceId
         if (moveWithinPair && item.groupId != null && target != null && current != target &&
             repo.dao.rows(item.id).any { !it.done }) {
@@ -350,7 +345,7 @@ internal fun WorkoutEntry(
             val partner = item.groupId?.let { group ->
                 allItems.filter { it.groupId == group }.takeIf { it.size == 2 }?.firstOrNull { it.id != item.id }
             }
-            setRestDeadline(effectiveRestSeconds(last.restSeconds, item.restSeconds, restSeconds), wall, monotonic,
+            setRestDeadline(effectiveRestSeconds(last.restSeconds, exerciseRest, restSeconds), wall, monotonic,
                 hasNextSet = unfinished.isNotEmpty(),
                 waitingForPartner = unfinished.any { it.instanceId == partner?.id && it.position <= last.position })
         } else null
@@ -414,7 +409,7 @@ internal fun WorkoutEntry(
     }
     val d = WorkoutEntryDesign
     val type = MaterialTheme.typography
-    val configuredRest = effectiveRestSeconds(sets.firstOrNull { !it.done }?.restSeconds, item.restSeconds, restSeconds) * 1_000L
+    val configuredRest = effectiveRestSeconds(sets.firstOrNull { !it.done }?.restSeconds, exerciseRest, restSeconds) * 1_000L
     val timerSet = allSets.firstOrNull { it.id == timerWorkout.timerSetId }
     val timerHasTime = wallDeadline != null || timerWorkout.timerRemainingMs != null
     val completedWithoutRest = displayedChange?.done == true && !timerHasTime
@@ -428,7 +423,9 @@ internal fun WorkoutEntry(
     }
     var timerSettings by rememberSaveable { mutableStateOf(false) }
     val initialSeconds = effectiveRestSeconds(timerSet?.restSeconds,
-        allItems.firstOrNull { it.id == timerSet?.instanceId }?.restSeconds, restSeconds)
+        allItems.firstOrNull { it.id == timerSet?.instanceId }?.let {
+            it.configuredRestSeconds(options[exerciseRestKey(it.exerciseId)])
+        }, restSeconds)
     val initialBudget = if (!timerHasTime || timerSet == null) defaultRest else initialSeconds * 1_000L
     val budget = displayedChange?.rest?.takeIf { it.monotonicMs == monotonicDeadline }?.durationMs
         ?: storedRest ?: initialBudget
@@ -445,7 +442,7 @@ internal fun WorkoutEntry(
     val timerActions = EntryTimerActions(workout.status == "ACTIVE", timerHasTime || workout.status == "ACTIVE",
         pendingChange != null, restStep,
         adjust = { seconds -> write {
-            edits.timer(workout.id, "adjustRest", seconds * 1_000L, boot, defaultRest)
+            edits.adjustExerciseRest(item.id, seconds, boot, defaultRest)
         } },
         playPause = { write {
             val running = wallDeadline != null && (remainingRest(RestClockSample.now()) ?: 0L) > 0
@@ -595,7 +592,7 @@ internal fun WorkoutEntry(
                                     Modifier.weight(d.doneWeight), rpe = row.rpe) {
                                     submitSetChange(listOf(row), !row.done) {
                                         if (fieldId == row.id) closeKeyboard()
-                                        if (!row.done) reportCompletion(moveWithinPair = options["autoNext"] != "false")
+                                        if (!row.done) reportCompletion(listOf(row), moveWithinPair = options["autoNext"] != "false")
                                     }
                                 }
                             } else Spacer(Modifier.weight(d.doneWeight))
@@ -603,7 +600,7 @@ internal fun WorkoutEntry(
                                 EntryMark("more", d.muted, Modifier.size(d.setMenuIcon).semantics { contentDescription = menuLabel })
                             }
                         }
-                        if (details) EntrySetSummary(row, item.restSeconds ?: restSeconds, editable,
+                        if (details) EntrySetSummary(row, exerciseRest ?: restSeconds, editable,
                             edit = { detailSet = row.id to it })
                 }
             }
@@ -621,14 +618,14 @@ internal fun WorkoutEntry(
                     EntryAction(gymString(R.string.entry_complete_sets), "doubleCheck", d.green, canComplete, {
                         submitSetChange(pending, done = true, wholeExercise = true) {
                             closeKeyboard()
-                            reportCompletion()
+                            reportCompletion(pending)
                         }
                     }, Modifier.weight(1f))
                     EntryAction(gymString(R.string.entry_complete_exercise), "check", d.text,
                         pendingChange == null && workout.status == "ACTIVE" && sets.isNotEmpty() && (pending.isEmpty() || canComplete), {
                             if (pending.isNotEmpty()) submitSetChange(pending, done = true, wholeExercise = true) {
                                 closeKeyboard()
-                                reportCompletion()
+                                reportCompletion(pending)
                                 back()
                             } else {
                                 closeKeyboard()
@@ -690,6 +687,7 @@ internal fun WorkoutEntry(
                     }
                 }
                 EntryRecentRecords(recent, unit, workout.status == "ACTIVE") { replaceSets = it }
+                if (isLive) ExerciseVideos(repo.db, item.exerciseId)
                 TextButton(onClick = openStats) {
                     MenuIcon("chart", d.accent, Modifier.size(d.icon))
                     Spacer(Modifier.width(d.cellGap))
@@ -745,7 +743,7 @@ internal fun WorkoutEntry(
         EntryOptionRow("note", gymString(R.string.workout_note)) { showMenu = false; noteOpen = true }
         if (showDemo) EntryOptionRow("play", gymString(R.string.exercise_visual)) { showMenu = false; demoOpen = true }
         EntryOptionRow("timer", gymString(R.string.rest_by_exercise),
-            gymString(R.string.duration_seconds, (item.restSeconds ?: restSeconds).toString())) {
+            gymString(R.string.duration_seconds, (exerciseRest ?: restSeconds).toString())) {
             showMenu = false; detailSet = item.id to "exerciseRest"
         }
         if (workout.status == "ACTIVE" && recent.isNotEmpty()) {
@@ -801,7 +799,7 @@ internal fun WorkoutEntry(
         }, gymString(R.string.replace))
     setMenu?.let { row ->
         EntrySetMenu(item.displayName(), row, row.position + 1, displayWeight(row.weightMg, unit),
-            row.reps?.toString().orEmpty(), unit, options["useRir"] == "true", item.restSeconds ?: restSeconds,
+            row.reps?.toString().orEmpty(), unit, options["useRir"] == "true", exerciseRest ?: restSeconds,
             close = { setMenu = null },
             edit = { mode -> setMenu = null; detailSet = row.id to mode },
             remove = { setMenu = null; remove(row) },
@@ -827,14 +825,15 @@ internal fun WorkoutEntry(
     ExpandedEntryRestTimer(
         expandedTimer && isLive, restDisplay,
         wallDeadline, monotonicDeadline, timerWorkout.timerSetId,
-        item.restSeconds, timerActions, timerTrace, timerSource,
+        exerciseRest, timerActions, timerTrace, timerSource,
+        prOverlay, onRestDialogVisible,
         close = { expandedTimer = false; timerSettings = false },
         settings = { timerSettings = true },
         preset = { seconds ->
             write { edits.setExerciseRest(item.id, seconds ?: 0, restSeconds, boot) }
         }
     )
-    if (timerSettings && expandedTimer && isLive) RestSetting(gymString(R.string.rest_time), item.restSeconds,
+    if (timerSettings && expandedTimer && isLive) RestSetting(gymString(R.string.rest_time), exerciseRest,
         { timerSettings = false }) { value ->
         write {
             edits.setExerciseRest(item.id, value, restSeconds, boot)
@@ -882,9 +881,9 @@ internal fun WorkoutEntry(
     if (tips) EntryLoggingTips { tips = false }
     detailSet?.let { (id, mode) ->
         val row = sets.find { it.id == id }
-        if (mode == "exerciseRest") RestSetting("운동별 휴식 시간", item.restSeconds, { detailSet = null }) { value ->
+        if (mode == "exerciseRest") RestSetting("운동별 휴식 시간", exerciseRest, { detailSet = null }) { value ->
             write { edits.setExerciseRest(item.id, value, restSeconds, boot); detailSet = null }
-        } else if (row != null) SetDetails(row, mode, options["useRir"] == "true", item.restSeconds ?: restSeconds,
+        } else if (row != null) SetDetails(row, mode, options["useRir"] == "true", exerciseRest ?: restSeconds,
             { detailSet = null }) { edit ->
             write {
                 edits.changeSet(id, edit)

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">홈</string>
+    <string name="exercise_youtube">유튜브</string>
+    <string name="exercise_youtube_add">유튜브 영상 추가</string>
+    <string name="exercise_youtube_link">유튜브 영상 링크</string>
+    <string name="exercise_youtube_invalid">유효한 유튜브 영상 링크를 입력하세요.</string>
+    <string name="exercise_youtube_duplicate">이미 등록한 영상입니다.</string>
+    <string name="exercise_youtube_fallback">유튜브 영상 · %1$s</string>
     <string name="history">기록</string>
     <string name="statistics">통계</string>
     <string name="body">신체</string>

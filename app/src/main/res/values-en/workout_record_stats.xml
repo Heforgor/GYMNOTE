@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pr_banner_title">New personal record!</string>
+    <string name="stats_volume_page">Muscle group volume comparison</string>
+    <string name="stats_sets_page">Sets by muscle group</string>
+    <string name="stats_week_set_total">Total sets this week</string>
+    <string name="stats_month_set_total">Total sets this month</string>
+    <string name="stats_set_help_title">Training sets for muscle growth</string>
+    <string name="stats_primary_set_legend">Primary muscles only</string>
+    <string name="stats_set_quantity">%1$s sets</string>
+    <string name="stats_set_help_weekly">Weekly set reference ranges per muscle group</string>
+    <string name="stats_set_range_low">1–9 sets</string>
+    <string name="stats_set_range_mid">10–20 sets</string>
+    <string name="stats_set_range_high">Over 20 sets</string>
+    <string name="stats_set_help_low">Muscle growth is possible at lower volumes</string>
+    <string name="stats_set_help_mid">A general reference range for muscle growth</string>
+    <string name="stats_set_help_high">Consider diminishing returns and accumulated fatigue</string>
+    <string name="stats_set_help_context">Suitable volume varies with intensity, training experience, sleep and recovery.</string>
+    <string name="stats_set_help_method">Counts completed sets for primary muscles only and excludes warm-ups. The ranges are weekly even in the monthly view. Individual muscle groups differ from the broader categories used in the app.</string>
+    <string name="stats_set_help_acsm">ACSM resistance training guidelines (2026)</string>
+    <string name="stats_set_help_pelland">Pelland et al. · Weekly training volume</string>
+</resources>

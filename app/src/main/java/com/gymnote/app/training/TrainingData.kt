@@ -176,9 +176,19 @@ internal class TrainingEdits(private val db: GymDatabase) {
         ))
         dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
+    private suspend fun saveExerciseRest(item: WorkoutExercise, seconds: Int?) {
+        changeExercise(item.id) { it.copy(restSeconds = seconds) }
+        dao.save(Setting(exerciseRestKey(item.exerciseId), seconds?.toString() ?: "default"))
+    }
+
+    suspend fun adjustExerciseRest(itemId: String, delta: Int, boot: Int?, fallbackMs: Long) = db.withTransaction {
+        val item = requireNotNull(dao.instance(itemId))
+        timer(item.workoutId, "adjustRest", delta * 1_000L, boot, fallbackMs, item)
+    }
+
     suspend fun setExerciseRest(itemId: String, seconds: Int?, defaultSeconds: Int, currentBoot: Int?) = db.withTransaction {
         val item = requireNotNull(dao.instance(itemId))
-        changeExercise(itemId) { it.copy(restSeconds = seconds) }
+        saveExerciseRest(item, seconds)
         val workout = requireNotNull(dao.workout(item.workoutId))
         if (workout.status == "ACTIVE") {
             val timerOwner = workout.timerSetId?.let { dao.set(it)?.instanceId }
@@ -190,7 +200,8 @@ internal class TrainingEdits(private val db: GymDatabase) {
     }
 
     suspend fun timer(
-        id: String, operation: String, value: Long = 0, currentBoot: Int? = null, fallbackMs: Long = 0
+        id: String, operation: String, value: Long = 0, currentBoot: Int? = null, fallbackMs: Long = 0,
+        adjustedItem: WorkoutExercise? = null,
     ) = db.withTransaction {
         val w = requireNotNull(dao.workout(id))
         val now = System.currentTimeMillis()
@@ -204,8 +215,9 @@ internal class TrainingEdits(private val db: GymDatabase) {
             }
             "pause" -> w.copy(timerEndsAt = null, timerRemainingMs = left.coerceAtLeast(0), timerMonotonicMs = null)
             "adjustRest" -> {
-                val duration = ((w.restRemaining(now, mono, currentBoot)?.coerceAtLeast(0L) ?: fallbackMs) + value)
-                    .coerceIn(0L, 600_000L)
+                val idleDuration = restBudget(w, dao.setting(REST_BUDGET)) ?: fallbackMs
+                val duration = adjustedRestDuration(w.restRemaining(now, mono, currentBoot), idleDuration, value)
+                if (adjustedItem != null) saveExerciseRest(adjustedItem, restDurationSeconds(duration))
                 if (w.timerEndsAt == null) {
                     if (w.timerRemainingMs == null) {
                         dao.save(Setting(REST_BUDGET, "$id:$duration"))

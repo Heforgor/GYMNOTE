@@ -149,21 +149,19 @@ internal fun RestSetting(title: String, initial: Int?, close: () -> Unit, save: 
                 }
             }
             Step("−$interval", -interval)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                OutlinedTextField(raw, { if (it.length <= 3 && it.all(Char::isDigit)) raw = it },
-                    Modifier.fillMaxWidth(), shape = shape,
-                    textStyle = MaterialTheme.typography.headlineMedium.copy(
-                        color = d.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-                    suffix = { Text(gymString(R.string.seconds), style = MaterialTheme.typography.labelSmall) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = d.cell, unfocusedContainerColor = d.cell,
-                        focusedBorderColor = d.accent, unfocusedBorderColor = d.muted),
-                    singleLine = true, isError = count == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                Text(gymString(R.string.rest_by_exercise), Modifier.padding(top = 4.dp),
-                    color = d.muted, style = MaterialTheme.typography.labelMedium)
-            }
+            OutlinedTextField(raw, { if (it.length <= 3 && it.all(Char::isDigit)) raw = it },
+                Modifier.weight(1f), shape = shape,
+                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                    color = d.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                suffix = { Text(gymString(R.string.seconds), style = MaterialTheme.typography.labelSmall) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = d.cell, unfocusedContainerColor = d.cell,
+                    focusedBorderColor = d.accent, unfocusedBorderColor = d.muted),
+                singleLine = true, isError = count == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             Step("+$interval", interval)
         }
+        Text(gymString(R.string.rest_by_exercise), Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+            color = d.muted, style = MaterialTheme.typography.labelMedium)
         EntryOptionRow("timer", gymString(R.string.use_default_rest)) { save(null) }
         Row(Modifier.fillMaxWidth().padding(end = d.inset), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = close) { Text(gymString(R.string.cancel), color = d.muted) }

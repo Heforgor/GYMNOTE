@@ -297,7 +297,8 @@ class GymRepository(
         val nextRound = pair?.flatMap { part -> dao.rows(part.id).filterNot { it.done }.map { part to it } }
             ?.minWithOrNull(compareBy({ it.second.position }, { it.first.position }))?.first
         val last = rows.last()
-        val seconds = effectiveRestSeconds(last.restSeconds, item.restSeconds, restSeconds)
+        val configured = item.configuredRestSeconds(dao.setting(exerciseRestKey(item.exerciseId)))
+        val seconds = effectiveRestSeconds(last.restSeconds, configured, restSeconds)
         val rest = setRestDeadline(seconds, restStartedAt, restStartedMonotonic,
             hasNextSet = seconds > 0 && !inRound && dao.remainingSets(workout.id) > 0, waitingForPartner = inRound)
         dao.save(Setting(REST_NOTICE_MARKER, ""))

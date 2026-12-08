@@ -7,57 +7,64 @@ import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.metrics.FitnessMath
 
-internal data class LiveRecord(val kind: String, val value: Double, val unit: String)
+internal data class LiveRecord(val kind: String, val value: Double, val unit: String, val increase: Double)
 
 internal class LiveRecords(private val db: GymDatabase) {
-    suspend fun afterCompletion(exercise: WorkoutExercise): List<LiveRecord> = db.withTransaction {
+    suspend fun afterCompletion(exercise: WorkoutExercise, completedIds: Set<String>): LiveRecord? = db.withTransaction {
         val dao = db.dao()
-        val active = dao.workout(exercise.workoutId) ?: return@withTransaction emptyList()
-        if (active.status != "ACTIVE" || dao.setting("prNotice") == "false") return@withTransaction emptyList()
+        val active = dao.workout(exercise.workoutId) ?: return@withTransaction null
+        if (active.status != "ACTIVE" || dao.setting("prNotice") == "false") return@withTransaction null
         val warmup = dao.setting("includeWarmup") == "true"
         val drop = dao.setting("includeDrop") != "false"
-        val formula = dao.setting("formula") ?: "Epley"
         val unit = dao.setting("unit") ?: "kg"
         val placeScoped = dao.setting("prByGym") != "false"
         val history = dao.completedMovementSets(exercise.exerciseId, exercise.weightMode, active.gymId, placeScoped)
-            .groupBy({ it.parentWorkoutId }, { it.set })
-        val baseline = mutableMapOf<String, Double>()
-        for (rows in history.values) {
-            recordValues(rows, warmup, drop, formula).forEach { (metric, value) ->
-                baseline[metric] = maxOf(baseline[metric] ?: 0.0, value)
+            .map { it.set }
+        val baseline = bannerRecordValues(history, warmup, drop)
+        val current = dao.items(active.id).filter {
+            it.exerciseId == exercise.exerciseId && it.weightMode == exercise.weightMode
+        }.flatMap { dao.rows(it.id) }
+        val session = bannerRecordValues(current.filterNot { it.id in completedIds }, warmup, drop)
+        val scores = bannerRecordValues(current.filter { it.id in completedIds }, warmup, drop)
+        fun storageKey(metric: String) = "_device:pr:${active.id}:${exercise.exerciseId}:${exercise.weightMode}:$metric"
+        val seen = scores.keys.mapNotNull { metric ->
+            dao.setting(storageKey(metric))?.toDoubleOrNull()?.let { metric to it }
+        }.toMap()
+        val notice = selectBannerRecord(scores, baseline, session, seen, unit)
+        for ((metric, score) in scores) {
+            val recorded = maxOf(score, session[metric] ?: score)
+            if (seen[metric]?.let { recorded > it } != false) {
+                dao.save(Setting(storageKey(metric), recorded.toString()))
             }
         }
-        val notices = mutableListOf<LiveRecord>()
-        if (baseline.isNotEmpty()) {
-            val current = dao.items(active.id).filter {
-                it.exerciseId == exercise.exerciseId && it.weightMode == exercise.weightMode
-            }.flatMap { dao.rows(it.id) }
-            val improved = mutableListOf<LiveRecord>()
-            recordValues(current, warmup, drop, formula).forEach { (metric, score) ->
-                val key = "_device:pr:${active.id}:${exercise.exerciseId}:${exercise.weightMode}:$metric"
-                val already = dao.setting(key)?.toDoubleOrNull() ?: 0.0
-                val prior = baseline[metric] ?: 0.0
-                if (score > maxOf(prior, already) && score > 0.0) {
-                    dao.save(Setting(key, score.toString()))
-                    improved.add(LiveRecord(metric, score, unit))
-                }
-            }
-            improved.firstOrNull()?.let(notices::add)
-        }
-        val dailyKey = "_device:pr:day:${active.id}"
-        val past = dao.historicalDailyVolume(active.date, active.gymId, placeScoped, warmup, drop)
-        if (past > 0.0) {
-            val earlierToday = dao.finishedDailyVolume(active.date, active.gymId, placeScoped, warmup, drop)
-            val activeVolume = dao.workoutVolume(active.id, warmup, drop)
-            val already = dao.setting(dailyKey)?.toDoubleOrNull() ?: 0.0
-            dailyRecord(past, earlierToday, activeVolume, already)?.let { score ->
-                dao.save(Setting(dailyKey, score.toString()))
-                notices.add(LiveRecord("dailyVolume", score, unit))
-            }
-        }
-        notices
+        notice
     }
 }
+
+internal fun bannerRecordValues(sets: List<WorkoutSet>, warmup: Boolean, drop: Boolean): Map<String, Double> =
+    buildMap {
+        val valid = sets.filter {
+            it.done && (it.reps ?: 0) > 0 && it.weightMg?.let { weight -> weight >= 0 } == true &&
+                (warmup || it.type != "웜업") && (drop || it.type != "드랍")
+        }
+        valid.mapNotNull { it.weightMg }.maxOrNull()?.let { put("weight", it / 1_000_000.0) }
+        valid.groupBy { it.weightMg }.forEach { (weight, rows) ->
+            put("reps:$weight", rows.maxOf { requireNotNull(it.reps) }.toDouble())
+        }
+    }
+
+internal fun selectBannerRecord(scores: Map<String, Double>, history: Map<String, Double>,
+    session: Map<String, Double>, seen: Map<String, Double>, unit: String,
+): LiveRecord? = scores.asSequence()
+    .filter { (metric, _) -> metric == "weight" || metric.startsWith("reps:") }
+    .sortedBy { (metric, _) -> if (metric == "weight") 0 else 1 }
+    .mapNotNull { (metric, score) ->
+        val prior = listOfNotNull(history[metric], session[metric], seen[metric]).maxOrNull()
+        bannerIncrease(score, prior, seen[metric])?.let { LiveRecord(metric, score, unit, it) }
+    }.firstOrNull()
+
+internal fun bannerIncrease(score: Double, prior: Double?, already: Double?): Double? =
+    if (prior != null && score > prior && (already == null || score > already)) score - prior else null
 
 internal fun dailyRecord(past: Double, earlierToday: Double, active: Double, already: Double): Double? {
     val total = earlierToday + active

@@ -17,6 +17,34 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.coroutines.resume
 
+private val voiceAssetPattern = Regex("voice-[0-9a-f-]{36}\\.(mp3|wav|m4a)")
+internal fun isVoiceAssetName(file: String): Boolean = voiceAssetPattern.matches(file)
+
+private val endSounds = linkedMapOf(
+    "classic" to R.raw.rest_classic_bell,
+    "midnight" to R.raw.rest_midnight_bell,
+    "double_boxing" to R.raw.rest_double_boxing_bell,
+)
+
+private fun endOption(value: String?) =
+    value?.takeIf { it == "silent" || it in endSounds || isVoiceAssetName(it) } ?: "classic"
+
+internal fun registeredEndOption(value: String?, registration: String?): String =
+    if (value != null && isVoiceAssetName(value) && registration.isNullOrBlank()) "classic" else endOption(value)
+
+internal suspend fun playVoiceOrFallback(voice: suspend () -> Boolean, fallback: suspend () -> Unit) {
+    val played = try {
+        voice()
+    } catch (cancel: kotlinx.coroutines.CancellationException) {
+        throw cancel
+    } catch (_: java.io.IOException) {
+        false
+    } catch (_: RuntimeException) {
+        false
+    }
+    if (!played) fallback()
+}
+
 internal object RestAudio {
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -49,17 +77,9 @@ internal object RestAudio {
         synchronized(playback) { alerts-- }
     }
 
-    fun asset(context: Context, file: String): File? {
-        if (!file.matches(Regex("voice-[0-9a-f-]{36}\\.(mp3|wav|m4a)"))) return null
-        return File(File(context.filesDir, "attachments"), file)
-    }
+    fun asset(context: Context, file: String): File? =
+        file.takeIf(::isVoiceAssetName)?.let { File(File(context.filesDir, "attachments"), it) }
 
-    val endSounds = linkedMapOf(
-        "classic" to R.raw.rest_classic_bell,
-        "midnight" to R.raw.rest_midnight_bell,
-        "double_boxing" to R.raw.rest_double_boxing_bell,
-    )
-    fun endOption(value: String?) = value?.takeIf { it == "silent" || it in endSounds } ?: "classic"
 
     suspend fun play(context: Context, option: String, volume: Float, duck: Boolean, preview: Boolean = false) {
         if (option == "silent" || volume <= 0f) return
@@ -70,9 +90,7 @@ internal object RestAudio {
         var focused = false
         try {
             focused = duck && manager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-            val imported = asset(context, option)?.takeIf { preview && it.isFile }
-            if (imported != null) media(volume, timeout = null) { it.setDataSource(imported.absolutePath) }
-            else endSounds[endOption(option)]?.let { resource -> playRaw(context, resource, volume, 30_000L) }
+            playEnding(context, option, volume, 30_000L, if (preview) null else 30_000L)
         } finally {
             try { if (focused) manager.abandonAudioFocusRequest(focus) }
             finally { if (!preview) endAlert() }
@@ -141,11 +159,25 @@ internal object RestAudio {
         try {
             focused = duck && manager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
             val zeroCompleted = playRaw(context, deepDigits[0], volume, 3_000L)
-            if (zeroCompleted) endSounds[option]?.let { playRaw(context, it, volume, 8_000L) }
+            if (zeroCompleted) playEnding(context, option, volume, 8_000L, 30_000L)
         } finally {
             try { if (focused) manager.abandonAudioFocusRequest(focus) }
             finally { endAlert() }
         }
+    }
+
+    private suspend fun playEnding(context: Context, option: String, volume: Float, bellTimeout: Long, voiceTimeout: Long?) {
+        val selected = endOption(option)
+        if (selected == "silent") return
+        playVoiceOrFallback(voice = {
+            val voice = asset(context, selected)?.takeIf { it.isFile } ?: return@playVoiceOrFallback false
+            if (voiceTimeout == null) media(volume, null) { it.setDataSource(voice.absolutePath) }
+            else withTimeoutOrNull(voiceTimeout) {
+                media(volume, null) { it.setDataSource(voice.absolutePath) }
+            } ?: true // A clip reaching the alert limit must not be followed by a second sound.
+        }, fallback = {
+            playRaw(context, endSounds[selected] ?: endSounds.getValue("classic"), volume, bellTimeout)
+        })
     }
 
     // 원본 파형에서 숫자 사이의 무음 경계를 찾아 분리한 클립. 인덱스가 숫자와 같다.

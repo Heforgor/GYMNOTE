@@ -13,6 +13,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -37,10 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.training.EntryOptionSheet
+import com.gymnote.app.training.EntryMark
 import com.gymnote.app.training.WorkoutAnatomy
 import com.gymnote.app.ui.LocalOptions
 import com.gymnote.app.ui.MenuIcon
@@ -93,8 +101,10 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
     val rows = remember(workouts, instances, sets, options["includeWarmup"], options["includeDrop"]) {
         lifts(workouts, instances, sets, options["includeWarmup"] == "true", options["includeDrop"] != "false")
     }
-    val now = remember(rows, minuteTick) { ZonedDateTime.now() }
+    val setLifts = remember(workouts, instances, sets) { lifts(workouts, instances, sets, warmup = false, drop = true) }
+    val now = remember(rows, setLifts, minuteTick) { ZonedDateTime.now() }
     val records = remember(rows, now, secondary) { statsRecords(rows, now, secondary) }
+    val setRecords = remember(setLifts, now) { statsRecords(setLifts, now, includeSecondary = false, includeTimedHolds = true) }
     val locale = if (options["language"] == "en") Locale.ENGLISH else Locale.KOREAN
     val format = remember(locale) {
         resultNumberFormat(locale)
@@ -112,7 +122,7 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
                 FatigueSection(records, now, recoveryReferenceHours(options[RECOVERY_REFERENCE_HOURS]), secondary, locale)
             }
         }
-        item(key = "comparison") { ComparisonSection(records, now, format, locale) }
+        item(key = "comparison") { MuscleComparisonPages(records, setRecords, now, format, locale) }
         item(key = "growth") { WeeklySection(records, now, format, locale, shortDay) }
         item(key = "period") { PeriodSection(records, now, format, locale) }
         item(key = "radar") { RadarSection(records, now, format) }
@@ -186,19 +196,119 @@ private fun FatigueSection(records: List<StatsRecord>, now: ZonedDateTime, hours
 }
 
 @Composable
-private fun ComparisonSection(records: List<StatsRecord>, now: ZonedDateTime, format: NumberFormat, locale: Locale) {
+private fun MuscleComparisonPages(records: List<StatsRecord>, setRecords: List<StatsRecord>, now: ZonedDateTime,
+    format: NumberFormat, locale: Locale,
+) {
     var monthly by rememberSaveable { mutableStateOf(false) }
+    val pager = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
     val volumes = remember(records, now, monthly) { comparisonVolumes(records, now, monthly) }
+    val labels = StatsMuscle.entries.map { gymString(it.label) }
+    val volumeLegend = listOf(gymString(R.string.stats_increase) to d.green, gymString(R.string.stats_decrease) to d.red)
+    Column {
+        HorizontalPager(pager, modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top) { page ->
+            if (page == 0) {
+                val kFormat = remember(locale) { resultNumberFormat(locale, grouping = false) }
+                Column(verticalArrangement = Arrangement.spacedBy(d.contentGap)) {
+                    StatsHeading(gymString(if (monthly) R.string.stats_this_month else R.string.stats_this_week))
+                    VolumeComparisonSummary(volumes, labels, format, locale)
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { PeriodToggle(monthly) { monthly = it } }
+                    ChangePlot(volumes, labels, weekly = !monthly, formatK = { kFormat.formatResult(it / 1000) + "k" })
+                    ChartLegend(volumeLegend)
+                }
+            } else MuscleSetPage(setRecords, now, format, monthly, labels) { monthly = it }
+        }
+        Row(Modifier.align(Alignment.CenterHorizontally).selectableGroup()) {
+            repeat(2) { page ->
+                val label = gymString(if (page == 0) R.string.stats_volume_page else R.string.stats_sets_page)
+                Box(Modifier.size(48.dp).selectable(pager.currentPage == page, role = Role.Tab,
+                    onClick = { scope.launch { pager.animateScrollToPage(page) } })
+                    .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(7.dp).background(if (pager.currentPage == page) d.lime else d.muted, CircleShape))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MuscleSetPage(records: List<StatsRecord>, now: ZonedDateTime, format: NumberFormat,
+    monthly: Boolean, labels: List<String>, onPeriodChange: (Boolean) -> Unit,
+) {
+    val totals = remember(records, now, monthly) { muscleSetTotals(records, now, monthly) }
+    var help by remember { mutableStateOf(false) }
+    val helpTitle = gymString(R.string.stats_set_help_title)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { PeriodToggle(monthly, onPeriodChange) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(gymString(R.string.stats_sets_page), Modifier.weight(1f), color = d.text,
+                fontSize = (d.heading.value + 2).sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = { help = true }) {
+                EntryMark("info", d.muted, Modifier.size(17.dp).semantics { contentDescription = helpTitle })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = (d.body.value + 1).sp, lineHeight = ((d.body.value + 1).sp) * 1.2f, fontWeight = FontWeight.Normal)
+            Text(gymString(if (monthly) R.string.stats_month_set_total else R.string.stats_week_set_total),
+                Modifier.weight(1f), color = Color(0xFF999999), style = style)
+            Text(gymString(R.string.stats_set_quantity, format.format(totals.completed)), color = d.lime,
+                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        MuscleSetPlot(totals.byPart, labels, { gymString(R.string.stats_set_quantity, format.formatResult(it)) })
+        ChartLegend(listOf(gymString(R.string.stats_primary_set_legend) to d.lime), topPadding = 12.dp,
+            labelColor = d.muted, labelWeight = FontWeight.Normal)
+    }
+    if (help) MuscleSetHelp { help = false }
+}
+
+@Composable
+private fun MuscleSetHelp(close: () -> Unit) {
+    val gold = Color(0xFFE8C567)
+    val charcoal = Color(0xFF191B1A)
+    val info = Color(0xFFBBBBBB)
+    AlertDialog(onDismissRequest = close, title = { Text(gymString(R.string.stats_set_help_title)) },
+        containerColor = charcoal, titleContentColor = d.text, textContentColor = d.text,
+        text = {
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(gymString(R.string.stats_set_help_weekly), color = info, style = MaterialTheme.typography.labelMedium)
+                val cards = listOf(
+                    Triple(R.string.stats_set_range_low, R.string.stats_set_help_low, info),
+                    Triple(R.string.stats_set_range_mid, R.string.stats_set_help_mid, d.lime),
+                    Triple(R.string.stats_set_range_high, R.string.stats_set_help_high, gold),
+                )
+                for ((range, detail, ink) in cards) {
+                    Column(Modifier.fillMaxWidth().background(Color(0xFF272927), RoundedCornerShape(d.corner))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text(gymString(range), color = ink, style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold)
+                        Text(gymString(detail), color = d.text, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(gymString(R.string.stats_set_help_context), color = info, style = MaterialTheme.typography.bodySmall)
+                Text(gymString(R.string.stats_set_help_method), color = info, style = MaterialTheme.typography.bodySmall)
+                Column {
+                    for (source in listOf(R.string.stats_set_help_acsm, R.string.stats_set_help_pelland)) {
+                        Text("• ${gymString(source)}", color = Color(0xFF929292), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text(gymString(R.string.confirm), color = d.lime) } })
+}
+
+@Composable
+private fun VolumeComparisonSummary(volumes: List<MuscleVolumeComparison>, labels: List<String>,
+    format: NumberFormat, locale: Locale,
+) {
     val deltas = volumes.map { it.change }
     val increase = deltas.indices.filter { deltas[it] > 0 }.maxByOrNull { deltas[it] }
     val decrease = deltas.indices.filter { deltas[it] < 0 }.minByOrNull { deltas[it] }
-    val labels = StatsMuscle.entries.map { gymString(it.label) }
     val unit = gymString(R.string.stats_kg)
-    val kFormat = remember(locale) {
-        resultNumberFormat(locale, grouping = false)
-    }
     Column(verticalArrangement = Arrangement.spacedBy(d.contentGap)) {
-        StatsHeading(gymString(if (monthly) R.string.stats_this_month else R.string.stats_this_week))
         for (i in listOfNotNull(increase, decrease)) {
             val positive = deltas[i] > 0.0
             val amount = gymString(R.string.stats_quantity, format.formatResult(abs(deltas[i])), unit)
@@ -211,9 +321,6 @@ private fun ComparisonSection(records: List<StatsRecord>, now: ZonedDateTime, fo
         if (increase == null && decrease == null) {
             Text(gymString(R.string.stats_no_change), color = d.muted, fontSize = d.body)
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { PeriodToggle(monthly) { monthly = it } }
-        ChangePlot(volumes, labels, weekly = !monthly, formatK = { value -> kFormat.formatResult(value / 1000) + "k" })
-        ChartLegend(listOf(gymString(R.string.stats_increase) to d.green, gymString(R.string.stats_decrease) to d.red))
     }
 }
 
@@ -446,8 +553,10 @@ private fun SummaryText(template: Int, vararg parts: Pair<String, Color>) {
 }
 
 @Composable
-private fun ChartLegend(entries: List<Pair<String, Color>>, dashed: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(top = d.contentGap),
+private fun ChartLegend(entries: List<Pair<String, Color>>, dashed: Boolean = false, topPadding: androidx.compose.ui.unit.Dp = d.contentGap,
+    labelColor: Color = d.text, labelWeight: FontWeight = FontWeight.SemiBold,
+) {
+    Row(Modifier.fillMaxWidth().padding(top = topPadding),
         horizontalArrangement = Arrangement.spacedBy(d.legendGap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         entries.forEach { (label, color) ->
@@ -457,7 +566,7 @@ private fun ChartLegend(entries: List<Pair<String, Color>>, dashed: Boolean = fa
                         cap = StrokeCap.Round,
                         pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(d.dash.toPx() / 2, d.dash.toPx() / 2)) else null)
                 }
-                Text(label, color = d.text, fontSize = d.legend, fontWeight = FontWeight.SemiBold)
+                Text(label, color = labelColor, fontSize = d.legend, fontWeight = labelWeight)
             }
         }
     }

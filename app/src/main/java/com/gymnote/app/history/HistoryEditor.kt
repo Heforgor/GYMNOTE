@@ -1,6 +1,7 @@
 package com.gymnote.app.history
 
 import com.gymnote.app.ui.displayName
+import com.gymnote.app.ui.popupBackground
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -521,7 +522,7 @@ internal fun HistoryEditor(db: GymDatabase, id: String?, date: String, unit: Str
         },
         dismissButton = { TextButton(onClick = { confirmSave = false }) { Text(gymString(R.string.cancel)) } },
         confirmButton = { TextButton(onClick = ::save) { Text(gymString(R.string.confirm), color = d.accent) } },
-        containerColor = d.background, titleContentColor = d.text, textContentColor = d.text,
+        containerColor = popupBackground(d.background), titleContentColor = d.text, textContentColor = d.text,
         shape = RoundedCornerShape(d.cellCorner),
     )
     if (discard) HistoryConfirm("변경 취소", "저장하지 않은 편집을 폐기할까요?", "폐기", { discard = false }, onBack)

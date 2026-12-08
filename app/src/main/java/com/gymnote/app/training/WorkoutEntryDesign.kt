@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
@@ -362,6 +363,7 @@ internal fun ExpandedEntryRestTimer(
     visible: Boolean, display: State<RestTimerDisplay>,
     wallDeadline: Long?, monotonicDeadline: Long?, timerSetId: String?,
     selectedPreset: Int?, actions: EntryTimerActions, trace: RestTimerTrace?, source: String,
+    prOverlay: @Composable (Modifier) -> Unit, onWindowVisible: (Boolean) -> Unit,
     close: () -> Unit, settings: () -> Unit, preset: (Int?) -> Unit
 ) {
     val d = WorkoutEntryDesign
@@ -369,6 +371,11 @@ internal fun ExpandedEntryRestTimer(
     transition.targetState = visible
     if (transition.currentState || transition.targetState) Dialog(onDismissRequest = close,
         properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val onVisibility by rememberUpdatedState(onWindowVisible)
+        DisposableEffect(Unit) {
+            onVisibility(true)
+            onDispose { onVisibility(false) }
+        }
         AnimatedVisibility(visibleState = transition, modifier = Modifier.fillMaxSize(),
             enter = scaleIn(tween(GymMotion.sheet), initialScale = .95f) + fadeIn(tween(GymMotion.sheet)),
             exit = scaleOut(tween(GymMotion.sheet), targetScale = .95f) + fadeOut(tween(GymMotion.sheet)),
@@ -428,6 +435,7 @@ internal fun ExpandedEntryRestTimer(
                     }
                 }
             }
+            prOverlay(Modifier.align(Alignment.TopCenter))
         }
     }
 }

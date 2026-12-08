@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">Home</string>
+    <string name="exercise_youtube">YouTube</string>
+    <string name="exercise_youtube_add">Add a YouTube video</string>
+    <string name="exercise_youtube_link">YouTube video link</string>
+    <string name="exercise_youtube_invalid">Enter a valid YouTube video link.</string>
+    <string name="exercise_youtube_duplicate">This video is already added.</string>
+    <string name="exercise_youtube_fallback">YouTube video · %1$s</string>
     <string name="history">History</string>
     <string name="statistics">Stats</string>
     <string name="body">Body</string>

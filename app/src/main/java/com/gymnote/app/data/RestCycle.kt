@@ -5,6 +5,16 @@ data class SessionProgress(val nameKo: String, val nameEn: String, val completed
 internal const val REST_BUDGET = "_restBudget"
 internal const val REST_NOTICE_MARKER = "_lastRestNotice"
 
+internal fun exerciseRestKey(exerciseId: String) = "exerciseRest:$exerciseId"
+
+internal fun WorkoutExercise.configuredRestSeconds(stored: String?): Int? =
+    if (stored == "default") null else stored?.toIntOrNull()?.takeIf { it in 0..600 } ?: restSeconds
+
+internal fun adjustedRestDuration(remainingMs: Long?, fallbackMs: Long, deltaMs: Long): Long =
+    ((remainingMs?.coerceAtLeast(0L) ?: fallbackMs) + deltaMs).coerceIn(0L, 600_000L)
+
+internal fun restDurationSeconds(durationMs: Long): Int = ((durationMs + 999L) / 1_000L).toInt()
+
 internal fun restBudget(workout: Workout, stored: String?): Long? =
     stored?.takeIf { it.substringBefore(':') == workout.id }
         ?.substringAfter(':')?.toLongOrNull()?.takeIf { it in 0L..600_000L }

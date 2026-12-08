@@ -1,6 +1,8 @@
 package com.gymnote.app.metrics
 
 import com.gymnote.app.R
+import com.gymnote.app.data.holdMillis
+import com.gymnote.app.data.isTimedHold
 import com.gymnote.app.training.MuscleLoad
 import com.gymnote.app.training.workoutMuscleGroups
 import com.gymnote.app.training.workoutMuscleLoads
@@ -40,11 +42,14 @@ internal data class StatsRecord(
     val lift: Lift, val date: LocalDate, val time: Instant?, val muscles: Set<StatsMuscle>,
 )
 
-internal fun statsRecords(rows: List<Lift>, now: ZonedDateTime, includeSecondary: Boolean): List<StatsRecord> =
+internal fun statsRecords(rows: List<Lift>, now: ZonedDateTime, includeSecondary: Boolean,
+    includeTimedHolds: Boolean = false,
+): List<StatsRecord> =
     rows.mapNotNull { lift ->
         val set = lift.set
         val bodyweight = lift.movement.weightMode == "bodyweight"
-        if ((set.reps ?: 0) <= 0 || set.weightMg?.let { it < 0 } == true || (!bodyweight && set.weightMg == null)) {
+        val timedHold = includeTimedHolds && lift.movement.isTimedHold && set.holdMillis()?.let { it > 0 } == true
+        if (!timedHold && ((set.reps ?: 0) <= 0 || set.weightMg?.let { it < 0 } == true || (!bodyweight && set.weightMg == null))) {
             return@mapNotNull null
         }
         val workout = lift.workout
@@ -67,6 +72,24 @@ private fun LocalDate.shiftPeriod(count: Long, monthly: Boolean) = if (monthly) 
 
 private fun StatsRecord.beforeOrAt(cutoff: ZonedDateTime): Boolean =
     date < cutoff.toLocalDate() || (date == cutoff.toLocalDate() && time?.isAfter(cutoff.toInstant()) != true)
+
+internal data class MuscleSetTotals(val completed: Int, val byPart: List<Double>)
+
+internal fun muscleSetTotals(records: List<StatsRecord>, now: ZonedDateTime, monthly: Boolean): MuscleSetTotals {
+    val start = now.toLocalDate().periodStart(monthly)
+    val seen = mutableSetOf<String>()
+    val values = DoubleArray(StatsMuscle.entries.size)
+    for (record in records) {
+        val set = record.lift.set
+        if (!set.done || set.type == "웜업" || record.date < start || !record.beforeOrAt(now) || !seen.add(set.id)) continue
+        val movement = record.lift.movement
+        val primary = workoutMuscleGroups(movement.primaryMuscle)
+        StatsMuscle.entries.forEach { group ->
+            if (group.matches(primary)) values[group.ordinal] += 1.0
+        }
+    }
+    return MuscleSetTotals(seen.size, values.toList())
+}
 
 internal data class MuscleVolumeComparison(val current: Double, val previous: Double) {
     val change get() = current - previous

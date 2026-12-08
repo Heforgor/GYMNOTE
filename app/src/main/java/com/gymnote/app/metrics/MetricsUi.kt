@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.ui.optionLabel
+import com.gymnote.app.ui.popupBackground
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
@@ -108,7 +109,8 @@ internal fun Selector(label: String, value: String, options: List<Pair<String, S
     var open by remember { mutableStateOf(false) }
     Box {
         LineItem(label, (options.firstOrNull { it.first == value }?.second ?: gymString(R.string.choose)) + " ▾") { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 400.dp)) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 400.dp),
+            containerColor = popupBackground(MenuDefaults.containerColor)) {
             options.forEach { (key, name) ->
                 DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onSelect(key) })
             }

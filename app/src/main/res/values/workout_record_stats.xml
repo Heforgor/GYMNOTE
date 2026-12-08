@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pr_banner_title">새로운 최고 기록!</string>
+    <string name="stats_volume_page">부위별 볼륨 비교</string>
+    <string name="stats_sets_page">부위별 운동 세트</string>
+    <string name="stats_week_set_total">이번 주 총 운동 세트</string>
+    <string name="stats_month_set_total">이번 달 총 운동 세트</string>
+    <string name="stats_set_help_title">근성장을 위한 운동 세트</string>
+    <string name="stats_primary_set_legend">주동근 기준</string>
+    <string name="stats_set_quantity">%1$s세트</string>
+    <string name="stats_set_help_weekly">근육군별 주당 운동 세트 참고 기준</string>
+    <string name="stats_set_range_low">1~9세트</string>
+    <string name="stats_set_range_mid">10~20세트</string>
+    <string name="stats_set_range_high">20세트 초과</string>
+    <string name="stats_set_help_low">적은 운동량에서도 근성장 가능</string>
+    <string name="stats_set_help_mid">근성장을 위한 일반적인 참고 범위</string>
+    <string name="stats_set_help_high">추가 효과 감소 및 피로 누적 고려</string>
+    <string name="stats_set_help_context">운동 강도, 경력, 수면 및 회복 상태에 따라 적절한 세트 수가 달라질 수 있습니다.</string>
+    <string name="stats_set_help_method">주동근의 완료 세트만 집계하며 웜업은 제외합니다. 월별 그래프에서도 참고 범위는 주당 기준입니다. 개별 근육군 기준이므로 앱의 부위별 집계와 차이가 있을 수 있습니다.</string>
+    <string name="stats_set_help_acsm">ACSM 저항운동 지침 (2026)</string>
+    <string name="stats_set_help_pelland">Pelland 외 · 주당 운동량 연구</string>
+</resources>

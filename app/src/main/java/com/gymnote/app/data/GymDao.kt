@@ -236,6 +236,9 @@ abstract class GymDao {
     @Query("UPDATE Setting SET value = :target WHERE `key` = :key AND value = :current")
     abstract suspend fun moveMergedMapping(key: String, current: String, target: String)
 
+    @Query("DELETE FROM Setting WHERE `key` = :key AND `key` GLOB 'voice:*'")
+    abstract suspend fun deleteVoiceSetting(key: String)
+
     @Query("DELETE FROM Setting WHERE `key` = :key AND `key` GLOB 'exercise-merge:*'")
     abstract suspend fun deleteMergeSetting(key: String)
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.gymnote.app.R
 import com.gymnote.app.training.EntryOptionSheet
 import com.gymnote.app.ui.MenuIcon
@@ -150,25 +151,30 @@ internal fun DetailChoices(
     highlightSelectedLabel: Boolean = false, visible: Boolean = true, choose: (Int) -> Unit,
 ) {
     EntryOptionSheet(title, close, visible = visible) {
-        SimpleChoiceRows(options, current, highlightSelectedLabel, visible, choose)
+        SimpleChoiceRows(options, current, highlightSelectedLabel, visible, choose = choose)
     }
 }
 
 @Composable
 internal fun SimpleChoiceRows(
     options: List<String>, current: Int, highlightSelectedLabel: Boolean = false,
-    visible: Boolean = true, choose: (Int) -> Unit,
+    visible: Boolean = true, trailing: (@Composable (Int) -> Unit)? = null, choose: (Int) -> Unit,
 ) {
     Column(Modifier.selectableGroup()) {
         options.forEachIndexed { i, label ->
-            Row(Modifier.fillMaxWidth().heightIn(min = d.sheetRow)
-                .selectable(current == i, enabled = visible, role = Role.RadioButton) { choose(i) }.padding(horizontal = d.inset),
-                horizontalArrangement = Arrangement.spacedBy(d.detailPadding),
+            Row(Modifier.fillMaxWidth().padding(end = if (trailing != null) d.inset else 0.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(current == i, onClick = null, colors = RadioButtonDefaults.colors(
-                    selectedColor = d.lime, unselectedColor = d.text))
-                Text(label, color = if (highlightSelectedLabel && current == i) d.lime else d.text,
-                    fontSize = d.body, fontWeight = FontWeight.Medium)
+                Row(Modifier.weight(1f).heightIn(min = d.sheetRow)
+                    .selectable(current == i, enabled = visible, role = Role.RadioButton) { choose(i) }
+                    .padding(horizontal = d.inset),
+                    horizontalArrangement = Arrangement.spacedBy(d.detailPadding),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(current == i, onClick = null, colors = RadioButtonDefaults.colors(
+                        selectedColor = d.lime, unselectedColor = d.text))
+                    Text(label, color = if (highlightSelectedLabel && current == i) d.lime else d.text,
+                        fontSize = d.body, fontWeight = FontWeight.Medium)
+                }
+                trailing?.invoke(i)
             }
         }
     }
