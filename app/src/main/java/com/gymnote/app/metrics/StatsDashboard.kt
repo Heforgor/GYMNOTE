@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -26,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
+import com.gymnote.app.data.Setting
 import com.gymnote.app.training.EntryOptionSheet
 import com.gymnote.app.training.EntryMark
 import com.gymnote.app.training.WorkoutAnatomy
@@ -70,20 +71,46 @@ private val d = StatsDesign
 fun StatsScreen(db: GymDatabase, onEnterWeight: (String) -> Unit = {}) {
     var page by rememberSaveable { mutableStateOf("") }
     val scrollState = rememberLazyListState()
-    val back: () -> Unit = { page = "" }
+    val detailsState = rememberSaveableStateHolder()
+    val savedGrowthWeeks by remember(db) { db.dao().settingValue(GROWTH_WEEKS_KEY) }.collectAsStateWithLifecycle(null)
+    val growthWeeks = growthWeeksPreference(savedGrowthWeeks)
+    val write = WriteAction()
+    val back: () -> Unit = {
+        page = when {
+            page.startsWith("bigThree/") -> "bigThree"
+            page.startsWith("exerciseGrowth/") -> "exerciseGrowth"
+            else -> ""
+        }
+    }
     BackHandler(page.isNotEmpty(), back)
-    ScreenMotion(page, Modifier.fillMaxSize(), direction = { _, new -> if (new.isEmpty()) -1 else 1 }) { screen ->
+    ScreenMotion(page, Modifier.fillMaxSize(), direction = { old, new ->
+        if (new.isEmpty() || old.startsWith("$new/")) -1 else 1
+    }) { screen ->
         when (screen) {
             "summary" -> DetailedStats(db, back)
             "exercise" -> ExerciseStatsPage(db, back, onEnterWeight)
             "records" -> PersonalRecordsPage(db, back)
-            else -> StatsDashboard(db, scrollState) { page = it }
+            "exerciseGrowth" -> detailsState.SaveableStateProvider("exerciseGrowth") {
+                ExerciseGrowthPage(db, back, growthWeeks, selectWeeks = { weeks ->
+                    write { db.dao().save(Setting(GROWTH_WEEKS_KEY, weeks.toString())) }
+                }) { page = "exerciseGrowth/$it" }
+            }
+            "bigThree" -> detailsState.SaveableStateProvider("bigThree") {
+                BigThreePage(db, back = { page = "" }) { page = "bigThree/$it" }
+            }
+            else -> if (screen.startsWith("bigThree/")) {
+                ExerciseStatsPage(db, { page = "bigThree" }, onEnterWeight, screen.substringAfter("bigThree/"))
+            } else if (screen.startsWith("exerciseGrowth/")) {
+                ExerciseStatsPage(db, back, onEnterWeight, screen.substringAfter("exerciseGrowth/"))
+            } else StatsDashboard(db, scrollState, growthWeeks) { page = it }
         }
     }
 }
 
 @Composable
-private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.foundation.lazy.LazyListState, open: (String) -> Unit) {
+private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.foundation.lazy.LazyListState,
+    growthWeeks: Int, open: (String) -> Unit,
+) {
     val dao = db.dao()
     val workouts by remember(db) { dao.workouts() }.collectAsStateWithLifecycle(emptyList())
     val instances by remember(db) { dao.instances() }.collectAsStateWithLifecycle(emptyList())
@@ -114,7 +141,6 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
     LazyColumn(
         Modifier.fillMaxSize().background(d.background), state = scrollState,
         contentPadding = PaddingValues(start = d.inset, end = d.inset, top = d.chartGap, bottom = d.sectionGap),
-        verticalArrangement = Arrangement.spacedBy(d.sectionGap),
     ) {
         item(key = "fatigue") {
             Column(verticalArrangement = Arrangement.spacedBy(d.chartGap)) {
@@ -122,15 +148,33 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
                 FatigueSection(records, now, recoveryReferenceHours(options[RECOVERY_REFERENCE_HOURS]), secondary, locale)
             }
         }
-        item(key = "comparison") { MuscleComparisonPages(records, setRecords, now, format, locale) }
-        item(key = "growth") { WeeklySection(records, now, format, locale, shortDay) }
-        item(key = "period") { PeriodSection(records, now, format, locale) }
-        item(key = "radar") { RadarSection(records, now, format) }
+        item(key = "exerciseGrowth") {
+            Spacer(Modifier.height(d.sectionGap))
+            ExerciseGrowthSummary(db, workouts, instances, sets, options, now.toLocalDate(), growthWeeks) { open("exerciseGrowth") }
+        }
+        item(key = "comparison") {
+            Spacer(Modifier.height(d.chartGap))
+            MuscleComparisonPages(setRecords, now, format, locale, includeDrop = options["includeDrop"] != "false")
+        }
+        item(key = "growth") {
+            Spacer(Modifier.height(d.chartGap))
+            WeeklySection(records, now, format, locale, shortDay)
+        }
+        item(key = "period") {
+            Spacer(Modifier.height(d.sectionGap))
+            PeriodSection(records, now, format, locale)
+        }
+        item(key = "radar") {
+            Spacer(Modifier.height(d.sectionGap))
+            RadarSection(records, now, format)
+        }
         item(key = "details") {
+            Spacer(Modifier.height(d.sectionGap))
             Column(verticalArrangement = Arrangement.spacedBy(d.detailGap)) {
                 StatsLink(gymString(R.string.stats_more), gymString(R.string.stats_summary_hint), "goal") { open("summary") }
                 StatsLink(gymString(R.string.stats_exercise_detail), gymString(R.string.stats_exercise_detail_hint), "chart") { open("exercise") }
                 StatsLink(gymString(R.string.stats_records_detail), gymString(R.string.stats_records_hint), "trophy") { open("records") }
+                StatsLink(gymString(R.string.big_three_title), gymString(R.string.big_three_hint), "dumbbell") { open("bigThree") }
             }
         }
     }
@@ -196,13 +240,27 @@ private fun FatigueSection(records: List<StatsRecord>, now: ZonedDateTime, hours
 }
 
 @Composable
-private fun MuscleComparisonPages(records: List<StatsRecord>, setRecords: List<StatsRecord>, now: ZonedDateTime,
-    format: NumberFormat, locale: Locale,
+internal fun StatsPagerDots(currentPage: Int, modifier: Modifier = Modifier) {
+    val pageLabel = gymString(R.string.stats_swipe_page, currentPage + 1, 2)
+    Row(modifier.height(18.dp).semantics { contentDescription = pageLabel },
+        verticalAlignment = Alignment.CenterVertically) {
+        repeat(2) { page ->
+            Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(7.dp).background(if (currentPage == page) d.lime else d.muted, CircleShape))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MuscleComparisonPages(setRecords: List<StatsRecord>, now: ZonedDateTime,
+    format: NumberFormat, locale: Locale, includeDrop: Boolean,
 ) {
     var monthly by rememberSaveable { mutableStateOf(false) }
     val pager = rememberPagerState { 2 }
-    val scope = rememberCoroutineScope()
-    val volumes = remember(records, now, monthly) { comparisonVolumes(records, now, monthly) }
+    val volumes = remember(setRecords, now, monthly, includeDrop) {
+        comparisonVolumes(setRecords, now, monthly, includeDrop)
+    }
     val labels = StatsMuscle.entries.map { gymString(it.label) }
     val volumeLegend = listOf(gymString(R.string.stats_increase) to d.green, gymString(R.string.stats_decrease) to d.red)
     Column {
@@ -219,16 +277,7 @@ private fun MuscleComparisonPages(records: List<StatsRecord>, setRecords: List<S
                 }
             } else MuscleSetPage(setRecords, now, format, monthly, labels) { monthly = it }
         }
-        Row(Modifier.align(Alignment.CenterHorizontally).selectableGroup()) {
-            repeat(2) { page ->
-                val label = gymString(if (page == 0) R.string.stats_volume_page else R.string.stats_sets_page)
-                Box(Modifier.size(48.dp).selectable(pager.currentPage == page, role = Role.Tab,
-                    onClick = { scope.launch { pager.animateScrollToPage(page) } })
-                    .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(7.dp).background(if (pager.currentPage == page) d.lime else d.muted, CircleShape))
-                }
-            }
-        }
+        StatsPagerDots(pager.currentPage, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 

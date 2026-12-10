@@ -112,11 +112,12 @@ internal fun historyDayMarks(
 }
 
 @Composable
-internal fun HistoryMainHeader(tab: Int, onTab: (Int) -> Unit, add: () -> Unit) {
+internal fun HistoryMainHeader(tab: Int, onTab: (Int) -> Unit, compare: () -> Unit, add: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = d.historyHeaderHeight).padding(horizontal = d.inset),
         verticalAlignment = Alignment.CenterVertically) {
         Text(gymString(R.string.history), Modifier.weight(1f), color = d.text, fontSize = d.historyTitle,
             fontWeight = FontWeight.Bold)
+        if (tab == 1) HistoryIconButton("photoCompare", gymString(R.string.body_compare_title), d.accent, compare)
         HistoryIconButton("squareAdd", gymString(R.string.add), if (tab == 1) StatsDesign.bodyYellow else d.accent, add)
     }
     Row(Modifier.fillMaxWidth().selectableGroup()) {
@@ -328,14 +329,21 @@ internal fun HistoryIconButton(mark: String, label: String, color: Color, click:
 
 @Composable
 private fun HistoryGlyph(mark: String, color: Color, modifier: Modifier) {
-    if (mark != "rating" && mark != "squareAdd") {
+    if (mark !in setOf("rating", "squareAdd", "photoCompare")) {
         EntryMark(mark, color, modifier)
         return
     }
     Canvas(modifier) {
         val stroke = size.minDimension * .085f
         fun point(x: Float, y: Float) = Offset(size.width * x, size.height * y)
-        if (mark == "squareAdd") {
+        if (mark == "photoCompare") {
+            drawRoundRect(color, point(.10f, .17f), Size(size.width * .8f, size.height * .66f),
+                CornerRadius(stroke), style = Stroke(stroke))
+            drawLine(color, point(.50f, .17f), point(.50f, .83f), stroke)
+            drawLine(color, point(.17f, .66f), point(.30f, .49f), stroke, StrokeCap.Round)
+            drawLine(color, point(.30f, .49f), point(.44f, .66f), stroke, StrokeCap.Round)
+            drawCircle(color, stroke, point(.69f, .40f))
+        } else if (mark == "squareAdd") {
             drawRoundRect(color, point(.10f, .10f), Size(size.width * .8f, size.height * .8f), CornerRadius(stroke * 1.7f),
                 style = Stroke(stroke))
             drawLine(color, point(.33f, .50f), point(.67f, .50f), stroke, StrokeCap.Round)

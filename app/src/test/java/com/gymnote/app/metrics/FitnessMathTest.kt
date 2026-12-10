@@ -54,8 +54,16 @@ class FitnessMathTest {
             val session = now.minusDays(daysAgo).withHour(hour)
             val date = session.toLocalDate()
             val workout = com.gymnote.app.data.Workout(title = "운동", date = date.toString())
-            val item = com.gymnote.app.data.WorkoutExercise(workoutId = workout.id, exerciseId = "test", nameKo = "운동")
-            val set = com.gymnote.app.data.WorkoutSet(instanceId = item.id, weightMg = kg * 1_000_000, reps = 1)
+            val primary = when (part) {
+                StatsMuscle.Back -> "등"
+                StatsMuscle.Chest -> "가슴"
+                StatsMuscle.Legs -> "대퇴사두"
+                else -> error("Unexpected test muscle")
+            }
+            val item = com.gymnote.app.data.WorkoutExercise(
+                workoutId = workout.id, exerciseId = "test", nameKo = "운동", primaryMuscle = primary,
+            )
+            val set = com.gymnote.app.data.WorkoutSet(instanceId = item.id, weightMg = kg * 1_000_000, reps = 1, done = true)
             return StatsRecord(Lift(workout, item, set), date, session.toInstant(), setOf(part))
         }
         val volumes = comparisonVolumes(listOf(

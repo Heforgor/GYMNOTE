@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="progression_set_target">Set target</string>
+    <string name="progression_set_count">Target working sets</string>
+    <string name="progression_count_help">Leave blank to use the planned working set count.</string>
+    <string name="progression_save_default">Save as the exercise default</string>
+    <string name="progression_priority">Set targets take priority, followed by routine set values, the workout or routine target, and the exercise default.</string>
+    <string name="progression_target_weight">Target weight (%1$s)</string>
+    <string name="progression_inherit">Blank fields inherit the routine or exercise target.</string>
+    <string name="progression_increase_weight">Consider more weight</string>
+    <string name="progression_increase_reps">Add one rep</string>
+    <string name="progression_reduce">Consider less weight</string>
+    <string name="progression_defer">Suggestion deferred</string>
+    <string name="progression_maintain">Maintain weight</string>
+    <string name="progression_title">Progressive overload</string>
+    <string name="progression_value">%1$s %2$s × %3$d reps</string>
+    <string name="progression_set_result">Set %1$d · %2$s</string>
+    <string name="progression_reason_increase">The last two workouts reached every planned working set’s rep ceiling under the same conditions. Your increment is %1$s%%. Consider starting at the bottom of the rep range.</string>
+    <string name="progression_reason_reps">This set was below the rep ceiling. Consider one more rep at the same weight.</string>
+    <string name="progression_reason_confirm">Every set reached the rep ceiling in the latest workout. Repeat under the same conditions to confirm.</string>
+    <string name="progression_reason_reduce">This set fell below the rep floor in two comparable workouts. Consider reducing the weight.</string>
+    <string name="progression_reason_large">Your increment is %1$s%%, above the app’s 10%% caution threshold. Keep your current weight or use a smaller available increment.</string>
+    <string name="progression_reason_plates">The registered plates cannot make up the proposed weight.</string>
+    <string name="progression_reason_incomplete">There were too few planned or valid completed sets to suggest more weight.</string>
+    <string name="progression_reason_changed">The weight, set structure, or targets changed. A comparable streak could not be confirmed.</string>
+    <string name="progression_reason_maintain">Keep the weight based on this set’s recent performance. If fatigue leaves you below target, avoid forcing additional reps.</string>
+    <string name="progression_achieved">Latest workout · %1$d sets at the rep ceiling · %2$d/%3$d valid completed</string>
+    <string name="progression_volume">Valid working sets %1$d → %2$d · volume change %3$s%%</string>
+    <string name="progression_help">Training suggestion help</string>
+    <string name="progression_help_research">Both weight and repetitions can be progressed. In Plotkin et al.’s eight-week trial, muscle-size changes were similar in most measured lower-body regions. Current ACSM guidance emphasizes tailoring load and volume to individual goals.</string>
+    <string name="progression_help_rules">GYMNOTE considers your configured increment after every planned working set reaches its rep ceiling in two consecutive workouts. GYMNOTE flags increases above 10%. RPE and RIR are optional. Volume change is contextual. Suggestions are estimates for the next set.</string>
+    <string name="progression_help_sources">ACSM · Progression Models in Resistance Training for Healthy Adults (2009) · doi:10.1249/MSS.0b013e3181915670\nPlotkin et al. · Progressive overload without progressing load? (2022) · doi:10.7717/peerj.14142\nACSM · Resistance Training Prescription for Muscle Function, Hypertrophy, and Physical Performance in Healthy Adults (2026) · doi:10.1249/MSS.0000000000003897</string>
+    <string name="progression_applied">Applied the suggestion to the next unfinished set.</string>
+    <string name="entry_other_place_records">View records from other gyms</string>
+    <string name="entry_all_places_records">View records from all gyms</string>
+</resources>

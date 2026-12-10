@@ -10,6 +10,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.popupBackground
 import com.gymnote.app.R
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,14 +41,18 @@ internal data class Measurement(
 @Composable
 internal fun MeasurementChart(
     points: List<Measurement>, ink: Color, unit: String, bars: Boolean = false,
+    stepped: Boolean = false,
+    themedTooltip: Boolean = false,
     dateLabel: (LocalDate) -> String = { it.statsDate() },
 ) {
-    GraphMotion(points to ink) { (data, color) -> MeasurementPlot(data, color, unit, bars, dateLabel) }
+    val tooltip = if (themedTooltip) popupBackground(d.tooltip) else d.tooltip
+    GraphMotion(points to ink) { (data, color) -> MeasurementPlot(data, color, unit, bars, stepped, tooltip, dateLabel) }
 }
 
 @Composable
 private fun MeasurementPlot(
-    points: List<Measurement>, ink: Color, unit: String, bars: Boolean, dateLabel: (LocalDate) -> String,
+    points: List<Measurement>, ink: Color, unit: String, bars: Boolean, stepped: Boolean, tooltip: Color,
+    dateLabel: (LocalDate) -> String,
 ) {
     if (points.isEmpty()) {
         Text(com.gymnote.app.ui.gymString(com.gymnote.app.R.string.no_measurements),
@@ -127,7 +132,11 @@ private fun MeasurementPlot(
                         }
                     }
                 } else {
-                    positions.zipWithNext().forEach { (p, q) -> drawLine(ink, p, q, d.detailStroke.toPx(), cap = StrokeCap.Round) }
+                    positions.zipWithNext().forEach { (p, q) ->
+                        val corner = if (stepped) Offset(q.x, p.y) else p
+                        if (stepped) drawLine(ink, p, corner, d.detailStroke.toPx(), cap = StrokeCap.Round)
+                        drawLine(ink, corner, q, d.detailStroke.toPx(), cap = StrokeCap.Round)
+                    }
                     positions.forEach { p ->
                         drawCircle(ink, d.measurementPoint.toPx(), p)
                         drawCircle(d.background, (d.measurementPoint - d.detailStroke).toPx(), p)
@@ -164,7 +173,7 @@ private fun MeasurementPlot(
                 Column(Modifier.offset(
                     x = (xAt(selected) - d.measurementTipWidth / 2).coerceIn(0.dp, (width - d.measurementTipWidth).coerceAtLeast(0.dp)),
                     y = (yAt(p.value) - d.tooltipHeight).coerceAtLeast(0.dp))
-                    .width(d.measurementTipWidth).background(d.tooltip, RoundedCornerShape(d.corner))
+                    .width(d.measurementTipWidth).background(tooltip, RoundedCornerShape(d.corner))
                     .padding(d.detailGap),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     val through = p.through?.takeIf { it != p.date }

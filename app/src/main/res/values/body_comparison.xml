@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="body_compare_title">신체 변화 비교</string>
+    <string name="body_compare_before">이전</string>
+    <string name="body_compare_after">현재</string>
+    <string name="body_compare_side">나란히</string>
+    <string name="body_compare_slider">슬라이드</string>
+    <string name="body_compare_need">비교하려면 신체 기록에 사진을 두 장 이상 등록하세요.</string>
+    <string name="body_compare_missing">선택한 사진을 열 수 없습니다. 날짜를 다시 선택하세요.</string>
+    <string name="body_compare_save">비교 이미지 저장</string>
+    <string name="body_compare_saved">비교 이미지를 저장했습니다.</string>
+    <string name="body_compare_failed">비교 이미지를 저장하지 못했습니다.</string>
+    <string name="body_compare_export_hint">저장 이미지에는 두 사진을 나란히 배치합니다.</string>
+    <string name="body_compare_gesture">두 손가락으로 확대·축소하고 사진을 밀어 위치를 조절하세요.</string>
+    <string name="body_compare_divider">사진 비교 구분선</string>
+    <string name="body_compare_reset">사진 위치 초기화</string>
+    <string name="body_compare_change">변화</string>
+    <string name="body_compare_photo_index">%1$s · 사진 %2$d</string>
+    <string name="body_compare_selected">조정할 사진</string>
+    <string name="body_compare_choose_date">비교할 사진의 날짜를 선택하세요.</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="growth_title">Training progress analysis</string>
+    <string name="growth_subtitle">Training performance over the last %1$d weeks</string>
+    <string name="growth_growing">Improving</string>
+    <string name="growth_stable">Stable</string>
+    <string name="growth_plateau">Possible plateau</string>
+    <string name="growth_declining">Declining</string>
+    <string name="growth_insufficient">Insufficient data</string>
+    <string name="growth_total">Total exercises</string>
+    <string name="growth_declining_short">Declining</string>
+    <string name="stats_swipe_page">Page %1$d of %2$d</string>
+    <string name="growth_weeks">Last %1$d weeks</string>
+    <string name="growth_sample">Comparable: %1$d / Records in the same mode and location: %2$d</string>
+    <string name="growth_range">Analysis period · %1$s</string>
+    <string name="growth_recent">%1$s · %2$s × %3$d reps</string>
+    <string name="growth_rep_at_load">Max reps at %1$s</string>
+    <string name="growth_effort_at_load">%3$s at %1$s × %2$d reps</string>
+    <string name="growth_work_change">Working sets and volume · %1$s → %2$s</string>
+    <string name="growth_working_count">%1$d sets</string>
+    <string name="growth_empty">No training records match this period and filter.</string>
+    <string name="growth_best_load">Best load</string>
+    <string name="growth_least_assist">Least assistance</string>
+    <string name="growth_added_load">Added load</string>
+    <string name="growth_same_load">Reps at the same load</string>
+    <string name="growth_trend_up">%1$s increased</string>
+    <string name="growth_trend_down">%1$s decreased</string>
+    <string name="growth_rep_trend_up">More reps at the same load</string>
+    <string name="growth_rep_trend_down">Fewer reps at the same load</string>
+    <string name="growth_assist_up">Less assistance at the same reps</string>
+    <string name="growth_assist_down">More assistance at the same reps</string>
+    <string name="growth_effort_better">Lower exertion at the same load and reps</string>
+    <string name="growth_effort_worse">Higher exertion at the same load and reps</string>
+    <string name="growth_changed">The comparison is limited by changes in completed sets, workout setup, or recorded targets.</string>
+    <string name="growth_decision_growing">Both recent sessions improved over both baseline sessions.</string>
+    <string name="growth_decision_stable">The available sessions show no consistent increase or decrease.</string>
+    <string name="growth_decision_plateau">No clear improvement across at least %2$d comparable sessions spanning %1$d days.</string>
+    <string name="growth_decision_declining">Both recent sessions declined relative to both baseline sessions.</string>
+    <string name="growth_decision_insufficient">Comparable evidence is limited or the measures disagree.</string>
+    <string name="growth_help">About training progress analysis</string>
+    <string name="growth_rules">App rules · Compare the first %1$d and last %1$d sessions with matching setups. Look for repeated changes of %2$s%% in load, %3$s%% in estimated 1RM, or 1 repetition at the same load. Load and 1RM must also differ by at least %4$s kg.</string>
+    <string name="growth_plateau_rule">The %1$d-day, %2$d-session plateau rule is GYMNOTE’s initial criterion. Changed goals or workout setup and conflicting evidence limit interpretation. RPE and RIR provide context. Working-set count and volume describe training workload.</string>
+    <string name="growth_formula">The selected 1RM formula is used. Epley is load × (1 + reps / 30). Brzycki is 36 × load / (37 − reps). A single rep uses the actual load. Analysis estimates use external loads at up to %1$d reps and, when RPE is recorded, an RPE of at least %2$d.</string>
+    <string name="growth_limits">This analysis tracks logged performance. Estimated 1RM can differ from a measured maximum. Muscle size, fatigue, and recovery require separate evidence. With location separation enabled, the all-locations view uses the latest location for each exercise.</string>
+    <string name="growth_sources">Reynolds et al. (2006) · Prediction of one repetition maximum strength from multiple repetition maximum testing and anthropometry · PMID 16937972\nZourdos et al. (2016) · Novel Resistance Training-Specific Rating of Perceived Exertion Scale Measuring Repetitions in Reserve · PMID 26049792</string>
+</resources>

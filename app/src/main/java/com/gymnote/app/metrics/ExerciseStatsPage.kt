@@ -47,7 +47,7 @@ private enum class ExerciseValue(val label: Int) {
 
     fun value(rows: List<Lift>, data: DetailData): Double? = when (this) {
         Maximum -> rows.mapNotNull { it.kg }.maxOrNull()?.let(data::mass)
-        OneRm -> rows.mapNotNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, data.formula) }
+        OneRm -> rows.mapNotNull { it.estimatedOneRm(data.formula) }
             .maxOrNull()?.let(data::mass)
         Volume -> data.mass(rows.sumOf { it.volume })
         Sets -> rows.size.toDouble()

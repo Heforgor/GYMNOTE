@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="big_three_title">3대 운동 합계</string>
+    <string name="big_three_hint">벤치 프레스, 스쿼트, 데드리프트</string>
+    <string name="big_three_configure">종목 변경</string>
+    <string name="big_three_month">1개월</string>
+    <string name="big_three_quarter">3개월</string>
+    <string name="big_three_half">6개월</string>
+    <string name="big_three_year">1년</string>
+    <string name="big_three_bench">바벨 벤치 프레스</string>
+    <string name="big_three_squat">바벨 백 스쿼트</string>
+    <string name="big_three_deadlift">바벨 컨벤셔널 데드리프트</string>
+    <string name="big_three_incomplete">세 종목에 모두 기록이 생기면 합계를 표시합니다.</string>
+    <string name="big_three_no_record">기록 없음</string>
+    <string name="big_three_trend">3대 운동 합계 성장 추이</string>
+    <string name="big_three_bench_short">벤치 프레스</string>
+    <string name="big_three_squat_short">스쿼트</string>
+    <string name="big_three_deadlift_short">데드리프트</string>
+</resources>

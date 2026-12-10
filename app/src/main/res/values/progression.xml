@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="progression_set_target">세트별 목표</string>
+    <string name="progression_set_count">목표 일반 세트 수</string>
+    <string name="progression_count_help">비워 두면 예정 일반 세트 수를 사용합니다.</string>
+    <string name="progression_save_default">이 종목의 기본 목표로 저장</string>
+    <string name="progression_priority">세트별 목표를 먼저 적용합니다. 그다음 루틴의 세트 입력값, 현재 운동·루틴 목표, 종목 기본 목표를 적용합니다.</string>
+    <string name="progression_target_weight">목표 중량 (%1$s)</string>
+    <string name="progression_inherit">비워 둔 항목은 루틴 또는 종목의 목표를 따릅니다.</string>
+    <string name="progression_increase_weight">중량 증가 검토</string>
+    <string name="progression_increase_reps">반복 1회 증가</string>
+    <string name="progression_reduce">중량 감소 검토</string>
+    <string name="progression_defer">추천 보류</string>
+    <string name="progression_maintain">중량 유지</string>
+    <string name="progression_title">점진적 과부하</string>
+    <string name="progression_value">%1$s %2$s × %3$d회</string>
+    <string name="progression_set_result">%1$d세트 · %2$s</string>
+    <string name="progression_reason_increase">최근 두 운동에서 같은 조건의 예정 일반 세트를 모두 완료하고 반복 상한을 달성했습니다. 설정한 증량은 %1$s%%입니다. 새 중량에서는 목표 하한부터 시작해 보세요.</string>
+    <string name="progression_reason_reps">해당 세트가 반복 상한에 한 회 이상 남았습니다. 같은 중량에서 한 회 추가를 제안합니다.</string>
+    <string name="progression_reason_confirm">최근 운동에서 모든 세트가 상한을 달성했습니다. 같은 조건으로 다음 운동에서 한 번 더 확인하세요.</string>
+    <string name="progression_reason_reduce">동일 조건의 두 운동에서 이 세트가 목표 하한에 미달했습니다. 중량을 낮출지 검토하세요.</string>
+    <string name="progression_reason_large">설정한 증량이 %1$s%%입니다. 앱의 10%% 주의 기준을 넘으므로 중량을 유지하거나 가능한 더 작은 단위를 사용하세요.</string>
+    <string name="progression_reason_plates">등록된 원판으로 제안 중량을 구성할 수 없습니다.</string>
+    <string name="progression_reason_incomplete">예정 세트 수 또는 유효 완료 세트 수가 부족해 증량을 보류합니다.</string>
+    <string name="progression_reason_changed">중량, 세트 구성 또는 목표가 달라 같은 조건의 연속 달성을 확인할 수 없습니다.</string>
+    <string name="progression_reason_maintain">해당 세트의 최근 수행을 바탕으로 중량을 유지합니다. 피로로 반복 목표에 미달하면 무리해서 늘리지 마세요.</string>
+    <string name="progression_achieved">최근 운동 · 반복 상한 %1$d세트 달성 · 유효 완료 %2$d/%3$d세트</string>
+    <string name="progression_volume">완료 일반 세트 %1$d → %2$d · 볼륨 변화 %3$s%%</string>
+    <string name="progression_help">운동 추천 도움말</string>
+    <string name="progression_help_research">중량과 반복 수를 점진적으로 늘리는 두 방법 모두 훈련에 쓰입니다. Plotkin 등의 8주 연구에서는 대부분의 하체 측정 부위에서 두 방법의 근육 크기 변화가 비슷했습니다. ACSM 최신 지침은 개인의 목표에 따라 중량과 운동량을 조절하도록 안내합니다.</string>
+    <string name="progression_help_rules">예정 일반 세트 전부를 두 운동 연속으로 완료하고 반복 상한을 달성하면, 설정한 단위로 증량을 검토합니다. 10% 초과는 GYMNOTE의 주의 기준입니다. RPE·RIR은 선택 정보이며 운동량 증가는 참고로만 표시합니다. 추천은 기록에 따른 다음 세트 참고값입니다.</string>
+    <string name="progression_help_sources">ACSM · Progression Models in Resistance Training for Healthy Adults (2009) · doi:10.1249/MSS.0b013e3181915670\nPlotkin 외 · Progressive overload without progressing load? (2022) · doi:10.7717/peerj.14142\nACSM · Resistance Training Prescription for Muscle Function, Hypertrophy, and Physical Performance in Healthy Adults (2026) · doi:10.1249/MSS.0000000000003897</string>
+    <string name="progression_applied">추천을 다음 미완료 세트에 적용했습니다.</string>
+    <string name="entry_other_place_records">다른 장소 기록 보기</string>
+    <string name="entry_all_places_records">모든 장소 기록 보기</string>
+</resources>

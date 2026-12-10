@@ -1,7 +1,6 @@
 package com.gymnote.app.training
 
 import com.gymnote.app.ui.exerciseName
-import com.gymnote.app.ui.MenuIcon
 import com.gymnote.app.ui.currentGymResources
 import com.gymnote.app.ui.displayName
 import android.content.pm.ApplicationInfo
@@ -65,7 +64,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.room.withTransaction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -125,10 +123,9 @@ internal fun WorkoutEntry(
     val recordResources = currentGymResources()
     val invalidNumberLabel = gymString(R.string.entry_number_required)
     val gyms by remember(repo.db) { repo.dao.gyms() }.collectAsStateWithLifecycle(emptyList())
-    var showPrior by rememberSaveable(current) { mutableStateOf(false) }
     var otherPlace by rememberSaveable(current) { mutableStateOf(false) }
-    var prior by remember { mutableStateOf<PriorExercise?>(null) }
     var configureTarget by rememberSaveable(current) { mutableStateOf(false) }
+    var configureSetId by rememberSaveable(current) { mutableStateOf<String?>(null) }
     var showPlates by rememberSaveable(current) { mutableStateOf(false) }
     var bulkDialog by remember { mutableStateOf<Pair<WorkoutSet, Boolean>?>(null) }
     var inputScope by rememberSaveable(current) { mutableStateOf("one") }
@@ -152,13 +149,31 @@ internal fun WorkoutEntry(
     val showDemo = options["showWorkoutDemo"] != "false"
     var recent by remember(item.exerciseId, item.weightMode) { mutableStateOf(emptyList<RecentSetGroup>()) }
     LaunchedEffect(smart, item.exerciseId, item.weightMode) { recent = smart.recentSetGroups(item, includeIncomplete = true) }
+    val planValue by remember(repo.db, item.id) { repo.dao.settingValue(planKey(item)) }
+        .collectAsStateWithLifecycle(null)
+    val routineTarget = workout.routineId != null || workout.status == "ROUTINE"
+    val target = remember(options, item.exerciseId, planValue, routineTarget) {
+        storedProgressionPlan(planValue, item.exerciseId) ?: progressionDefault(options, item.exerciseId).let { defaults ->
+            if (routineTarget) defaults.copy(count = null) else defaults
+        }
+    }
+    val recommendationsEnabled = isLive && target.enabled && options["enableOverload"] != "false" &&
+        item.weightMode == "external" && !item.isTimedHold &&
+        (target.reps != null || target.overrides.isNotEmpty() || routineTarget && sets.any { it.plannedReps != null })
+    var progressionHistory by remember(item.id, workout.gymId) { mutableStateOf(emptyList<ProgressionSession>()) }
+    LaunchedEffect(smart, workout.id, workout.gymId, item, allItems, recommendationsEnabled) {
+        progressionHistory = if (recommendationsEnabled) smart.progressionHistory(workout, item) else emptyList()
+    }
+    val gym = gyms.find { it.id == workout.gymId }
+    val suggestion = remember(recommendationsEnabled, target, sets, progressionHistory, routineTarget, item.equipment, gym) {
+        if (!recommendationsEnabled) null else progressionSuggestion(
+            ProgressionSession(sets, target, routineTarget), progressionHistory,
+        ) { progressionCanLoad(item, gym, it) }
+    }
     val field = sets.find { it.id == fieldId }
     LaunchedEffect(current) { listState.scrollToItem(0) }
     val keypadField = field?.let { KeypadField(it.id, fieldWeight) }
     val keypadViewport = rememberKeypadViewport(listState, keypadField, sets.indexOf(field) + 1)
-    LaunchedEffect(showPrior, item.id, otherPlace, workout.gymId) {
-        if (showPrior) prior = smart.previous(workout, item, otherPlace)
-    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var workoutClock by remember(workout.id) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(lifecycle, workout.id, workout.status) {
@@ -662,37 +677,24 @@ internal fun WorkoutEntry(
                         }
                     }
                 }
-                Column {
-                    if (options["showComparison"] != "false") {
-                        TextButton(onClick = { showPrior = !showPrior }) {
-                            Text("${if (showPrior) "⌄" else "›"} ${gymString(R.string.previous_comparison)}")
-                        }
-                        if (showPrior) {
-                            val proposal = if (options["enableOverload"] != "false" && !otherPlace) {
-                                overload(
-                                    prior?.sets.orEmpty(),
-                                    options["overloadMin:${item.exerciseId}"]?.toIntOrNull(),
-                                    options["overloadMax:${item.exerciseId}"]?.toIntOrNull(),
-                                    options["stepMg:${item.exerciseId}"]?.toLongOrNull()
-                                )
-                            } else null
-                            PriorPanel(prior, gyms.find { it.id == prior?.workout?.gymId }?.name, !otherPlace, unit, done,
-                                proposal,
-                                { prior = null; otherPlace = !otherPlace },
-                                { prior?.let { previous -> write { undoable(smart.applyValues(item, previous), "이전 값을 적용했습니다.") } } },
-                                { proposal?.let { new -> write {
-                                    undoable(smart.applyRecommendation(item, new.weight), "제안 중량을 미완료 세트에 적용했습니다.")
-                                } } })
+                val visibleRecent = if (otherPlace) recent.filter { it.gymId != workout.gymId } else recent
+                EntryRecentRecords(visibleRecent, unit, workout.status == "ACTIVE") { replaceSets = it }
+                if (isLive && (otherPlace || recent.any { it.gymId != workout.gymId })) {
+                    TextButton(onClick = { otherPlace = !otherPlace }) {
+                        Text(gymString(if (otherPlace) R.string.entry_all_places_records else R.string.entry_other_place_records))
+                    }
+                }
+                if (isLive) ExerciseVideos(repo.db, item.exerciseId)
+                suggestion?.let { proposal ->
+                    ProgressionPanel(proposal, unit, options["useRir"] == "true",
+                        canApply = workout.status == "ACTIVE" && pendingChange == null && fieldId == null) {
+                        write {
+                            val before = smart.applyRecommendation(item, proposal, unit)
+                            undoable(before, recordResources.getString(R.string.progression_applied))
                         }
                     }
                 }
-                EntryRecentRecords(recent, unit, workout.status == "ACTIVE") { replaceSets = it }
-                if (isLive) ExerciseVideos(repo.db, item.exerciseId)
-                TextButton(onClick = openStats) {
-                    MenuIcon("chart", d.accent, Modifier.size(d.icon))
-                    Spacer(Modifier.width(d.cellGap))
-                    Text(gymString(R.string.stats_exercise_detail))
-                }
+                WorkoutStatsRow(gymString(R.string.stats_exercise_detail), d.accent, openStats)
             }
         }
         }
@@ -754,7 +756,10 @@ internal fun WorkoutEntry(
             closeKeyboard()
             if (sets.any { it.done }) confirmReplacement = true else replace()
         }
-        EntryOptionRow("check", gymString(R.string.rep_and_step_targets)) { showMenu = false; configureTarget = true }
+        if (editable) EntryOptionRow("check", gymString(R.string.rep_and_step_targets)) {
+            showMenu = false
+            configureTarget = true
+        }
         if (options["showPlates"] != "false" && workout.gymId != null && item.equipment == "바벨") {
             EntryOptionRow("weight", gymString(R.string.plate_setup)) { showMenu = false; showPlates = true }
         }
@@ -803,7 +808,10 @@ internal fun WorkoutEntry(
             close = { setMenu = null },
             edit = { mode -> setMenu = null; detailSet = row.id to mode },
             remove = { setMenu = null; remove(row) },
-            insertBefore = { setMenu = null; write { edits.addSet(item.id, row.id) } })
+            insertBefore = { setMenu = null; write { edits.addSet(item.id, row.id) } },
+            target = if (row.isProgressionSet() && !row.done && item.weightMode == "external" && !item.isTimedHold) {
+                { setMenu = null; configureSetId = row.id }
+            } else null)
     }
     replaceSets?.let { record ->
         EntryReplaceSetsDialog(replacingSets, { replaceSets = null }) {
@@ -852,14 +860,14 @@ internal fun WorkoutEntry(
             focus(row, weight, scopes[index].first)
         }
     }
-    if (configureTarget) TrainingTarget(options, item.exerciseId, { configureTarget = false }) { lower, upper, step ->
-        write {
-            repo.db.withTransaction {
-                repo.dao.save(Setting("overloadMin:${item.exerciseId}", lower.toString()))
-                repo.dao.save(Setting("overloadMax:${item.exerciseId}", upper.toString()))
-                repo.dao.save(Setting("stepMg:${item.exerciseId}", step.toString()))
+    val targetRow = sets.find { it.id == configureSetId && !it.done && it.isProgressionSet() }
+    if (configureTarget || targetRow != null) {
+        TrainingTarget(target, targetRow, unit, routineTarget, { configureTarget = false; configureSetId = null }) { plan, asDefault ->
+            write {
+                smart.saveTarget(item, plan, asDefault, targetRow?.id)
+                configureTarget = false
+                configureSetId = null
             }
-            configureTarget = false
         }
     }
     if (showPlates) {
@@ -952,7 +960,7 @@ internal fun EntrySetSummary(
 internal fun EntrySetMenu(
     exercise: String, row: WorkoutSet, number: Int, weight: String, reps: String, unit: String,
     rir: Boolean, effectiveRest: Int, close: () -> Unit, edit: (String) -> Unit,
-    remove: () -> Unit, insertBefore: () -> Unit,
+    remove: () -> Unit, insertBefore: () -> Unit, target: (() -> Unit)? = null,
 ) {
     val title = gymString(R.string.entry_set_sheet_title, exercise, number, weight.ifBlank { "—" }, unit, reps.ifBlank { "—" })
     EntryOptionSheet(title, close) {
@@ -965,6 +973,7 @@ internal fun EntrySetMenu(
             ?: row.completionIntervalMs?.let { "완료 간격 ${elapsed(it)}" }
         EntryOptionRow("timer", gymString(R.string.set_rest_setting),
             listOfNotNull(targetRest, actualRest).joinToString(" · ")) { edit("rest") }
+        if (target != null) EntryOptionRow("check", gymString(R.string.progression_set_target), select = target)
         EntryOptionRow("minus", gymString(R.string.entry_remove_set), select = remove)
         EntryOptionRow("plus", gymString(R.string.copy_previous_set), select = insertBefore)
     }

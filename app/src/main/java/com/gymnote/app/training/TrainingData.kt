@@ -37,8 +37,12 @@ internal class TrainingEdits(private val db: GymDatabase) {
     suspend fun changeSet(id: String, change: (WorkoutSet) -> WorkoutSet) = db.withTransaction {
         val row = requireNotNull(dao.set(id))
         val item = requireNotNull(dao.instance(row.instanceId))
-        check(dao.workout(item.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE")) { "운동 상태를 확인해 주세요." }
-        dao.save(change(row))
+        val workout = requireNotNull(dao.workout(item.workoutId))
+        check(workout.status in listOf("DRAFT", "ACTIVE", "ROUTINE")) { "운동 상태를 확인해 주세요." }
+        val updated = change(row)
+        if (row.type != updated.type) dao.trackProgressionPlan(workout, item, dao.rows(item.id))
+        dao.save(updated)
+        if (row.type != updated.type) dao.trackProgressionPlan(workout, item, dao.rows(item.id))
         dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
     }
     suspend fun changeExercise(id: String, change: (WorkoutExercise) -> WorkoutExercise) = db.withTransaction {
@@ -53,13 +57,18 @@ internal class TrainingEdits(private val db: GymDatabase) {
         val source = rows.getOrNull(p) ?: rows.lastOrNull() ?: WorkoutSet(instanceId = itemId)
         for ((index, row) in rows.withIndex()) if (index >= p) dao.save(row.copy(position = index + 1))
         dao.save(copySetForInsertion(source, p))
-        dao.instance(itemId)?.let { dao.reviseRoutine(it.workoutId, System.currentTimeMillis()) }
+        dao.instance(itemId)?.let { item ->
+            val workout = requireNotNull(dao.workout(item.workoutId))
+            dao.trackProgressionPlan(workout, item, dao.rows(item.id))
+            dao.reviseRoutine(item.workoutId, System.currentTimeMillis())
+        }
     }
     suspend fun deleteSet(id: String): WorkoutSet? = db.withTransaction {
         val row = dao.set(id) ?: return@withTransaction null
         val item = requireNotNull(dao.instance(row.instanceId))
         val workout = requireNotNull(dao.workout(item.workoutId))
         check(workout.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
+        dao.trackProgressionPlan(workout, item, dao.rows(item.id))
         dao.deleteSet(id)
         dao.rows(item.id).forEachIndexed { index, set ->
             if (set.position != index) dao.save(set.copy(position = index))
@@ -170,7 +179,10 @@ internal class TrainingEdits(private val db: GymDatabase) {
         dao.save(current.copy(exerciseId = id, nameKo = source.nameKo, nameEn = source.nameEn, equipment = source.equipment,
             primaryMuscle = source.primaryMuscle, secondaryMuscle = source.secondaryMuscle, restSeconds = null,
             weightMode = source.weightMode))
-        dao.save(WorkoutSet(instanceId = item.id))
+        val replacement = requireNotNull(dao.instance(item.id))
+        val firstSet = WorkoutSet(instanceId = item.id)
+        dao.save(firstSet)
+        dao.trackProgressionPlan(workout, replacement, listOf(firstSet))
         if (removed.any { it.id == workout.timerSetId }) dao.save(workout.copy(
             timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, timerSetId = null, resumeRest = false
         ))

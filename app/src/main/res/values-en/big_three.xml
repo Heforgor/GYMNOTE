@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="big_three_title">Big Three total</string>
+    <string name="big_three_hint">Bench press, squat, deadlift</string>
+    <string name="big_three_configure">Change lifts</string>
+    <string name="big_three_month">1 mo</string>
+    <string name="big_three_quarter">3 mo</string>
+    <string name="big_three_half">6 mo</string>
+    <string name="big_three_year">1 yr</string>
+    <string name="big_three_bench">Barbell bench press</string>
+    <string name="big_three_squat">Barbell back squat</string>
+    <string name="big_three_deadlift">Barbell conventional deadlift</string>
+    <string name="big_three_incomplete">The total appears when all three lifts have records.</string>
+    <string name="big_three_no_record">No record</string>
+    <string name="big_three_trend">Big Three progress</string>
+    <string name="big_three_bench_short">Bench press</string>
+    <string name="big_three_squat_short">Squat</string>
+    <string name="big_three_deadlift_short">Deadlift</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="growth_title">운동 성장 분석</string>
+    <string name="growth_subtitle">최근 %1$d주 운동 수행 변화</string>
+    <string name="growth_growing">성장 중</string>
+    <string name="growth_stable">유지 중</string>
+    <string name="growth_plateau">정체 의심</string>
+    <string name="growth_declining">수행 능력 감소</string>
+    <string name="growth_insufficient">기록 부족</string>
+    <string name="growth_total">전체 종목</string>
+    <string name="growth_declining_short">수행 감소</string>
+    <string name="stats_swipe_page">%1$d / %2$d 페이지</string>
+    <string name="growth_weeks">최근 %1$d주</string>
+    <string name="growth_sample">비교 가능 %1$d회 / 같은 조건의 기록 %2$d회</string>
+    <string name="growth_range">분석 기간 · %1$s</string>
+    <string name="growth_recent">%1$s · %2$s × %3$d회</string>
+    <string name="growth_rep_at_load">%1$s에서 최대 반복</string>
+    <string name="growth_effort_at_load">%1$s × %2$d회에서의 %3$s</string>
+    <string name="growth_work_change">일반 세트와 볼륨 · %1$s → %2$s</string>
+    <string name="growth_working_count">%1$d세트</string>
+    <string name="growth_empty">이 기간과 필터에 해당하는 운동 기록이 없습니다.</string>
+    <string name="growth_best_load">최고 중량</string>
+    <string name="growth_least_assist">최소 보조 중량</string>
+    <string name="growth_added_load">추가 중량</string>
+    <string name="growth_same_load">동일 중량 반복</string>
+    <string name="growth_trend_up">%1$s 증가</string>
+    <string name="growth_trend_down">%1$s 감소</string>
+    <string name="growth_rep_trend_up">동일 중량 반복 증가</string>
+    <string name="growth_rep_trend_down">동일 중량 반복 감소</string>
+    <string name="growth_assist_up">동일 반복에서 보조 중량 감소</string>
+    <string name="growth_assist_down">동일 반복에서 보조 중량 증가</string>
+    <string name="growth_effort_better">동일 중량·반복에서 체감 강도 감소</string>
+    <string name="growth_effort_worse">동일 중량·반복에서 체감 강도 증가</string>
+    <string name="growth_changed">완료 세트 수, 구성 또는 저장된 목표가 달라 비교 범위를 줄였습니다.</string>
+    <string name="growth_decision_growing">이전 두 기록보다 최근 두 기록에서 수행 향상이 반복됐습니다.</string>
+    <string name="growth_decision_stable">뚜렷한 반복 상승 또는 하락이 확인되지 않았습니다.</string>
+    <string name="growth_decision_plateau">최소 %1$d일 동안 비교 가능한 %2$d회 이상에서 뚜렷한 향상이 없었습니다.</string>
+    <string name="growth_decision_declining">이전 두 기록보다 최근 두 기록에서 수행 저하가 반복됐습니다.</string>
+    <string name="growth_decision_insufficient">비교 가능한 기록이 부족하거나 지표가 서로 충돌합니다.</string>
+    <string name="growth_help">운동 성장 분석 도움말</string>
+    <string name="growth_rules">앱 기준 · 같은 구성의 앞선 %1$d회와 최근 %1$d회를 비교합니다. 중량 %2$s%%, 예상 1RM %3$s%%, 또는 동일 중량에서 반복 1회 이상 변화가 반복될 때 추세를 봅니다. 중량과 1RM은 최소 %4$s kg 차이도 필요합니다.</string>
+    <string name="growth_plateau_rule">정체 의심의 %1$d일·%2$d회는 GYMNOTE의 초기 기준입니다. 목표·운동 구성이 달라지거나 지표가 충돌하면 판단을 제한합니다. RPE·RIR은 보조 근거이며, 세트 수와 볼륨은 훈련량을 보여줍니다.</string>
+    <string name="growth_formula">설정된 1RM 공식을 사용합니다. Epley는 중량 × (1 + 반복 / 30), Brzycki는 36 × 중량 / (37 − 반복)입니다. 1회 수행은 실제 중량을 표시합니다. 분석에서 추정값은 %1$d회 이하의 외부 중량 세트만 사용하고, RPE가 있으면 %2$d 이상인 세트를 사용합니다.</string>
+    <string name="growth_limits">이 분석은 기록된 운동 수행의 추세입니다. 예상 1RM은 실제 최대 중량과 다를 수 있으며 근성장, 피로도, 회복 상태를 확정할 수 없습니다. 모든 장소를 볼 때 장소 구분 설정이 켜져 있으면 종목별 최근 장소의 기록을 사용합니다.</string>
+    <string name="growth_sources">Reynolds 외 (2006) · Prediction of one repetition maximum strength from multiple repetition maximum testing and anthropometry · PMID 16937972\nZourdos 외 (2016) · Novel Resistance Training-Specific Rating of Perceived Exertion Scale Measuring Repetitions in Reserve · PMID 26049792</string>
+</resources>

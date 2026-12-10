@@ -38,7 +38,8 @@ import kotlinx.coroutines.launch
 @Composable fun ExercisePicker(db: GymDatabase, onBack: () -> Unit, single: Boolean = false,
     menuLayout: Boolean = false, allowCardioSelection: Boolean = false,
     stageCustomExercise: ((Exercise) -> Unit)? = null, stagedExercises: List<Exercise> = emptyList(),
-    statisticsUsage: Map<String, Pair<Int, Long>>? = null, onAdd: ((List<String>) -> Unit)? = null)  {
+    statisticsUsage: Map<String, Pair<Int, Long>>? = null, selectionFilter: ((Exercise) -> Boolean)? = null,
+    onAdd: ((List<String>) -> Unit)? = null)  {
     val dao = db.dao()
     val context = LocalContext.current
     val all by remember(db) { dao.exercises() }.collectAsState(emptyList())
@@ -108,16 +109,16 @@ import kotlinx.coroutines.launch
     val d = CatalogDesign
     val openCustom = { editing = Exercise(nameKo = "", custom = true) }
     val searchIndex = remember(catalog) { ExerciseSearchIndex(catalog) }
-    val matches = remember(catalog, dataset, query, tab, equipment, muscle, usage, language, statisticsUsage != null) {
+    val matches = remember(catalog, dataset, query, tab, equipment, muscle, usage, language, statisticsUsage != null, selectionFilter) {
         val rank = searchIndex.ranking(query)
         val rows = catalog.asSequence().filter { row ->
-            (statisticsUsage == null || row.id in usage) &&
+            (selectionFilter?.invoke(row) != false) && (statisticsUsage == null || row.id in usage) &&
                 row.matchesPickerEquipment(equipment) && row.matchesPickerMuscle(muscle, dataset?.get(row.id)?.filterMuscles) &&
                 when (tab) {
                     "좋아하는" -> row.favorite
                     "커스텀" -> row.custom
                     "자주하는", "최근" -> row.id in usage
-                    else -> statisticsUsage != null || row.isVisibleInBasicPicker(dataset.orEmpty().keys, query)
+                    else -> statisticsUsage != null || selectionFilter != null || row.isVisibleInBasicPicker(dataset.orEmpty().keys, query)
                 }
         }.mapNotNull { row -> rank(row)?.let { row to it } }.toList()
         when (tab) {

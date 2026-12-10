@@ -82,18 +82,18 @@ internal fun DetailHeader(title: String, back: () -> Unit, trailing: @Composable
 @Composable
 internal fun DetailValue(
     value: String, unit: String = "", unitColor: Color = d.lime, ink: Color = d.text,
-    size: TextUnit = d.detailNumber, center: Boolean = false,
+    size: TextUnit = d.detailNumber, center: Boolean = false, unitRatio: Float = d.detailUnitRatio,
 ) {
     val measure = rememberTextMeasurer()
     val style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
         val width = with(LocalDensity.current) { this@BoxWithConstraints.maxWidth.roundToPx() }
-        val line = remember(value, unit, width, measure, style, ink, unitColor, size) {
+        val line = remember(value, unit, width, measure, style, ink, unitColor, size, unitRatio) {
             var font = size
             fun make() = buildAnnotatedString {
                 withStyle(SpanStyle(color = ink, fontSize = font)) { append(value) }
                 if (value != "—" && unit.isNotBlank()) {
-                    withStyle(SpanStyle(color = unitColor, fontSize = font * d.detailUnitRatio)) { append(" "); append(unit) }
+                    withStyle(SpanStyle(color = unitColor, fontSize = font * unitRatio)) { append(" "); append(unit) }
                 }
             }
             var result = make()

@@ -5,6 +5,11 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.room.withTransaction
 import com.gymnote.app.metrics.workoutEnergyKcal
+import com.gymnote.app.training.ProgressionPlan
+import com.gymnote.app.training.SetProgressionTarget
+import com.gymnote.app.training.progressionPlan
+import com.gymnote.app.training.saveProgressionPlan
+import com.gymnote.app.training.trackProgressionPlan
 import java.time.Instant
 import java.time.ZoneId
 
@@ -62,18 +67,28 @@ class GymRepository(
         routine.id
     }
 
-    private suspend fun copyItems(sourceId: String, targetId: String) {
+    private suspend fun copyItems(
+        sourceId: String, targetId: String, preservedRoutinePlans: Map<String, ProgressionPlan> = emptyMap(),
+    ) {
         val groups = mutableMapOf<String, String>()
+        val sourceIsRoutine = dao.workout(sourceId)?.status == "ROUTINE"
         for (item in dao.items(sourceId)) {
             val copy = item.copy(id = newId(), workoutId = targetId,
                 groupId = item.groupId?.let { groups.getOrPut(it) { newId() } })
             dao.save(copy)
+            val sourcePlan = if (sourceIsRoutine) dao.progressionPlan(item) else preservedRoutinePlans[item.id]
+            val copiedTargets = mutableMapOf<String, SetProgressionTarget>()
             for (row in dao.rows(item.id)) {
+                val setId = newId()
                 dao.save(row.copy(
-                    id = newId(), instanceId = copy.id, done = false, completedAt = null,
+                    id = setId, instanceId = copy.id, done = false, completedAt = null,
                     completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = null,
                     plannedWeightMg = row.weightMg, plannedReps = row.reps
                 ))
+                sourcePlan?.overrides?.get(row.id)?.let { copiedTargets[setId] = it }
+            }
+            if (sourcePlan != null) {
+                dao.saveProgressionPlan(copy, sourcePlan.copy(expected = 0, overrides = copiedTargets, changedAfterCompletion = false))
             }
         }
     }
@@ -105,6 +120,7 @@ class GymRepository(
                     done = false, rpe = null, completedAt = null, completionIntervalMs = null, startedAt = null, actualRestMs = null,
                     plannedWeightMg = row.weightMg, plannedReps = row.reps))
             }
+            if (workout.status == "ACTIVE") dao.trackProgressionPlan(workout, item, dao.rows(item.id))
         }
         if (workout.status == "ROUTINE") dao.reviseRoutine(workoutId, now())
     }
@@ -149,8 +165,25 @@ class GymRepository(
         check(original.status == "ROUTINE" && original.deletedAt == null && original.revision == workout.routineRevision) {
             "원본 루틴이 변경되었습니다. 새 루틴을 선택해 주세요."
         }
-        dao.items(original.id).forEach { dao.deleteInstance(it.id) }
-        copyItems(id, original.id)
+        val originalItems = dao.items(original.id)
+        val templateGroups = originalItems.groupBy { it.exerciseId to it.weightMode }
+        val performedGroups = dao.items(id).groupBy { it.exerciseId to it.weightMode }
+        val preservedRoutinePlans = mutableMapOf<String, ProgressionPlan>()
+        for ((key, performedItems) in performedGroups) {
+            for ((template, performed) in templateGroups[key].orEmpty().zip(performedItems)) {
+                val plan = dao.progressionPlan(template) ?: continue
+                val before = dao.rows(template.id).groupBy { listOf(it.type, it.grip, it.weightMg, it.reps) }
+                val after = dao.rows(performed.id).groupBy { listOf(it.type, it.grip, it.plannedWeightMg, it.plannedReps) }
+                val overrides = after.flatMap { (role, rows) ->
+                    before[role].orEmpty().zip(rows).mapNotNull { (old, new) ->
+                        plan.overrides[old.id]?.let { new.id to it }
+                    }
+                }.toMap()
+                preservedRoutinePlans[performed.id] = plan.copy(overrides = overrides)
+            }
+        }
+        originalItems.forEach { dao.deleteInstance(it.id) }
+        copyItems(id, original.id, preservedRoutinePlans)
         dao.reviseRoutine(original.id, now())
     }
 
@@ -160,11 +193,13 @@ class GymRepository(
         val first = requireNotNull(dao.items(id).firstOrNull()) { "운동을 한 개 이상 추가해 주세요." }
         val timestamp = now()
         val zone = ZoneId.systemDefault()
-        dao.save(workout.copy(
+        val started = workout.copy(
             status = "ACTIVE", startedAt = timestamp, activeSince = timestamp, updatedAt = timestamp,
             activeMonotonicMs = monotonic(), bootCount = boot(), activeInstanceId = first.id, date = Instant.ofEpochMilli(timestamp)
                 .atZone(zone).toLocalDate().toString(), zoneId = zone.id
-        ))
+        )
+        dao.save(started)
+        for (item in dao.items(id)) dao.trackProgressionPlan(started, item, dao.rows(item.id))
     }
 
     suspend fun pause(id: String) = db.withTransaction {
@@ -208,6 +243,9 @@ class GymRepository(
         val timestamp = now()
         val elapsed = workout.elapsed(timestamp, monotonic(), boot())
         val kcal = workoutEnergyKcal(dao.latestWorkoutWeight(workout.date), elapsed)
+        for (item in dao.items(id)) {
+            if (dao.progressionPlan(item) != null) dao.trackProgressionPlan(workout, item, dao.rows(item.id))
+        }
         dao.save(workout.copy(
             status = "FINISHED", endedAt = timestamp, updatedAt = timestamp,
             elapsedMs = elapsed, estimatedKcal = kcal, activeSince = null, activeMonotonicMs = null,

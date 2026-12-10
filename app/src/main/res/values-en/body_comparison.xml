@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="body_compare_title">Body photo comparison</string>
+    <string name="body_compare_before">Before</string>
+    <string name="body_compare_after">After</string>
+    <string name="body_compare_side">Side by side</string>
+    <string name="body_compare_slider">Slider</string>
+    <string name="body_compare_need">Add at least two photos to your body records to compare them.</string>
+    <string name="body_compare_missing">Could not open a selected photo. Choose another date.</string>
+    <string name="body_compare_save">Save comparison image</string>
+    <string name="body_compare_saved">Comparison image saved.</string>
+    <string name="body_compare_failed">Could not save the comparison image.</string>
+    <string name="body_compare_export_hint">The saved image places both photos side by side.</string>
+    <string name="body_compare_gesture">Use two fingers to zoom in or out, and drag the photo to reposition it.</string>
+    <string name="body_compare_divider">Photo comparison divider</string>
+    <string name="body_compare_reset">Reset photo positions</string>
+    <string name="body_compare_change">Change</string>
+    <string name="body_compare_photo_index">%1$s · Photo %2$d</string>
+    <string name="body_compare_selected">Photo to adjust</string>
+    <string name="body_compare_choose_date">Choose the date of the photo to compare.</string>
+</resources>

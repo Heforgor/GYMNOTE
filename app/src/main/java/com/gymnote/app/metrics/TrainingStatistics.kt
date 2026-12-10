@@ -8,6 +8,7 @@ internal data class Lift(val workout: Workout, val movement: WorkoutExercise, va
     val kg get() = set.weightMg?.div(1_000_000.0)
     val volume get() = (kg ?: 0.0) * (set.reps ?: 0)
     val key get() = movement.exerciseId + "/" + movement.weightMode
+    fun estimatedOneRm(formula: String): Double? = FitnessMath.oneRm(kg ?: 0.0, set.reps ?: 0, formula)
 }
 internal fun lifts(workouts: List<Workout>, instances: List<WorkoutExercise>, sets: List<WorkoutSet>,
                    warmup: Boolean, drop: Boolean): List<Lift> {
@@ -43,7 +44,7 @@ internal fun accomplishments(rows: List<Lift>, formula: String): List<Achievemen
                 val sample = moves.first()
                 record(key, RecordKind.ExerciseVolume, sample, moves.sumOf { it.volume })
                 record(key, RecordKind.MaximumWeight, sample, moves.mapNotNull { it.kg }.maxOrNull())
-                record(key, RecordKind.EstimatedOneRm, sample, moves.mapNotNull { FitnessMath.oneRm(it.kg ?: 0.0, it.set.reps ?: 0, formula) }.maxOrNull())
+                record(key, RecordKind.EstimatedOneRm, sample, moves.mapNotNull { it.estimatedOneRm(formula) }.maxOrNull())
                 for ((mg, equal) in moves.groupBy { it.set.weightMg }) {
                     if (mg == null) continue
                     record(key, RecordKind.Repetitions, sample, equal.mapNotNull { it.set.reps }.maxOrNull()?.toDouble(), mg)

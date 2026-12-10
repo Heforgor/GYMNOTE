@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.R
 import com.gymnote.app.data.*
+import com.gymnote.app.metrics.BodyComparisonPage
 import com.gymnote.app.metrics.BodyEditor
 import com.gymnote.app.metrics.BodyRecords
 import com.gymnote.app.training.EntryOptionRow
@@ -88,6 +89,7 @@ fun HistoryScreen(
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     var bodyTab by rememberSaveable { mutableStateOf(false) }
     var bodyEditor by rememberSaveable { mutableStateOf<String?>(null) }
+    var bodyCompare by rememberSaveable { mutableStateOf(false) }
     var bodyDraftDate by rememberSaveable { mutableStateOf<String?>(null) }
 
     var muscles by rememberSaveable { mutableStateOf(false) }
@@ -100,13 +102,14 @@ fun HistoryScreen(
     var blocked by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focusCallback by rememberUpdatedState(onFocusChange)
-    val focused = workoutDraftDate != null || editor != null || details != null || bodyEditor != null
+    val focused = workoutDraftDate != null || editor != null || details != null || bodyEditor != null || bodyCompare
     val dayMarks = remember(workouts, instances, sets, bodies, muscles) {
         historyDayMarks(workouts, instances, sets, bodies, muscles)
     }
     LaunchedEffect(newBodyDate) {
         if (newBodyDate != null) {
             bodyTab = true
+            bodyCompare = false
             details = null
             editor = null
             workoutDraftDate = null
@@ -135,10 +138,11 @@ fun HistoryScreen(
             } catch (e: Exception) { problem = e.userMessage() }
         }
     }
-    ScreenMotion(details to bodyEditor, Modifier.fillMaxSize(), direction = { _, new ->
-        if (new.first == null && new.second == null) -1 else 1
-    }) { (selectedDetail, selectedBody) ->
+    ScreenMotion(Triple(details, bodyEditor, bodyCompare), Modifier.fillMaxSize(), direction = { _, new ->
+        if (new.first == null && new.second == null && !new.third) -1 else 1
+    }) { (selectedDetail, selectedBody, compare) ->
     when {
+        compare -> BodyComparisonPage(bodies, options.unit) { bodyCompare = false }
         selectedBody != null -> key(selectedBody) {
             val record = bodies.find { it.id == selectedBody && it.deletedAt == null }
             if (selectedBody == "new" || record != null) {
@@ -157,7 +161,7 @@ fun HistoryScreen(
         else -> {
             BackHandler(enabled = !bodyTab && query != null) { query = null }
             Column(Modifier.fillMaxSize().background(WorkoutDesign.background)) {
-                HistoryMainHeader(if (bodyTab) 1 else 0, { bodyTab = it == 1; query = null }) {
+                HistoryMainHeader(if (bodyTab) 1 else 0, { bodyTab = it == 1; query = null }, { bodyCompare = true }) {
                     if (!bodyTab) workoutDraftDate = day ?: LocalDate.now().toString() else {
                         bodyDraftDate = null
                         bodyEditor = "new"

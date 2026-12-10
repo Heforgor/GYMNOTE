@@ -94,7 +94,9 @@ internal data class DetailData(
 }
 
 @Composable
-internal fun rememberDetailData(db: GymDatabase, includeUsage: Boolean = false): DetailData {
+internal fun rememberDetailData(
+    db: GymDatabase, includeUsage: Boolean = false, excludeWarmup: Boolean = false,
+): DetailData {
     val dao = db.dao()
     val workouts by remember(db) { dao.workouts() }.collectAsStateWithLifecycle(emptyList())
     val exercises by remember(db) { dao.instances() }.collectAsStateWithLifecycle(emptyList())
@@ -102,7 +104,7 @@ internal fun rememberDetailData(db: GymDatabase, includeUsage: Boolean = false):
     val gyms by remember(db) { dao.gyms() }.collectAsStateWithLifecycle(emptyList())
     val prefs = settings(db)
     val place = prefs["statsPlace"].orEmpty()
-    val warmup = prefs["includeWarmup"] == "true"
+    val warmup = !excludeWarmup && prefs["includeWarmup"] == "true"
     val drops = prefs["includeDrop"] != "false"
     val sessions = remember(workouts, place) {
         workouts.filter { it.status == "FINISHED" && it.deletedAt == null && (place.isEmpty() || it.gymId == place) }

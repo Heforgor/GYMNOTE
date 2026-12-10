@@ -73,6 +73,11 @@ private fun LocalDate.shiftPeriod(count: Long, monthly: Boolean) = if (monthly) 
 private fun StatsRecord.beforeOrAt(cutoff: ZonedDateTime): Boolean =
     date < cutoff.toLocalDate() || (date == cutoff.toLocalDate() && time?.isAfter(cutoff.toInstant()) != true)
 
+private inline fun Lift.forEachPrimaryStatsMuscle(visit: (StatsMuscle) -> Unit) {
+    val primary = workoutMuscleGroups(movement.primaryMuscle)
+    StatsMuscle.entries.forEach { if (it.matches(primary)) visit(it) }
+}
+
 internal data class MuscleSetTotals(val completed: Int, val byPart: List<Double>)
 
 internal fun muscleSetTotals(records: List<StatsRecord>, now: ZonedDateTime, monthly: Boolean): MuscleSetTotals {
@@ -82,11 +87,7 @@ internal fun muscleSetTotals(records: List<StatsRecord>, now: ZonedDateTime, mon
     for (record in records) {
         val set = record.lift.set
         if (!set.done || set.type == "웜업" || record.date < start || !record.beforeOrAt(now) || !seen.add(set.id)) continue
-        val movement = record.lift.movement
-        val primary = workoutMuscleGroups(movement.primaryMuscle)
-        StatsMuscle.entries.forEach { group ->
-            if (group.matches(primary)) values[group.ordinal] += 1.0
-        }
+        record.lift.forEachPrimaryStatsMuscle { values[it.ordinal] += 1.0 }
     }
     return MuscleSetTotals(seen.size, values.toList())
 }
@@ -96,7 +97,9 @@ internal data class MuscleVolumeComparison(val current: Double, val previous: Do
     val weeklyBarTop get() = maxOf(current, previous)
 }
 
-internal fun comparisonVolumes(records: List<StatsRecord>, now: ZonedDateTime, monthly: Boolean): List<MuscleVolumeComparison> {
+internal fun comparisonVolumes(
+    records: List<StatsRecord>, now: ZonedDateTime, monthly: Boolean, includeDrop: Boolean = true,
+): List<MuscleVolumeComparison> {
     val current = now.toLocalDate().periodStart(monthly)
     val previous = current.shiftPeriod(-1, monthly)
     val previousRows = if (!monthly) {
@@ -108,8 +111,20 @@ internal fun comparisonVolumes(records: List<StatsRecord>, now: ZonedDateTime, m
         else records.filter { it.date >= previous && it.beforeOrAt(comparisonDay.atTime(now.toLocalTime()).atZone(now.zone)) }
     }
     val currentRows = records.filter { it.date >= current && it.beforeOrAt(now) }
+    fun primaryVolumes(rows: List<StatsRecord>): DoubleArray {
+        val volumes = DoubleArray(StatsMuscle.entries.size)
+        for ((lift) in rows) {
+            val set = lift.set
+            if (!set.done || set.type == "웜업" || (!includeDrop && set.type == "드랍")) continue
+            if ((set.reps ?: 0) <= 0 || (set.weightMg ?: 0L) < 0) continue
+            lift.forEachPrimaryStatsMuscle { volumes[it.ordinal] += lift.volume }
+        }
+        return volumes
+    }
+    val currentVolumes = primaryVolumes(currentRows)
+    val previousVolumes = primaryVolumes(previousRows)
     return StatsMuscle.entries.map { group ->
-        MuscleVolumeComparison(currentRows.total(StatsMetric.Volume, group), previousRows.total(StatsMetric.Volume, group))
+        MuscleVolumeComparison(currentVolumes[group.ordinal], previousVolumes[group.ordinal])
     }
 }
 

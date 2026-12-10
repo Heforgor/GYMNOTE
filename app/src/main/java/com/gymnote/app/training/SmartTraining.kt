@@ -5,7 +5,8 @@ import com.gymnote.app.data.*
 import com.gymnote.app.metrics.FitnessMath
 
 internal data class RecentSetGroup(
-    val workoutId: String, val date: String, val completedAt: Long, val sets: List<WorkoutSet>
+    val workoutId: String, val date: String, val completedAt: Long, val sets: List<WorkoutSet>,
+    val gymId: String? = null,
 )
 
 internal class SmartTraining(private val db: GymDatabase) {
@@ -35,7 +36,7 @@ internal class SmartTraining(private val db: GymDatabase) {
                 val completed = rows.map { it.set }.groupBy { it.instanceId }
                 exercises.flatMap { completed[it.id].orEmpty().sortedBy { set -> set.position } }
             }
-            RecentSetGroup(id, workout.date, workout.endedAt ?: workout.createdAt, sets)
+            RecentSetGroup(id, workout.date, workout.endedAt ?: workout.createdAt, sets, workout.gymId)
         }.sortedWith(compareByDescending<RecentSetGroup> { it.date }.thenByDescending { it.completedAt }.thenBy { it.workoutId })
     }
 
@@ -46,6 +47,7 @@ internal class SmartTraining(private val db: GymDatabase) {
         val source = recentSetGroups(current, includeIncomplete = true).firstOrNull { it.workoutId == record.workoutId }
         check(source?.sets == record.sets && record.sets.isNotEmpty()) { "과거 기록이 변경되었습니다." }
         val oldSets = dao.rows(current.id)
+        dao.trackProgressionPlan(workout, current, oldSets)
         if (oldSets.any { it.id == workout.timerSetId }) {
             dao.save(workout.copy(timerSetId = null, timerEndsAt = null, timerMonotonicMs = null,
                 timerRemainingMs = null, resumeRest = false))
@@ -56,6 +58,7 @@ internal class SmartTraining(private val db: GymDatabase) {
                 startedAt = null, completedAt = null, completionIntervalMs = null, actualRestMs = null,
                 rpe = null, plannedWeightMg = null, plannedReps = null))
         }
+        dao.trackProgressionPlan(workout, current, dao.rows(current.id))
     }
 
     suspend fun applyValues(item: WorkoutExercise, prior: PriorExercise): List<WorkoutSet> = db.withTransaction {
@@ -67,6 +70,7 @@ internal class SmartTraining(private val db: GymDatabase) {
         check(latest == prior.sets && dao.workout(prior.workout.id)?.deletedAt == null) {
             "이전 기록이 변경되었습니다. 비교를 다시 열어 주세요."
         }
+        dao.trackProgressionPlan(draft, item, before)
         val open = before.filterNot { it.done }
         latest.forEachIndexed { index, source ->
             val current = open.getOrNull(index)
@@ -76,6 +80,7 @@ internal class SmartTraining(private val db: GymDatabase) {
                 done = false, completedAt = null, completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = null
             ))
         }
+        dao.trackProgressionPlan(draft, item, dao.rows(item.id))
         before
     }
 
@@ -115,32 +120,73 @@ internal class SmartTraining(private val db: GymDatabase) {
         }
     }
 
-    suspend fun applyRecommendation(item: WorkoutExercise, mg: Long): List<WorkoutSet> = db.withTransaction {
-        val workout = requireNotNull(dao.workout(item.workoutId))
-        check(workout.status in listOf("DRAFT", "ACTIVE"))
-        val before = dao.rows(item.id)
-        before.filterNot { it.done }.forEach { row ->
-            dao.save(row.copy(weightMg = mg, originalUnit = "kg", originalWeight = displayWeight(mg, "kg")))
-        }
-        before
+    suspend fun progressionHistory(workout: Workout, item: WorkoutExercise): List<ProgressionSession> = db.withTransaction {
+        readProgressionHistory(workout, item)
     }
+
+    private suspend fun readProgressionHistory(workout: Workout, item: WorkoutExercise): List<ProgressionSession> {
+        val instances = dao.items(workout.id)
+        val occurrence = instances.filter { it.exerciseId == item.exerciseId && it.weightMode == item.weightMode }
+        val position = occurrence.indexOfFirst { it.id == item.id }
+        val partners = instances.filter { item.groupId != null && it.groupId == item.groupId && it.id != item.id }
+            .map { it.exerciseId to it.weightMode }
+        return dao.recentProgressionWorkouts(item.exerciseId, item.weightMode, workout.gymId, workout.date).map { previous ->
+            val previousItems = dao.items(previous.id)
+            val matches = previousItems.filter { it.exerciseId == item.exerciseId && it.weightMode == item.weightMode }
+            val previousItem = matches.getOrNull(position)
+            val previousPartners = previousItems.filter {
+                previousItem?.groupId != null && it.groupId == previousItem.groupId && it.id != previousItem.id
+            }.map { it.exerciseId to it.weightMode }
+            val compatible = previousItem != null && occurrence.size == matches.size &&
+                partners == previousPartners && previous.routineId == workout.routineId &&
+                previous.routineRevision == workout.routineRevision
+            ProgressionSession(previousItem?.let { dao.rows(it.id) }.orEmpty(),
+                previousItem?.let { dao.progressionPlan(it) }, previous.routineId != null, compatible)
+        }
+    }
+
+    suspend fun saveTarget(item: WorkoutExercise, plan: ProgressionPlan, asDefault: Boolean, setId: String?) = db.withTransaction {
+        val current = requireNotNull(dao.instance(item.id))
+        val workout = requireNotNull(dao.workout(current.workoutId))
+        check(current.exerciseId == item.exerciseId && workout.status in listOf("ROUTINE", "DRAFT", "ACTIVE"))
+        val rows = dao.rows(current.id)
+        check(setId == null || rows.any { it.id == setId && !it.done && it.isProgressionSet() })
+        val existing = dao.progressionPlan(current)
+        if (asDefault) dao.saveProgressionDefault(plan)
+        val count = rows.count(WorkoutSet::isProgressionSet)
+        val expected = if (workout.status == "ACTIVE") maxOf(existing?.expected ?: 0, existing?.count ?: 0, count) else 0
+        val changed = workout.status == "ACTIVE" && rows.any { it.done && it.isProgressionSet() } &&
+            (existing?.copy(expected = plan.expected) != plan)
+        dao.saveProgressionPlan(current, plan.copy(expected = expected,
+            changedAfterCompletion = changed || existing?.changedAfterCompletion == true))
+        if (workout.status == "ROUTINE") dao.reviseRoutine(workout.id, System.currentTimeMillis())
+    }
+
+    suspend fun applyRecommendation(item: WorkoutExercise, proposal: ProgressionSuggestion, unit: String): List<WorkoutSet> =
+        db.withTransaction {
+            val current = requireNotNull(dao.instance(item.id))
+            val workout = requireNotNull(dao.workout(current.workoutId))
+            check(workout.status == "ACTIVE" && current.exerciseId == item.exerciseId &&
+                current.weightMode == "external" && dao.setting("enableOverload") != "false")
+            val before = dao.rows(current.id)
+            val plan = dao.progressionPlan(current) ?: dao.progressionDefault(current.exerciseId).let { defaults ->
+                if (workout.routineId == null) defaults else defaults.copy(count = null)
+            }
+            val gym = workout.gymId?.let { dao.gym(it) }
+            val latest = progressionSuggestion(ProgressionSession(before, plan, workout.routineId != null),
+                readProgressionHistory(workout, current)) { weight -> progressionCanLoad(current, gym, weight) }
+            check(latest == proposal) { "운동 추천이 변경되었습니다. 현재 추천을 다시 확인해 주세요." }
+            val row = before.first { it.id == proposal.setId && !it.done && it.isProgressionSet() }
+            dao.save(applyProgressionInput(row, proposal, unit))
+            before
+        }
 }
 
 internal data class PriorExercise(val workout: Workout, val exercise: WorkoutExercise, val sets: List<WorkoutSet>)
 
-internal data class Overload(val kind: String, val weight: Long)
-
-internal fun overload(previous: List<WorkoutSet>, lower: Int?, upper: Int?, step: Long?): Overload? {
-    if (lower == null || upper == null || step == null || step <= 0 || lower <= 0 || upper < lower) return null
-    val last = previous.lastOrNull { it.done && it.type != "웜업" && it.type != "드랍" } ?: return null
-    val weight = last.weightMg?.takeIf { it > 0 } ?: return null
-    val reps = last.reps ?: return null
-    val rpe = last.rpe ?: return null
-    return when {
-        reps >= upper && rpe <= 8 -> Overload("증가", runCatching { Math.addExact(weight, step) }.getOrNull() ?: return null)
-        reps < lower && rpe >= 9 -> Overload("감소", (weight - step).coerceAtLeast(0))
-        else -> Overload("유지", weight)
-    }
+internal fun progressionCanLoad(item: WorkoutExercise, gym: Gym?, weight: Long): Boolean {
+    if (item.equipment != "바벨" || gym == null || gym.plates.isBlank()) return true
+    return weight % 1000L == 0L && plateLoad(weight, gym)?.total?.times(1000L) == weight
 }
 
 internal fun plateLoad(target: Long, gym: Gym): FitnessMath.Plates? {

@@ -44,8 +44,10 @@ abstract class GymDao {
     abstract fun goals(): Flow<List<Goal>>
     @Query("SELECT * FROM Gym ORDER BY isDefault DESC, name, id")
     abstract fun gyms(): Flow<List<Gym>>
-    @Query("SELECT * FROM Setting WHERE `key` NOT GLOB 'csv:match:set:*' ORDER BY `key`")
+    @Query("SELECT * FROM Setting WHERE `key` NOT GLOB 'csv:match:set:*' AND `key` NOT GLOB 'overloadPlan:*' ORDER BY `key`")
     abstract fun settings(): Flow<List<Setting>>
+    @Query("SELECT * FROM Setting WHERE `key` GLOB 'overloadPlan:*' ORDER BY `key`")
+    abstract fun growthGoalSnapshots(): Flow<List<Setting>>
     @Query("SELECT * FROM CalcResult ORDER BY createdAt DESC, id")
     abstract fun calculations(): Flow<List<CalcResult>>
 
@@ -79,8 +81,14 @@ abstract class GymDao {
     abstract fun latestFinished(): Flow<Long?>
     @Query("SELECT * FROM Gym WHERE isDefault=1 ORDER BY id LIMIT 1")
     abstract suspend fun defaultGym(): Gym?
+    @Query("SELECT * FROM Gym WHERE id=:id")
+    abstract suspend fun gym(id: String): Gym?
     @Query("SELECT value FROM Setting WHERE `key`=:key")
     abstract suspend fun setting(key: String): String?
+    @Query("SELECT value FROM Setting WHERE `key`=:key")
+    abstract fun settingValue(key: String): Flow<String?>
+    @Query("SELECT * FROM Setting WHERE `key` IN (:keys)")
+    abstract suspend fun progressionSettings(keys: List<String>): List<Setting>
 
     @Query("""SELECT s.* FROM WorkoutSet s
         JOIN Setting origin ON origin.`key` = 'csv:match:set:' || s.id
@@ -115,6 +123,12 @@ abstract class GymDao {
         AND i.weightMode=:weightMode AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.instanceId=i.id AND s.done=1)
         ORDER BY w.date DESC, COALESCE(w.endedAt,w.createdAt) DESC, i.position DESC LIMIT 1""")
     abstract suspend fun previousDifferentPlace(exerciseId: String, gymId: String?, weightMode: String): WorkoutExercise?
+
+    @Query("""SELECT w.* FROM Workout w WHERE w.status='FINISHED' AND w.deletedAt IS NULL
+        AND w.gymId IS :gymId AND w.date <= :through
+        AND EXISTS (SELECT 1 FROM WorkoutExercise i WHERE i.workoutId=w.id AND i.exerciseId=:exerciseId AND i.weightMode=:mode)
+        ORDER BY w.date DESC, COALESCE(w.endedAt,w.createdAt) DESC, w.id LIMIT 2""")
+    abstract suspend fun recentProgressionWorkouts(exerciseId: String, mode: String, gymId: String?, through: String): List<Workout>
 
     @Query("""SELECT s.*, w.id AS parentWorkoutId FROM WorkoutSet s
         JOIN WorkoutExercise i ON s.instanceId=i.id JOIN Workout w ON i.workoutId=w.id
