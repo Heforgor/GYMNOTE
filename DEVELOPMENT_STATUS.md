@@ -3,12 +3,12 @@
 이 문서는 현재 상태와 이어서 할 작업만 관리한다. 과거 작업 일지, 상세 테스트 로그 및 출시 이력은 담당 문서와 Git에서 확인한다. 아래 상태는 기존 문서 기록을 정리한 것이며 새 검증 결과가 아니다.
 
 ## 1. 현재 버전
-- 문서상 최신 정식 출시: v1.0.5, versionCode 27 ([README.md](README.md), [CHANGELOG.md](CHANGELOG.md)).
-- 로컬 설정 버전: 기존 최신 작업 기록상 v1.0.5. 실제 `app/build.gradle.kts`의 versionName/versionCode와 현재 GitHub Releases는 필요 시 확인한다.
+- 문서상 최신 정식 출시: v1.0.6, versionCode 28 ([README.md](README.md), [CHANGELOG.md](CHANGELOG.md)).
+- 로컬 설정 버전 및 실제 GitHub 게시 상태: 미확인. README의 v1.0.6 표기와 `app/build.gradle.kts`의 versionName/versionCode, GitHub Releases를 필요 시 대조한다.
 - 패키지 `com.heforgor.gymnote`, Room 스키마 5, 기존 개발 브랜치 `codex/gymnote-android`는 문서상 값이다. 현재 체크아웃·스키마 실물은 미확인이다.
 - 일반 개발은 버전 변경·커밋·푸시·출시 없이 진행한다. 출시 시 기존 인증서와 사용자 데이터를 보존한다.
 
-## 2. 최근 작업 및 미출시 상태
+## 2. 최근 작업 (기존 기록 기준)
 - #65·#66: ExerciseVideos.kt 썸네일의 상태 로더를 영상 ID 기반 상태와 LaunchedEffect로 변경. 제목 조회·저장 유지. 통계 메인 세로 LazyColumn 태그를 사용해 회복 기준·열량 계측 테스트의 스크롤 대상을 수정했다.
 - 부위별 볼륨 비교: 세트 카드와 주동근 전용 기록·분류를 공유하고 요약과 ChangePlot에 같은 결과를 전달한다. 다른 통계의 집계는 유지한다.
 - 운동 성장 분석: 4·8·12주 기간 저장·메인/상세 연동, 상태 필터·종목별 근거, 두 페이지 스와이프. 기존 기록에서 재계산한다.
@@ -18,7 +18,7 @@
 - 최고 기록: 허용된 PR 유형 우선, 중량 우선·세션 중복 방지, 5초 골드 알림 및 전체 휴식 타이머 창 내 표시.
 - 운동 세트 통계: 주동근 기준, 부위별 볼륨과 별도 스와이프 페이지, 주·월 기간·도움말·막대 가독성.
 - 휴식·영상: 종목별 기본 휴식에 ± 조절값 저장, 일반·Deep Voice에 사용자 종료음 연결, 유튜브 링크 복수 등록·제목·썸네일.
-- 상세 사용자 변경사항은 [CHANGELOG.md](CHANGELOG.md)의 미출시 항목 및 `release-notes/UNRELEASED.md`를 참조한다. 위 기능의 초기 작업 지시를 다시 실행하지 않는다.
+- 위 기능은 CHANGELOG의 v1.0.6 항목에 대부분 기록되어 있다. 실제 출시 커밋 포함 여부 및 이후 미출시 변경은 현행 Git 이력과 `release-notes/UNRELEASED.md`에서 확인한다. 초기 작업 지시를 다시 실행하지 않는다.
 
 ## 3. 진행 중·보류·알려진 제한
 - 부위별 볼륨: 실기기에서 보고된 기존 수치 차이의 원인은 아직 확정하지 못했다. 실제 CSV 재현 및 표시 대조가 남아 있다.
@@ -49,6 +49,6 @@
 
 ## 6. 관련 문서
 - [AGENTS.md](AGENTS.md): 개발·승인·검증 규칙 / [DATABASE.md](DATABASE.md): 데이터와 계산 기준 / [BACKUP.md](BACKUP.md): 백업·복원.
-- [REQUIREMENTS.md](REQUIREMENTS.md), [INTERACTIONS.md](INTERACTIONS.md), [UI_DESIGN.md](UI_DESIGN.md): 기능·화면 명세(최신 승인 및 구현과 대조).
+- [REQUIREMENTS.md](REQUIREMENTS.md), [UI_DESIGN.md](UI_DESIGN.md): 기능·화면 명세(최신 승인 및 구현과 대조).
 - [TEST_CHECKLIST.md](TEST_CHECKLIST.md): 검증 기록 / [CHANGELOG.md](CHANGELOG.md): 변경 이력 / [COMMAND_GUIDE.md](COMMAND_GUIDE.md): 사용자 명령어.
 - 과거 상세 작업 이력은 Git에서 확인하되, 교체 전 원본 및 미커밋 고유 정보의 복구 가능 여부를 확인한다. 이번 문서 정리에서는 실제 저장소·빌드·CI를 검증하지 않았다.

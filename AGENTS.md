@@ -22,7 +22,7 @@
 - [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md): 현재 버전·최근 작업·미완료/미검증·다음 작업의 기존 항목을 갱신한다. 작업별 새 섹션을 추가하거나 과거 상세 이력을 누적하지 않는다. 완료 변경은 기능별 한 줄로 요약하고 출시 확인 후 정리한다. 상세 명세·검증·변경 이력은 담당 문서에만 기록한다. 50~80줄을 목표로 하되 중요 정보는 분량 때문에 삭제하지 않는다. 버전은 필요 시 실제 Gradle 설정과 정식 출시 상태를 대조하며 불일치는 명시한다.
 - [TEST_CHECKLIST.md](TEST_CHECKLIST.md): 최신 검증 결과·환경 오류·미검증 및 재사용 체크리스트를 기존 항목에서 갱신한다. 작업별 과거 검증 섹션을 누적하지 않는다. 후속 성공 근거 없이 미검증을 완료 처리하지 않으며 관련 기능 검증 시 필요한 부분만 읽는다.
 - [CHANGELOG.md](CHANGELOG.md), `release-notes/`: 사용자에게 보이는 변경이나 출시 상태가 달라진 경우만 해당 기록을 갱신한다.
-- [DATABASE.md](DATABASE.md), [BACKUP.md](BACKUP.md): 데이터 계약·계산·백업 관련 작업 시 참조한다. [REQUIREMENTS.md](REQUIREMENTS.md), [INTERACTIONS.md](INTERACTIONS.md), [UI_DESIGN.md](UI_DESIGN.md)는 해당 기능·화면 작업 시 필요한 부분만 확인한다.
+- [DATABASE.md](DATABASE.md), [BACKUP.md](BACKUP.md): 데이터 계약·계산·백업 관련 작업 시 참조한다. [REQUIREMENTS.md](REQUIREMENTS.md), [UI_DESIGN.md](UI_DESIGN.md)는 해당 기능·화면 작업 시 필요한 부분만 확인한다. 기능·화면 동작·상태 전이는 REQUIREMENTS.md의 기존 R01~R14 항목에서 갱신한다.
 - [README.md](README.md)는 사용자 관리 문서다. 일반 개발 중 수정하지 않으며 정식 게시 성공 후 지정된 출시 정보 한 줄만 갱신한다. 프로젝트 정보가 필요한 경우에만 읽는다.
 - [COMMAND_GUIDE.md](COMMAND_GUIDE.md)는 명령·자동화 방식 변경 시에만 관련 부분을 갱신한다. 중복 문서를 만들거나 동일 내용을 여러 문서에 상세히 기록하지 않는다. 과거 기록은 Git 등에서 복구 가능한지 확인한 뒤 압축하며 고유 정보와 미검증 항목은 보존한다.
 
