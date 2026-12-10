@@ -1,6 +1,12 @@
 # 검증 체크리스트
 아래는 테스트 계획과 이전 버전의 실제 기록이다. 결과에는 기기, OS, 빌드와 오류를 남긴다.
 
+## #65·#66 Lint 및 계측 테스트 회귀 검증
+
+- [x] 수정 전 debug Lint에서 영상 썸네일의 실제 상태 대입을 놓친 오류 1건을 재현했다.
+- `:app:assembleDebug`, `:app:testDebugUnitTest` 100건, `:app:lintDebug`, `:app:lintRelease`, `:app:compileDebugAndroidTestKotlin` 통과. Lint 오류는 양쪽 0건이고 경고는 debug 159건, release 160건이다. 에뮬레이터 및 로컬 계측 실행은 생략했고 두 계측 테스트의 실제 실행은 GitHub Actions 확인 대상으로 남았다.
+- [ ] GitHub Actions에서 MuscleRecoveryScreenTest와 WorkoutEnergyScreenTest의 대상 메서드를 실행해 세로 목록 스크롤 이후 기존 단언을 확인한다.
+
 ## 부위별 볼륨 주동근 집계 검증
 
 - [x] 호출 경로 재연결 후 `:app:compileDebugKotlin`과 관련 단위 테스트 11건 통과. 제공 수치를 재현한 입력에서 그래프에 전달하는 여섯 부위의 현재값·증감량, 주별·월별 보조근 설정 독립성 및 드랍 설정 유지 확인.

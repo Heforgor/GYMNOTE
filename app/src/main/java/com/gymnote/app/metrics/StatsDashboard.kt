@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +67,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val d = StatsDesign
+internal const val STATS_DASHBOARD_LIST_TAG = "stats-dashboard-list"
 
 @Composable
 fun StatsScreen(db: GymDatabase, onEnterWeight: (String) -> Unit = {}) {
@@ -139,7 +141,7 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
     val shortDay = (0..6).map { DayOfWeek.SUNDAY.plus(it.toLong()).getDisplayName(TextStyle.NARROW, locale) }
 
     LazyColumn(
-        Modifier.fillMaxSize().background(d.background), state = scrollState,
+        Modifier.fillMaxSize().background(d.background).testTag(STATS_DASHBOARD_LIST_TAG), state = scrollState,
         contentPadding = PaddingValues(start = d.inset, end = d.inset, top = d.chartGap, bottom = d.sectionGap),
     ) {
         item(key = "fatigue") {

@@ -1,5 +1,11 @@
 # GYMNOTE 개발 상태
 
+## #65·#66 Lint 및 계측 테스트 오류 수정 · 설정 버전 v1.0.5 유지
+
+- 수정 전 로컬 `lintDebug`에서 ExerciseVideos.kt의 `ProduceStateDoesNotAssignValue`를 재현했다. 실제 `value` 대입을 검사가 상태 쓰기로 인식하지 못했다. 영상 ID로 초기화되는 상태와 LaunchedEffect로 썸네일을 갱신하며 기존 제목 조회와 저장은 유지한다.
+- 통계 메인의 세로 LazyColumn을 태그로 지정했다. 회복 기준 미리보기와 예상 소비 열량 테스트가 가로 스와이프 영역 대신 그 목록을 사용하며 기존 검증 조건을 유지한다.
+- `:app:assembleDebug`, `:app:testDebugUnitTest` 100건, `:app:lintDebug`, `:app:lintRelease`, `:app:compileDebugAndroidTestKotlin` 통과. Lint 오류는 양쪽 0건이고 경고는 debug 159건, release 160건이다. 에뮬레이터 및 로컬 계측 실행은 생략했고 두 계측 테스트의 실제 실행은 GitHub Actions 확인 대상으로 남았다.
+
 ## 부위별 운동 볼륨 · 설정 버전 v1.0.5 유지
 
 - **후속 수정.** 이전 변경은 집계 함수 안에서 주동근을 다시 분류했지만, 볼륨 카드의 상위 호출은 보조근 설정이 반영된 공용 기록을 계속 받았다. 이번에는 세트 카드와 같은 주동근 전용 기록·분류를 공유하고, 같은 결과를 볼륨 요약과 ChangePlot에 전달한다. 다른 통계의 공용 기록은 유지했다. 이전 로컬 함수 자체에서 보조근 합산은 확인되지 않아 실기기 차이의 원인은 아직 확인되지 않았다.

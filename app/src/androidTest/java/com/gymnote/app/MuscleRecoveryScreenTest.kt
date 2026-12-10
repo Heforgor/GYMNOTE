@@ -1,12 +1,12 @@
 package com.gymnote.app
 
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -20,6 +20,7 @@ import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
+import com.gymnote.app.metrics.STATS_DASHBOARD_LIST_TAG
 import com.gymnote.app.metrics.StatsScreen
 import com.gymnote.app.ui.GymTheme
 import kotlinx.coroutines.runBlocking
@@ -53,7 +54,7 @@ class MuscleRecoveryScreenTest {
         }
         compose.setContent { GymTheme(emptyMap()) { StatsScreen(db) } }
         val detail = "근육군별 실제 수치"
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText(detail))
+        compose.onNodeWithTag(STATS_DASHBOARD_LIST_TAG).performScrollToNode(hasText(detail))
         compose.onNodeWithText(detail).performClick()
         compose.onNodeWithText("주동근·보조근 상세").performScrollTo().performClick()
         val slider = compose.onNodeWithContentDescription("회복 기준 미리보기")

@@ -1,5 +1,6 @@
 package com.gymnote.app.training
 
+import android.graphics.Bitmap
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -103,8 +104,9 @@ private fun ExerciseVideoCard(video: ExerciseVideo, store: ExerciseVideoStore, r
     val context = LocalContext.current
     val write = rememberWrite()
     var menu by remember { mutableStateOf(false) }
-    val bitmap by produceState<android.graphics.Bitmap?>(null, video.id) {
-        value = ExerciseVideoMetadata.thumbnail(video)
+    var bitmap by remember(video.id) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(video.id) {
+        bitmap = ExerciseVideoMetadata.thumbnail(video)
     }
     var fetchedTitle by remember(video.id) { mutableStateOf("") }
     LaunchedEffect(store, video.id, video.title) {

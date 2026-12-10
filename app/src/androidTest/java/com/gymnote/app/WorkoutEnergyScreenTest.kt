@@ -1,10 +1,10 @@
 package com.gymnote.app
 
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -19,6 +19,7 @@ import com.gymnote.app.data.Workout
 import com.gymnote.app.history.HistoryDetail
 import com.gymnote.app.history.HistoryOptions
 import com.gymnote.app.metrics.SHOW_WORKOUT_ENERGY
+import com.gymnote.app.metrics.STATS_DASHBOARD_LIST_TAG
 import com.gymnote.app.metrics.StatsScreen
 import com.gymnote.app.ui.GymTheme
 import kotlinx.coroutines.runBlocking
@@ -46,7 +47,7 @@ class WorkoutEnergyScreenTest {
         }
         compose.setContent { GymTheme(emptyMap()) { StatsScreen(db) } }
         val detail = "상세 통계"
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText(detail))
+        compose.onNodeWithTag(STATS_DASHBOARD_LIST_TAG).performScrollToNode(hasText(detail))
         compose.onNodeWithText(detail).performClick()
         awaitDisplayed("257.25\u2009kcal")
         val coverage = "2회 중 1회의 추정값을 합산했습니다."
