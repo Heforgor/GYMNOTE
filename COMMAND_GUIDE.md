@@ -30,9 +30,8 @@ AGENTS.md의 지침을 준수하고 DEVELOPMENT_STATUS.md에서 현재 상태를
 
 ## 2. 일반 개발 저장 (출시 없음)
 1. Codex 작업의 Keep All 및 저장 후 변경사항·검증 결과를 확인한다.
-2. `Alt + 0` → 변경 파일 선택 → 커밋 메시지 입력 → Commit(로컬 저장) 또는 Commit and Push(GitHub 저장). 여러 작업을 로컬에서 각각 커밋하고 나중에 함께 Push해도 된다.
+2. `Alt + 0` → 변경 파일 선택 → 커밋 메시지 입력 → Commit(로컬 (저장) 또는 Commit and Push(GitHub 저장). 여러 작업을 로컬에서 각각 커밋하고 나중에 함께 Push해도 된다.Ctrl + Shift + K)
 3. 푸시 후 [GitHub Actions](https://github.com/Heforgor/GYMNOTE/actions)의 build와 instrumented 결과를 확인한다. 실패 시 해당 로그를 위 Codex 오류 수정 명령으로 전달하고 수정 후 다시 커밋·푸시한다.
-
 일반 저장은 버전 변경·Release APK 빌드·태그 생성·정식 게시와 별개다. 커밋 메시지는 변경 설명이며 명령어가 아니다. 개인 데이터·키·토큰·무관한 변경 포함 금지. Codex 추론 수준은 단순 커밋 Low, 오류 수정은 난도에 따라 Low~Medium 이상.
 
 ## 3. Terminal 직접 출시 (기본, Codex 불필요)
