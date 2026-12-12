@@ -24,6 +24,24 @@ internal suspend fun GymDao.resetUnfinishedTimedHolds(workoutId: String) {
     }
 }
 
+// Use the same templates for newly added and replaced exercises.
+internal suspend fun GymDao.seedExercise(
+    workout: Workout, item: WorkoutExercise, loadRecent: Boolean,
+): List<WorkoutSet> {
+    val previous = if (loadRecent && setting("autoLoad") != "false")
+        previousInstance(item.exerciseId, workout.gymId, item.weightMode) else null
+    save(item.copy(restSeconds = previous?.restSeconds))
+    val seeds = previous?.let { rows(it.id).filter(WorkoutSet::done) }.orEmpty()
+    val sets = if (seeds.isEmpty()) listOf(WorkoutSet(instanceId = item.id))
+    else seeds.mapIndexed { position, row ->
+        row.copy(id = newId(), instanceId = item.id, position = position,
+            done = false, rpe = null, completedAt = null, completionIntervalMs = null, startedAt = null, actualRestMs = null,
+            plannedWeightMg = row.weightMg, plannedReps = row.reps)
+    }
+    sets.forEach { save(it) }
+    return sets
+}
+
 class GymRepository(
     val db: GymDatabase,
     private val now: () -> Long = System::currentTimeMillis,
@@ -110,17 +128,8 @@ class GymRepository(
                 secondaryMuscle = exercise.secondaryMuscle, equipment = exercise.equipment,
                 weightMode = exercise.weightMode, position = start + index
             )
-            val previous = if (workout.status != "ROUTINE" && dao.setting("autoLoad") != "false")
-                dao.previousInstance(id, workout.gymId, item.weightMode) else null
-            dao.save(item.copy(restSeconds = previous?.restSeconds))
-            val seeds = previous?.let { dao.rows(it.id).filter(WorkoutSet::done) }.orEmpty()
-            if (seeds.isEmpty()) dao.save(WorkoutSet(instanceId = item.id))
-            else seeds.forEachIndexed { position, row ->
-                dao.save(row.copy(id = newId(), instanceId = item.id, position = position,
-                    done = false, rpe = null, completedAt = null, completionIntervalMs = null, startedAt = null, actualRestMs = null,
-                    plannedWeightMg = row.weightMg, plannedReps = row.reps))
-            }
-            if (workout.status == "ACTIVE") dao.trackProgressionPlan(workout, item, dao.rows(item.id))
+            val sets = dao.seedExercise(workout, item, loadRecent = workout.status != "ROUTINE")
+            if (workout.status == "ACTIVE") dao.trackProgressionPlan(workout, item, sets)
         }
         if (workout.status == "ROUTINE") dao.reviseRoutine(workoutId, now())
     }

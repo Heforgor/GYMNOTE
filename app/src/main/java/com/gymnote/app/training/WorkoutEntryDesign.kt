@@ -47,6 +47,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.*
@@ -207,7 +208,7 @@ internal object WorkoutEntryDesign {
 
 @Composable
 internal fun EntryHeader(
-    time: String, index: Int, count: Int, paused: Boolean, back: () -> Unit, menu: () -> Unit
+    timeText: () -> String, index: Int, count: Int, paused: Boolean, back: () -> Unit, menu: () -> Unit
 ) {
     val d = WorkoutEntryDesign
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = d.headerHeight)) {
@@ -226,6 +227,7 @@ internal fun EntryHeader(
                     drawLine(d.text, tip, Offset(size.width * .65f, size.height * .83f), stroke, cap = StrokeCap.Round)
                 }
             }
+            val time = timeText()
             val timeSize = if (time.length > 5) d.longClockSize else d.clockSize
             Text(time, color = if (paused) d.muted else d.text, fontWeight = FontWeight.Bold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(
@@ -293,8 +295,7 @@ internal fun EntryRestBar(
     trace: RestTimerTrace?, source: String,
     keypad: KeypadViewport, closeKeypad: () -> Unit,
 ) {
-    val timer = display.value
-    val remaining = timer.seconds
+    val running by remember(display) { derivedStateOf { display.value.running } }
     val d = WorkoutEntryDesign
     val onExpand by rememberUpdatedState(expand)
     val onCloseKeypad by rememberUpdatedState(closeKeypad)
@@ -339,15 +340,25 @@ internal fun EntryRestBar(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val clockStyle = MaterialTheme.typography.headlineSmall.copy(
                 fontSize = d.timerClock, lineHeight = d.timerClock * 1.2f, fontWeight = FontWeight.Bold)
-            val unit = gymString(R.string.seconds)
-            Row(Modifier.weight(1f).clickable(onClick = expand).clearAndSetSemantics {
-                contentDescription = "$remaining $unit"
-            }, verticalAlignment = Alignment.CenterVertically) {
-                key(timerSetId) { RollingRestDigits(remaining, clockStyle, d.text) }
-                Text(unit, Modifier.padding(start = 5.dp), color = d.text, style = clockStyle)
-            }
-            EntryTimerButtons(actions, running = timer.running, expanded = false)
+            CompactRestClock(display, timerSetId, clockStyle, expand, Modifier.weight(1f))
+            EntryTimerButtons(actions, running = running, expanded = false)
         }
+    }
+}
+
+@Composable
+private fun CompactRestClock(
+    display: State<RestTimerDisplay>, timerSetId: String?, style: TextStyle,
+    expand: () -> Unit, modifier: Modifier,
+) {
+    val remaining = display.value.seconds
+    val unit = gymString(R.string.seconds)
+    val ink = WorkoutEntryDesign.text
+    Row(modifier.clickable(onClick = expand).clearAndSetSemantics {
+        contentDescription = "$remaining $unit"
+    }, verticalAlignment = Alignment.CenterVertically) {
+        key(timerSetId) { RollingRestDigits(remaining, style, ink) }
+        Text(unit, Modifier.padding(start = 5.dp), color = ink, style = style)
     }
 }
 

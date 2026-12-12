@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.ui.gymString
 import com.gymnote.app.ui.MenuHeader
 import com.gymnote.app.ui.MenuCard
@@ -31,7 +32,12 @@ import com.gymnote.app.R
 import com.gymnote.app.data.*
 import com.gymnote.app.ui.LocalOptions
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+
+private data class CatalogSortKey(val nonstandard: Boolean, val legacy: Boolean, val name: String)
 
 @Composable fun CatalogScreen(db: GymDatabase, onBack: () -> Unit) = ExercisePicker(db, onBack, menuLayout = true)
 
@@ -43,9 +49,6 @@ import kotlinx.coroutines.launch
     val dao = db.dao()
     val context = LocalContext.current
     val all by remember(db) { dao.exercises() }.collectAsState(emptyList())
-    val history by remember(db) { dao.workouts() }.collectAsState(emptyList())
-    val instances by remember(db) { dao.instances() }.collectAsState(emptyList())
-    val sets by remember(db) { dao.sets() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     val write = rememberWrite()
     val scroll = rememberLazyListState()
@@ -93,7 +96,10 @@ import kotlinx.coroutines.launch
         dataset.orEmpty().values.filter { canonicalExerciseId(it.exercise.id) == it.exercise.id }.groupingBy { exerciseName(it.exercise.nameKo, it.exercise.nameEn, language) }
             .eachCount().filterValues { it > 1 }.keys
     }
-    val usage = statisticsUsage ?: remember(history, instances, sets) { exerciseUsage(history, instances, sets) }
+    val usage = if (statisticsUsage != null) statisticsUsage else {
+        val rows by remember(db) { dao.catalogExerciseUsage() }.collectAsStateWithLifecycle(emptyList())
+        remember(rows) { rows.associate { it.exerciseId to (it.sessionCount to it.lastUsedAt) } }
+    }
     if (editing != null) {
         val original = editing!!
         CustomExerciseEditor(original, catalog, { editing = null }, menuLayout,
@@ -109,28 +115,53 @@ import kotlinx.coroutines.launch
     val d = CatalogDesign
     val openCustom = { editing = Exercise(nameKo = "", custom = true) }
     val searchIndex = remember(catalog) { ExerciseSearchIndex(catalog) }
-    val matches = remember(catalog, dataset, query, tab, equipment, muscle, usage, language, statisticsUsage != null, selectionFilter) {
-        val rank = searchIndex.ranking(query)
-        val rows = catalog.asSequence().filter { row ->
-            (selectionFilter?.invoke(row) != false) && (statisticsUsage == null || row.id in usage) &&
-                row.matchesPickerEquipment(equipment) && row.matchesPickerMuscle(muscle, dataset?.get(row.id)?.filterMuscles) &&
-                when (tab) {
-                    "좋아하는" -> row.favorite
-                    "커스텀" -> row.custom
-                    "자주하는", "최근" -> row.id in usage
-                    else -> statisticsUsage != null || selectionFilter != null || row.isVisibleInBasicPicker(dataset.orEmpty().keys, query)
-                }
-        }.mapNotNull { row -> rank(row)?.let { row to it } }.toList()
-        when (tab) {
-            "자주하는" -> rows.sortedWith(compareBy<Pair<Exercise, Int>> { it.second }
-                .thenByDescending { usage[it.first.id]?.first })
-            "최근" -> rows.sortedWith(compareBy<Pair<Exercise, Int>> { it.second }
-                .thenByDescending { usage[it.first.id]?.second })
-            else -> rows.sortedWith(compareBy<Pair<Exercise, Int>> { it.second }
-                .thenBy { !Catalog.isStandard(it.first) }
-                .thenBy { it.first.isLegacyCatalog }
-                .thenBy { exerciseName(it.first.nameKo, it.first.nameEn, language) })
-        }.map { it.first }
+    val sortKeys = remember(catalog, language) {
+        catalog.associate { row ->
+            row.id to CatalogSortKey(!Catalog.isStandard(row), row.isLegacyCatalog,
+                exerciseName(row.nameKo, row.nameEn, language))
+        }
+    }
+    val hasExternalUsage = statisticsUsage != null
+    // Evaluate the caller's predicate on the UI thread. Search uses immutable inputs.
+    val candidates = remember(catalog, selectionFilter) {
+        selectionFilter?.let(catalog::filter) ?: catalog
+    }
+    val searchQuery = query
+    val searchTab = tab
+    val searchEquipment = equipment
+    val searchMuscle = muscle
+    val searchDataset = dataset
+    val hasSelectionFilter = selectionFilter != null
+    var matches by remember(selectionFilter, hasExternalUsage) { mutableStateOf(emptyList<Exercise>()) }
+    LaunchedEffect(candidates, searchDataset, searchIndex, sortKeys, searchQuery, searchTab,
+        searchEquipment, searchMuscle, usage, hasExternalUsage, hasSelectionFilter) {
+        val result = withContext(Dispatchers.Default) {
+            val rank = searchIndex.ranking(searchQuery)
+            val rows = candidates.asSequence().filter { row ->
+                coroutineContext.ensureActive()
+                (!hasExternalUsage || row.id in usage) && row.matchesPickerEquipment(searchEquipment) &&
+                    row.matchesPickerMuscle(searchMuscle, searchDataset?.get(row.id)?.filterMuscles) &&
+                    when (searchTab) {
+                        "좋아하는" -> row.favorite
+                        "커스텀" -> row.custom
+                        "자주하는", "최근" -> row.id in usage
+                        else -> hasExternalUsage || hasSelectionFilter ||
+                            row.isVisibleInBasicPicker(searchDataset.orEmpty().keys, searchQuery)
+                    }
+            }.mapNotNull { row -> rank(row)?.let { row to it } }.toList()
+            val byRank = compareBy<Pair<Exercise, Int>> { it.second }
+            val order = when (searchTab) {
+                "자주하는" -> byRank.thenByDescending { usage[it.first.id]?.first }
+                "최근" -> byRank.thenByDescending { usage[it.first.id]?.second }
+                else -> byRank.thenBy { sortKeys.getValue(it.first.id).nonstandard }
+                    .thenBy { sortKeys.getValue(it.first.id).legacy }
+                    .thenBy { sortKeys.getValue(it.first.id).name }
+            }
+            rows.sortedWith(order).map { it.first }
+        }
+        if (searchQuery == query && searchTab == tab && searchEquipment == equipment && searchMuscle == muscle) {
+            matches = result
+        }
     }
     Column(Modifier.fillMaxSize().background(d.background)) {
         if (menuLayout) {

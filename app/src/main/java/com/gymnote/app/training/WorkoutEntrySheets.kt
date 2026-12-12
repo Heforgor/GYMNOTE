@@ -85,14 +85,18 @@ internal fun EntryOptionSheet(
 }
 
 @Composable
-internal fun EntryOptionRow(mark: String, label: String, subtitle: String = "", smallSubtitle: Boolean = false, select: () -> Unit) {
+internal fun EntryOptionRow(
+    mark: String, label: String, subtitle: String = "", smallSubtitle: Boolean = false,
+    enabled: Boolean = true, select: () -> Unit,
+) {
     val d = WorkoutEntryDesign
     Row(Modifier.fillMaxWidth().heightIn(min = if (subtitle.isBlank()) d.sheetRow else d.sheetRowWithSubtitle)
-        .motionClick(onClick = select).padding(horizontal = d.inset, vertical = d.headingGap),
+        .motionClick(enabled = enabled, onClick = select).padding(horizontal = d.inset, vertical = d.headingGap),
         verticalAlignment = Alignment.CenterVertically) {
-        EntryMark(mark, d.text, Modifier.size(d.sheetIcon))
+        val color = if (enabled) d.text else d.muted
+        EntryMark(mark, color, Modifier.size(d.sheetIcon))
         Column(Modifier.padding(start = d.sheetIconGap)) {
-            Text(label, color = d.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(label, color = color, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             if (subtitle.isNotBlank()) Text(subtitle, Modifier.padding(top = d.headingGap),
                 color = d.muted, style = if (smallSubtitle) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium)
         }

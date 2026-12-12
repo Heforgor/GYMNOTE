@@ -176,13 +176,13 @@ internal class TrainingEdits(private val db: GymDatabase) {
         if (current.exerciseId == id) return@withTransaction
         val removed = dao.rows(item.id)
         for (row in removed) dao.deleteSet(row.id)
-        dao.save(current.copy(exerciseId = id, nameKo = source.nameKo, nameEn = source.nameEn, equipment = source.equipment,
-            primaryMuscle = source.primaryMuscle, secondaryMuscle = source.secondaryMuscle, restSeconds = null,
-            weightMode = source.weightMode))
-        val replacement = requireNotNull(dao.instance(item.id))
-        val firstSet = WorkoutSet(instanceId = item.id)
-        dao.save(firstSet)
-        dao.trackProgressionPlan(workout, replacement, listOf(firstSet))
+        val replacement = current.copy(exerciseId = id, nameKo = source.nameKo, nameEn = source.nameEn,
+            equipment = source.equipment, primaryMuscle = source.primaryMuscle, secondaryMuscle = source.secondaryMuscle,
+            restSeconds = null, weightMode = source.weightMode)
+        dao.deleteProgressionPlan(planKey(current))
+        val loadRecent = workout.routineId == null && workout.status in listOf("DRAFT", "ACTIVE")
+        val sets = dao.seedExercise(workout, replacement, loadRecent)
+        dao.trackProgressionPlan(workout, replacement, sets)
         if (removed.any { it.id == workout.timerSetId }) dao.save(workout.copy(
             timerEndsAt = null, timerMonotonicMs = null, timerRemainingMs = null, timerSetId = null, resumeRest = false
         ))

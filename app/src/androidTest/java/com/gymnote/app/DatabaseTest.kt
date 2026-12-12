@@ -12,7 +12,11 @@ import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
 import java.util.UUID
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +75,46 @@ class DatabaseTest {
             }
         } finally {
             context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun catalogUsageCountsCompletedSessionsOnceAndRefreshesAfterEdits() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
+        try {
+            val dao = db.dao()
+            val squat = Exercise(nameKo = "스쿼트")
+            val bench = Exercise(nameKo = "벤치 프레스")
+            dao.save(squat)
+            dao.save(bench)
+            suspend fun record(workout: Workout, exercise: Exercise, done: Boolean, copies: Int = 1): WorkoutSet {
+                dao.save(workout)
+                val sets = List(copies) { index ->
+                    val item = WorkoutExercise(workoutId = workout.id, exerciseId = exercise.id,
+                        nameKo = exercise.nameKo, position = index)
+                    dao.save(item)
+                    WorkoutSet(instanceId = item.id, done = done).also { dao.save(it) }
+                }
+                return sets.first()
+            }
+            record(Workout(title = "과거", status = "FINISHED", createdAt = 100L), squat, true, copies = 2)
+            val latest = Workout(title = "최근", status = "FINISHED", endedAt = 300L, createdAt = 200L)
+            val pending = record(latest, squat, false)
+            record(Workout(title = "삭제", status = "FINISHED", deletedAt = 1L, endedAt = 500L), squat, true)
+            record(Workout(title = "루틴", status = "ROUTINE", createdAt = 600L), bench, true)
+
+            val initial = dao.catalogExerciseUsage().first().single()
+            assertEquals(squat.id, initial.exerciseId)
+            assertEquals(1, initial.sessionCount)
+            assertEquals(100L, initial.lastUsedAt)
+
+            val updated = async {
+                withTimeout(5.seconds) { dao.catalogExerciseUsage().first { it.single().sessionCount == 2 }.single() }
+            }
+            dao.save(pending.copy(done = true))
+            assertEquals(300L, updated.await().lastUsedAt)
+        } finally {
+            db.close()
         }
     }
 

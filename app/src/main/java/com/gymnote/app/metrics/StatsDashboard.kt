@@ -45,7 +45,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gymnote.app.R
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
@@ -59,6 +62,8 @@ import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -119,12 +124,15 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
     val sets by remember(db) { dao.sets() }.collectAsStateWithLifecycle(emptyList())
     val options = LocalOptions.current
     val secondary = options["includeSecondary"] != "false"
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var minuteTick by remember { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val time = ZonedDateTime.now()
-            minuteTick = time
-            delay(60_000L - time.second * 1000L - time.nano / 1_000_000)
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val time = ZonedDateTime.now()
+                minuteTick = time
+                delay(60_000L - time.second * 1000L - time.nano / 1_000_000)
+            }
         }
     }
     val rows = remember(workouts, instances, sets, options["includeWarmup"], options["includeDrop"]) {
@@ -132,13 +140,20 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
     }
     val setLifts = remember(workouts, instances, sets) { lifts(workouts, instances, sets, warmup = false, drop = true) }
     val now = remember(rows, setLifts, minuteTick) { ZonedDateTime.now() }
-    val records = remember(rows, now, secondary) { statsRecords(rows, now, secondary) }
-    val setRecords = remember(setLifts, now) { statsRecords(setLifts, now, includeSecondary = false, includeTimedHolds = true) }
+    val zone = now.zone
+    val prepared = remember(rows, zone, secondary) { prepareStatsRecords(rows, zone, secondary) }
+    val preparedSets = remember(setLifts, zone) {
+        prepareStatsRecords(setLifts, zone, includeSecondary = false, includeTimedHolds = true)
+    }
+    val records = rememberVisibleStatsRecords(prepared, now)
+    val setRecords = rememberVisibleStatsRecords(preparedSets, now)
     val locale = if (options["language"] == "en") Locale.ENGLISH else Locale.KOREAN
     val format = remember(locale) {
         resultNumberFormat(locale)
     }
-    val shortDay = (0..6).map { DayOfWeek.SUNDAY.plus(it.toLong()).getDisplayName(TextStyle.NARROW, locale) }
+    val shortDay = remember(locale) {
+        (0..6).map { DayOfWeek.SUNDAY.plus(it.toLong()).getDisplayName(TextStyle.NARROW, locale) }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().background(d.background).testTag(STATS_DASHBOARD_LIST_TAG), state = scrollState,
@@ -164,11 +179,11 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
         }
         item(key = "period") {
             Spacer(Modifier.height(d.sectionGap))
-            PeriodSection(records, now, format, locale)
+            PeriodSection(records, now.toLocalDate(), format, locale)
         }
         item(key = "radar") {
             Spacer(Modifier.height(d.sectionGap))
-            RadarSection(records, now, format)
+            RadarSection(records, now.toLocalDate(), format)
         }
         item(key = "details") {
             Spacer(Modifier.height(d.sectionGap))
@@ -179,6 +194,21 @@ private fun StatsDashboard(db: GymDatabase, scrollState: androidx.compose.founda
                 StatsLink(gymString(R.string.big_three_title), gymString(R.string.big_three_hint), "dumbbell") { open("bigThree") }
             }
         }
+    }
+}
+
+@Composable
+private fun rememberVisibleStatsRecords(records: List<StatsRecord>, now: ZonedDateTime): List<StatsRecord> {
+    val today = now.toLocalDate()
+    val datedRecords = remember(records, today) { records.filter { it.date <= today } }
+    val available = remember(datedRecords) { datedRecords.map { it.availableAt } }
+    val thresholds = remember(available) { available.distinct().sorted() }
+    val instant: Instant = now.toInstant()
+    val boundary = thresholds.binarySearch(instant).let { if (it >= 0) it + 1 else -it - 1 }
+    // Keep the original order and list identity until the date or eligibility changes.
+    return remember(datedRecords, available, boundary) {
+        if (boundary == thresholds.size) datedRecords
+        else datedRecords.filterIndexed { index, _ -> available[index] <= instant }
     }
 }
 
@@ -260,7 +290,8 @@ private fun MuscleComparisonPages(setRecords: List<StatsRecord>, now: ZonedDateT
 ) {
     var monthly by rememberSaveable { mutableStateOf(false) }
     val pager = rememberPagerState { 2 }
-    val volumes = remember(setRecords, now, monthly, includeDrop) {
+    val volumeCutoff = if (monthly) now else now.toLocalDate().atStartOfDay(now.zone)
+    val volumes = remember(setRecords, volumeCutoff, monthly, includeDrop) {
         comparisonVolumes(setRecords, now, monthly, includeDrop)
     }
     val labels = StatsMuscle.entries.map { gymString(it.label) }
@@ -287,7 +318,7 @@ private fun MuscleComparisonPages(setRecords: List<StatsRecord>, now: ZonedDateT
 private fun MuscleSetPage(records: List<StatsRecord>, now: ZonedDateTime, format: NumberFormat,
     monthly: Boolean, labels: List<String>, onPeriodChange: (Boolean) -> Unit,
 ) {
-    val totals = remember(records, now, monthly) { muscleSetTotals(records, now, monthly) }
+    val totals = remember(records, now.toLocalDate(), monthly) { muscleSetTotals(records, now, monthly) }
     var help by remember { mutableStateOf(false) }
     val helpTitle = gymString(R.string.stats_set_help_title)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -404,15 +435,15 @@ private fun WeeklySection(
 }
 
 @Composable
-private fun PeriodSection(records: List<StatsRecord>, now: ZonedDateTime, format: NumberFormat, locale: Locale) {
+private fun PeriodSection(records: List<StatsRecord>, today: LocalDate, format: NumberFormat, locale: Locale) {
     var part by rememberSaveable { mutableIntStateOf(-1) }
     var metricIndex by rememberSaveable { mutableIntStateOf(0) }
     var count by rememberSaveable { mutableIntStateOf(6) }
     var monthly by rememberSaveable { mutableStateOf(false) }
     val group = StatsMuscle.entries.getOrNull(part)
     val metric = StatsMetric.entries[metricIndex]
-    val periods = remember(records, now.toLocalDate(), part, metric, count, monthly) {
-        periodTrend(records, now.toLocalDate(), count, monthly, metric, group)
+    val periods = remember(records, today, part, metric, count, monthly) {
+        periodTrend(records, today, count, monthly, metric, group)
     }
     val unit = gymString(metric.unit)
     fun quantity(value: Double) = "${format.formatResult(value)} $unit"
@@ -444,13 +475,13 @@ private fun PeriodSection(records: List<StatsRecord>, now: ZonedDateTime, format
 }
 
 @Composable
-private fun RadarSection(records: List<StatsRecord>, now: ZonedDateTime, format: NumberFormat) {
+private fun RadarSection(records: List<StatsRecord>, today: LocalDate, format: NumberFormat) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableStateOf(false) }
     var breakdown by rememberSaveable { mutableStateOf(false) }
     val options = LocalOptions.current
     val days = listOf(7L, 30L, 90L)
-    val firstDay = days.getOrNull(index)?.let { now.toLocalDate().minusDays(it - 1) }
+    val firstDay = days.getOrNull(index)?.let { today.minusDays(it - 1) }
     val rows = remember(records, firstDay) { if (firstDay == null) records else records.filter { it.date >= firstDay } }
     val series = remember(rows) { StatsMetric.entries.map { m -> StatsMuscle.entries.map { rows.total(m, it) } } }
     val colors = listOf(d.orange, d.green, d.blue)

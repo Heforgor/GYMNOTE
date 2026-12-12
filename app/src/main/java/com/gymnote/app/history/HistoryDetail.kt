@@ -69,26 +69,30 @@ internal fun HistoryDetail(
 ) {
     val dao = db.dao()
     val workouts by remember(db) { dao.workouts() }.collectAsStateWithLifecycle(emptyList())
-    val exercises by remember(db) { dao.instances() }.collectAsStateWithLifecycle(emptyList())
-    val sets by remember(db) { dao.sets() }.collectAsStateWithLifecycle(emptyList())
-    val finished = remember(workouts) {
-        workouts.filter { it.status == "FINISHED" && it.deletedAt == null }
+    val record by remember(db, workoutId) { dao.observeWorkoutDetail(workoutId) }.collectAsStateWithLifecycle(null)
+    val workout = record?.workout
+    val index = remember(workouts, workout, workoutId) {
+        (workouts.filter { it.id != workoutId && it.status == "FINISHED" && it.deletedAt == null } + listOfNotNull(workout))
             .sortedWith(compareBy<Workout> { it.date }.thenBy { it.startedAt ?: it.createdAt }.thenBy { it.id })
+            .indexOfFirst { it.id == workoutId }
     }
-    val index = finished.indexOfFirst { it.id == workoutId }
-    val workout = finished.getOrNull(index)
     val energy = if (options.showWorkoutEnergy) rememberWorkoutEnergyEstimator(db) else null
     val kcal = workout?.let { energy?.estimate(it) }
-    val items = remember(exercises, workoutId) { exercises.filter { it.workoutId == workoutId }.sortedBy { it.position } }
-    val actualSets = remember(sets, items) {
-        val exerciseIds = items.map { it.id }.toSet()
-        sets.filter { it.done && it.instanceId in exerciseIds }.groupBy { it.instanceId }
+    val items = remember(record) {
+        record?.exercises.orEmpty().map { it.exercise }
+            .sortedWith(compareBy<WorkoutExercise> { it.position }.thenBy { it.id })
+    }
+    val actualSets = remember(record) {
+        record?.exercises.orEmpty().associate { entry ->
+            entry.exercise.id to entry.sets.filter { it.done }
+                .sortedWith(compareBy<WorkoutSet> { it.position }.thenBy { it.id })
+        }
     }
     val recordedSets = remember(actualSets, options) { actualSets.values.flatten().filter(options::includes) }
     val recordedByExercise = remember(recordedSets) { recordedSets.groupBy { it.instanceId } }
     val loads = remember(items, actualSets) { workoutMuscleLoads(items, actualSets) }
     val visuals = rememberExerciseVisuals()
-    var preview by remember(workoutId) { mutableStateOf<WorkoutExercise?>(null) }
+    var previewId by remember(workoutId) { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().background(d.background)) {
         Box(Modifier.fillMaxWidth().heightIn(min = d.historyHeaderHeight), contentAlignment = Alignment.Center) {
@@ -134,7 +138,7 @@ internal fun HistoryDetail(
                     HistoryExerciseRecord(exercise, exerciseSets, options, thumbnail = {
                         ExerciseThumbnail(visuals[exercise.exerciseId], d.historyDetailThumb,
                             modifier = Modifier.clickable(role = Role.Button,
-                                onClickLabel = gymString(R.string.exercise_visual)) { preview = exercise })
+                                onClickLabel = gymString(R.string.exercise_visual)) { previewId = exercise.id })
                     })
                 }
                 if (workout.memo.isNotBlank() || options.showWorkoutEnergy) item {
@@ -156,8 +160,8 @@ internal fun HistoryDetail(
             }
         }
     }
-    preview?.let { exercise ->
-        Options(exercise.displayName(), { preview = null }) {
+    items.firstOrNull { it.id == previewId }?.let { exercise ->
+        Options(exercise.displayName(), { previewId = null }) {
             ExerciseVisualPreview(visuals[exercise.exerciseId], exercise.exerciseId, exercise.displayName())
         }
     }

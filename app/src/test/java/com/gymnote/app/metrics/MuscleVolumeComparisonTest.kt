@@ -6,9 +6,34 @@ import com.gymnote.app.data.WorkoutSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class MuscleVolumeComparisonTest {
+    @Test fun preparedRecordsRespectWorkoutEndSetTimeAndLocalDate() {
+        val now = ZonedDateTime.parse("2026-12-15T00:00:00+09:00")
+        val previousDay = now.minusSeconds(1)
+        val workout = Workout(title = "Bench", date = previousDay.toLocalDate().toString(), status = "FINISHED",
+            startedAt = previousDay.toInstant().toEpochMilli(), endedAt = now.toInstant().toEpochMilli())
+        val movement = WorkoutExercise(workoutId = workout.id, exerciseId = "bench", nameKo = "벤치 프레스",
+            primaryMuscle = "가슴", secondaryMuscle = "삼두")
+        val row = Lift(workout, movement, WorkoutSet(instanceId = movement.id, weightMg = 60_000_000,
+            reps = 10, done = true, completedAt = workout.endedAt))
+        val nextDay = row.copy(workout = workout.copy(date = now.plusDays(1).toLocalDate().toString(),
+            startedAt = null, endedAt = null), set = row.set.copy(completedAt = null))
+        val prepared = prepareStatsRecords(listOf(row, nextDay), now.zone, includeSecondary = true)
+        assertEquals(previousDay.toLocalDate(), prepared.first().date)
+        assertEquals(previousDay.toInstant(), prepared.first().time)
+        assertEquals(now.toInstant(), prepared.first().availableAt)
+        assertEquals(listOf(StatsMuscle.Chest), prepared.first().primaryMuscles)
+        assertTrue(StatsMuscle.Arms in prepared.first().muscles)
+        assertTrue(statsRecords(listOf(row, nextDay), previousDay, includeSecondary = true).isEmpty())
+        assertEquals(listOf(prepared.first()), statsRecords(listOf(row, nextDay), now, includeSecondary = true))
+        assertEquals(prepared, statsRecords(listOf(row, nextDay), now.plusDays(1), includeSecondary = true))
+        val utc = prepareStatsRecords(listOf(row), ZoneId.of("UTC"), includeSecondary = true).single()
+        assertEquals(now.toInstant(), utc.time)
+    }
+
     @Test fun graphTotalsAndDeltasMatchTheRequestedSixMuscleGroups() {
         val now = ZonedDateTime.parse("2026-12-15T12:00:00+09:00")
         val expected = listOf(

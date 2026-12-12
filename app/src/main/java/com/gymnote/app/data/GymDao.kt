@@ -5,15 +5,30 @@ import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+internal data class ExerciseUsageRow(val exerciseId: String, val sessionCount: Int, val lastUsedAt: Long)
+
 data class CsvSourceCount(val source: String, val sets: Int)
 
 data class CompletedSet(@Embedded val set: WorkoutSet, val parentWorkoutId: String)
 data class RecentExerciseRecord(val date: String, val gym: String?, val weightMg: Long?, val sets: Int, val reps: Long)
+
+internal data class WorkoutDetailExercise(
+    @Embedded val exercise: WorkoutExercise,
+    @Relation(parentColumn = "id", entityColumn = "instanceId")
+    val sets: List<WorkoutSet>,
+)
+
+internal data class WorkoutDetailRecord(
+    @Embedded val workout: Workout,
+    @Relation(parentColumn = "id", entityColumn = "workoutId", entity = WorkoutExercise::class)
+    val exercises: List<WorkoutDetailExercise>,
+)
 
 @Dao
 abstract class GymDao {
@@ -21,10 +36,24 @@ abstract class GymDao {
     abstract fun exercises(): Flow<List<Exercise>>
     @Query("SELECT * FROM Workout ORDER BY date DESC, createdAt DESC, id")
     abstract fun workouts(): Flow<List<Workout>>
+
+    @Transaction
+    @Query("SELECT * FROM Workout WHERE id = :id AND status = 'FINISHED' AND deletedAt IS NULL")
+    internal abstract fun observeWorkoutDetail(id: String): Flow<WorkoutDetailRecord?>
     @Query("SELECT * FROM WorkoutExercise ORDER BY workoutId, position, id")
     abstract fun instances(): Flow<List<WorkoutExercise>>
     @Query("SELECT * FROM WorkoutSet ORDER BY instanceId, position, id")
     abstract fun sets(): Flow<List<WorkoutSet>>
+
+    @Query("""
+        SELECT i.exerciseId, COUNT(DISTINCT i.workoutId) AS sessionCount,
+            MAX(COALESCE(w.endedAt, w.createdAt)) AS lastUsedAt
+        FROM WorkoutExercise i JOIN Workout w ON w.id = i.workoutId
+        WHERE w.status = 'FINISHED' AND w.deletedAt IS NULL
+            AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.instanceId = i.id AND s.done = 1)
+        GROUP BY i.exerciseId
+    """)
+    internal abstract fun catalogExerciseUsage(): Flow<List<ExerciseUsageRow>>
     @Query("SELECT * FROM BodyRecord ORDER BY date DESC, createdAt DESC, id")
     abstract fun bodies(): Flow<List<BodyRecord>>
     @Query("SELECT * FROM BodyRecord WHERE deletedAt IS NULL AND weightKg > 0")
@@ -255,6 +284,9 @@ abstract class GymDao {
 
     @Query("DELETE FROM Setting WHERE `key` = :key AND `key` GLOB 'exercise-merge:*'")
     abstract suspend fun deleteMergeSetting(key: String)
+
+    @Query("DELETE FROM Setting WHERE `key` = :key AND `key` GLOB 'overloadPlan:*'")
+    abstract suspend fun deleteProgressionPlan(key: String)
 
     @Query("""
         UPDATE WorkoutExercise SET exerciseId = :target, nameKo = :nameKo, nameEn = :nameEn,

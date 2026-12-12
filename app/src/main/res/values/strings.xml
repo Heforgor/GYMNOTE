@@ -385,7 +385,7 @@
     <string name="direct_entry">직접 입력</string>
     <string name="next_set_start">다음 세트 시작</string>
     <string name="rest_by_exercise">운동별 휴식 시간</string>
-    <string name="rep_and_step_targets">목표 반복과 증감 단위</string>
+    <string name="rep_and_step_targets">점진적 과부하 설정</string>
     <string name="plate_setup">원판 구성</string>
     <string name="add_exercise">운동 추가</string>
     <string name="delete_set">세트 삭제</string>

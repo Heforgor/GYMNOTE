@@ -385,7 +385,7 @@
     <string name="direct_entry">Enter manually</string>
     <string name="next_set_start">Start next set</string>
     <string name="rest_by_exercise">Rest time for this exercise</string>
-    <string name="rep_and_step_targets">Target reps and step size</string>
+    <string name="rep_and_step_targets">Progressive overload settings</string>
     <string name="plate_setup">Plate setup</string>
     <string name="add_exercise">Add exercise</string>
     <string name="delete_set">Delete set</string>

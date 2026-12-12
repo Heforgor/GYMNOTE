@@ -11,6 +11,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
@@ -40,9 +41,14 @@ internal enum class StatsMetric(val label: Int, val unit: Int, val legend: Int) 
 
 internal data class StatsRecord(
     val lift: Lift, val date: LocalDate, val time: Instant?, val muscles: Set<StatsMuscle>,
-)
+) {
+    val primaryMuscles: List<StatsMuscle> by lazy {
+        val regions = workoutMuscleGroups(lift.movement.primaryMuscle)
+        StatsMuscle.entries.filter { it.matches(regions) }
+    }
+}
 
-internal fun statsRecords(rows: List<Lift>, now: ZonedDateTime, includeSecondary: Boolean,
+internal fun prepareStatsRecords(rows: List<Lift>, zone: ZoneId, includeSecondary: Boolean,
     includeTimedHolds: Boolean = false,
 ): List<StatsRecord> =
     rows.mapNotNull { lift ->
@@ -53,17 +59,27 @@ internal fun statsRecords(rows: List<Lift>, now: ZonedDateTime, includeSecondary
             return@mapNotNull null
         }
         val workout = lift.workout
-        if (workout.endedAt?.let { it > now.toInstant().toEpochMilli() } == true) return@mapNotNull null
         val start = workout.startedAt?.let(Instant::ofEpochMilli)
-        val date = start?.atZone(now.zone)?.toLocalDate() ?: dateOrNull(workout.date) ?: return@mapNotNull null
+        val date = start?.atZone(zone)?.toLocalDate() ?: dateOrNull(workout.date) ?: return@mapNotNull null
         val time = sequenceOf(set.completedAt, workout.endedAt, workout.startedAt).filterNotNull()
-            .map(Instant::ofEpochMilli).firstOrNull { it.atZone(now.zone).toLocalDate() == date }
-        if (date > now.toLocalDate() || time?.isAfter(now.toInstant()) == true) return@mapNotNull null
+            .map(Instant::ofEpochMilli).firstOrNull { it.atZone(zone).toLocalDate() == date }
         val primary = workoutMuscleGroups(lift.movement.primaryMuscle)
         val secondary = if (includeSecondary) workoutMuscleGroups(lift.movement.secondaryMuscle) else emptySet()
         val parts = primary + secondary
         StatsRecord(lift, date, time, StatsMuscle.entries.filterTo(mutableSetOf()) { it.matches(parts) })
     }
+
+internal val StatsRecord.availableAt: Instant
+    get() = maxOf(time ?: Instant.MIN, lift.workout.endedAt?.let(Instant::ofEpochMilli) ?: Instant.MIN)
+
+internal fun statsRecords(rows: List<Lift>, now: ZonedDateTime, includeSecondary: Boolean,
+    includeTimedHolds: Boolean = false,
+): List<StatsRecord> {
+    val today = now.toLocalDate()
+    val instant = now.toInstant()
+    return prepareStatsRecords(rows, now.zone, includeSecondary, includeTimedHolds)
+        .filter { it.date <= today && it.availableAt <= instant }
+}
 
 internal fun LocalDate.statsWeekStart(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
 
@@ -72,11 +88,6 @@ private fun LocalDate.shiftPeriod(count: Long, monthly: Boolean) = if (monthly) 
 
 private fun StatsRecord.beforeOrAt(cutoff: ZonedDateTime): Boolean =
     date < cutoff.toLocalDate() || (date == cutoff.toLocalDate() && time?.isAfter(cutoff.toInstant()) != true)
-
-private inline fun Lift.forEachPrimaryStatsMuscle(visit: (StatsMuscle) -> Unit) {
-    val primary = workoutMuscleGroups(movement.primaryMuscle)
-    StatsMuscle.entries.forEach { if (it.matches(primary)) visit(it) }
-}
 
 internal data class MuscleSetTotals(val completed: Int, val byPart: List<Double>)
 
@@ -87,7 +98,7 @@ internal fun muscleSetTotals(records: List<StatsRecord>, now: ZonedDateTime, mon
     for (record in records) {
         val set = record.lift.set
         if (!set.done || set.type == "웜업" || record.date < start || !record.beforeOrAt(now) || !seen.add(set.id)) continue
-        record.lift.forEachPrimaryStatsMuscle { values[it.ordinal] += 1.0 }
+        record.primaryMuscles.forEach { values[it.ordinal] += 1.0 }
     }
     return MuscleSetTotals(seen.size, values.toList())
 }
@@ -113,11 +124,12 @@ internal fun comparisonVolumes(
     val currentRows = records.filter { it.date >= current && it.beforeOrAt(now) }
     fun primaryVolumes(rows: List<StatsRecord>): DoubleArray {
         val volumes = DoubleArray(StatsMuscle.entries.size)
-        for ((lift) in rows) {
+        for (record in rows) {
+            val lift = record.lift
             val set = lift.set
             if (!set.done || set.type == "웜업" || (!includeDrop && set.type == "드랍")) continue
             if ((set.reps ?: 0) <= 0 || (set.weightMg ?: 0L) < 0) continue
-            lift.forEachPrimaryStatsMuscle { volumes[it.ordinal] += lift.volume }
+            record.primaryMuscles.forEach { volumes[it.ordinal] += lift.volume }
         }
         return volumes
     }

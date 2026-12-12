@@ -7,6 +7,13 @@ import com.gymnote.app.data.Exercise
 import com.gymnote.app.data.Gym
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.GymRepository
+import com.gymnote.app.data.Setting
+import com.gymnote.app.data.Workout
+import com.gymnote.app.data.WorkoutExercise
+import com.gymnote.app.data.WorkoutSet
+import com.gymnote.app.training.ProgressionPlan
+import com.gymnote.app.training.planKey
+import com.gymnote.app.training.saveProgressionPlan
 import com.gymnote.app.training.SmartTraining
 import com.gymnote.app.training.TrainingEdits
 import kotlinx.coroutines.runBlocking
@@ -16,6 +23,71 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SmartWorkoutTest {
+    @Test
+    fun freeWorkoutReplacementLoadsTheNewExercisesRecentSets() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
+        try {
+            val repo = GymRepository(db, { 100_000 }, { 20_000 })
+            val dao = repo.dao
+            val edits = TrainingEdits(db)
+            val bench = Exercise(nameKo = "벤치 프레스")
+            val squat = Exercise(nameKo = "스쿼트")
+            dao.save(bench)
+            dao.save(squat)
+            val history = Workout(title = "이전 운동", status = "FINISHED")
+            dao.save(history)
+            val past = WorkoutExercise(workoutId = history.id, exerciseId = squat.id, nameKo = squat.nameKo,
+                restSeconds = 95)
+            dao.save(past)
+            val first = WorkoutSet(instanceId = past.id, weightMg = 60_000_000L, reps = 10, done = true,
+                type = "웜업", grip = "와이드", restSeconds = 70, rpe = 8.5, completedAt = 50_000L,
+                completionIntervalMs = 12_000L, startedAt = 43_000L, actualRestMs = 7_000L)
+            val second = first.copy(id = "past-second", position = 1, weightMg = 80_000_000L, reps = 8, type = "일반")
+            dao.save(first)
+            dao.save(second)
+            dao.save(second.copy(id = "past-incomplete", position = 2, done = false))
+
+            val id = repo.createDraft("자유운동")
+            repo.addExercises(id, listOf(bench.id))
+            repo.start(id)
+            val before = dao.items(id).single()
+            dao.save(Setting("overloadMin:${bench.id}", "8"))
+            dao.saveProgressionPlan(before, ProgressionPlan(bench.id, enabled = true, reps = 8..12, expected = 3))
+            val input = dao.rows(before.id).single()
+            edits.changeSet(input.id) { it.copy(weightMg = 30_000_000L, reps = 5) }
+            edits.replace(before, bench.id)
+            assertEquals(input.id, dao.rows(before.id).single().id)
+            assertEquals(5, dao.rows(before.id).single().reps)
+            assertNotNull(dao.setting(planKey(before)))
+
+            edits.replace(before, squat.id)
+            val replacement = dao.items(id).single()
+            val rows = dao.rows(replacement.id)
+            assertEquals(before.id, replacement.id)
+            assertEquals(squat.id, replacement.exerciseId)
+            assertEquals(95, replacement.restSeconds)
+            assertEquals(listOf(60_000_000L, 80_000_000L), rows.map { it.weightMg })
+            assertEquals(listOf(10, 8), rows.map { it.reps })
+            assertEquals(listOf("웜업", "일반"), rows.map { it.type })
+            assertTrue(rows.all { it.id !in listOf(first.id, second.id) && !it.done && it.grip == "와이드" &&
+                it.restSeconds == 70 && it.rpe == null && it.completedAt == null &&
+                it.completionIntervalMs == null && it.startedAt == null && it.actualRestMs == null })
+            assertEquals(first, dao.set(first.id))
+            assertNull(dao.setting(planKey(before)))
+            assertEquals("8", dao.setting("overloadMin:${bench.id}"))
+
+            edits.replace(replacement, bench.id)
+            assertNull(dao.rows(before.id).single().weightMg)
+            dao.save(Setting("autoLoad", "false"))
+            edits.replace(dao.items(id).single(), squat.id)
+            assertNull(dao.rows(before.id).single().weightMg)
+            assertNull(dao.items(id).single().restSeconds)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test
     fun previousSetsRespectPlaceAndBulkEditPreservesCompletedSets() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

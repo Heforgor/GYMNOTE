@@ -71,6 +71,7 @@ fun WorkoutResultScreen(
     suspend fun saveMemo() = memoLock.withLock {
         val memo = memoDraft ?: return@withLock
         saveResult { it.copy(memo = memo) }
+        if (memoDraft == memo) memoDraft = null
     }
     BackHandler {
         if (detail) detail = false else write {

@@ -328,21 +328,11 @@ fun TrainingScreen(
                     Box(Modifier.fillMaxSize()) {
                         WorkoutEntry(
                             selected, current, sessionItems, sessionSets, repo, edits, ::back,
-                            nextExercise = {
-                                val index = sessionItems.indexOfFirst { it.id == current.id }
-                                val next = sessionItems.getOrNull(index + 1)
-                                if (next == null) page = "overview" else selectItem(next)
-                            },
-                            previous = {
-                                sessionItems.getOrNull(sessionItems.indexOfFirst { it.id == current.id } - 1)?.let(::selectItem)
-                            },
                             selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
                             notifyPr = { prBanner = it; prRevision++; prVisible = true },
                             prOverlay = prOverlay,
                             onRestDialogVisible = { restDialogOwnsPrOverlay = it },
-                            add = { returnPage = "sets"; page = "pick-overview" },
                             replace = { replacingId = current.id; returnPage = "sets"; page = "replace-exercise" },
-                            stop = { stopRequest = WorkoutStopRequest(selected.id) },
                             persist = write,
                             pendingSetChange = pendingSetChange,
                             openStats = { showExerciseStats = true }

@@ -14,7 +14,9 @@ import androidx.compose.animation.scaleOut
 import com.gymnote.app.ui.GymMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +70,19 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
+private data class SetTypeMark(val letter: String, val pending: Color, val done: Color)
+
+private val setTypeMarks = mapOf(
+    "웜업" to SetTypeMark("W", Color(0xFF99713B), Color(0xFFFFAD42)),
+    "컴파운드" to SetTypeMark("C", Color(0xFF376D86), Color(0xFF48BDF5)),
+    "슈퍼" to SetTypeMark("S", Color(0xFF8D7D38), Color(0xFFEACB43)),
+    "트라이" to SetTypeMark("T", Color(0xFF765B9D), Color(0xFFB48AF9)),
+    "드랍" to SetTypeMark("D", Color(0xFF944646), Color(0xFFFF6464)),
+    "암랩" to SetTypeMark("A", Color(0xFF328779), Color(0xFF40D9BF)),
+    "실패" to SetTypeMark("F", Color(0xFF985473), Color(0xFFF37BAF)),
+    "보조" to SetTypeMark("H", Color(0xFF596695), Color(0xFF8B9FFF)),
+)
+
 private class PendingSetInput(val weight: Boolean, val amount: Long?) {
     val saved = CompletableDeferred<Boolean>()
     fun apply(row: WorkoutSet) = if (weight) row.copy(weightMg = amount) else row.copy(reps = amount?.toInt())
@@ -87,8 +102,7 @@ internal data class PendingSetChange(
 internal fun WorkoutEntry(
     workout: Workout, item: WorkoutExercise, allItems: List<WorkoutExercise>, allSets: List<WorkoutSet>,
     repo: GymRepository, edits: TrainingEdits, back: () -> Unit,
-    nextExercise: () -> Unit, previous: () -> Unit, selectItem: (String) -> Unit,
-    notifyPr: (PersonalRecordNotice) -> Unit, add: () -> Unit, replace: () -> Unit, stop: () -> Unit,
+    selectItem: (String) -> Unit, notifyPr: (PersonalRecordNotice) -> Unit, replace: () -> Unit,
     prOverlay: @Composable (Modifier) -> Unit, onRestDialogVisible: (Boolean) -> Unit,
     persist: (suspend () -> Unit) -> Unit,
     pendingSetChange: MutableState<PendingSetChange?>,
@@ -188,7 +202,8 @@ internal fun WorkoutEntry(
     val entryPresent = remember(current) { mutableStateOf(true) }
     DisposableEffect(entryPresent) { onDispose { entryPresent.value = false } }
     val pendingInputs = remember(current) { mutableMapOf<Pair<String, Boolean>, PendingSetInput>() }
-    val observedInputs by rememberUpdatedState(sets.associateBy { it.id })
+    val inputsById = remember(sets) { sets.associateBy { it.id } }
+    val observedInputs by rememberUpdatedState(inputsById)
     LaunchedEffect(sets) {
         val observed = observedInputs
         pendingInputs.entries.removeAll { (key, input) ->
@@ -425,7 +440,7 @@ internal fun WorkoutEntry(
     val d = WorkoutEntryDesign
     val type = MaterialTheme.typography
     val configuredRest = effectiveRestSeconds(sets.firstOrNull { !it.done }?.restSeconds, exerciseRest, restSeconds) * 1_000L
-    val timerSet = allSets.firstOrNull { it.id == timerWorkout.timerSetId }
+    val timerSet = remember(allSets, timerWorkout.timerSetId) { allSets.firstOrNull { it.id == timerWorkout.timerSetId } }
     val timerHasTime = wallDeadline != null || timerWorkout.timerRemainingMs != null
     val completedWithoutRest = displayedChange?.done == true && !timerHasTime
     val storedRest = restBudget(workout, options[REST_BUDGET]).takeIf {
@@ -493,7 +508,7 @@ internal fun WorkoutEntry(
                 },
             )
         }) {
-            EntryHeader(if (isLive) elapsed(workout.elapsed(workoutClock, SystemClock.elapsedRealtime(), boot)) else workout.title,
+            EntryHeader({ if (isLive) elapsed(workout.elapsed(workoutClock, SystemClock.elapsedRealtime(), boot)) else workout.title },
                 exerciseIndex, allItems.size, workout.status == "PAUSED", back) { showMenu = true }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().then(keypadViewport.measure())
             .graphicsLayer { translationX = slide.value * size.width }, state = listState,
@@ -570,12 +585,26 @@ internal fun WorkoutEntry(
                             val setNumber = row.position + 1
                             val completion = gymString(R.string.set_done_description, setNumber)
                             val menuLabel = gymString(R.string.set_menu_description, setNumber)
+                            val done = pendingChange?.takeIf { row.id in it.setIds }?.done ?: row.done
+                            val mark = setTypeMarks[row.type]
+                            val regular = row.type == "일반"
+                            val colors = MaterialTheme.colorScheme
+                            val light = colors.surface.luminance() > 0.5f
+                            val label = if (regular) setNumber.toString() else mark?.letter ?: optionLabel(row.type)
+                            val labelColor = when {
+                                regular -> if (light) colors.onSurface else d.text
+                                done -> mark?.done ?: d.text
+                                else -> mark?.pending ?: d.muted
+                            }
+                            val typeDescription = optionLabel(row.type)
                             Box(Modifier.weight(d.indexWeight).heightIn(min = d.cellHeight).clip(corner)
-                                .background(d.cell)
+                                .background(if (regular && light) colors.surfaceVariant else d.cell)
                                 .clickable(enabled = editable) { detailSet = row.id to "type" },
                                 contentAlignment = Alignment.Center) {
-                                Text(if (row.type == "일반") setNumber.toString() else optionLabel(row.type),
-                                    color = if (row.done) d.text else d.muted,
+                                Text(label, color = labelColor,
+                                    modifier = if (row.type == "일반") Modifier else Modifier.clearAndSetSemantics {
+                                        contentDescription = "$setNumber · $typeDescription"
+                                    },
                                     fontWeight = FontWeight.SemiBold, style = type.titleMedium.copy(fontSize = d.cellText), maxLines = 1)
                             }
                             if (item.isTimedHold) {
@@ -602,8 +631,7 @@ internal fun WorkoutEntry(
                                     EntryMark("play", d.accent, Modifier.size(d.setMenuIcon).semantics { contentDescription = start })
                                 }
                             } else if (isLive) {
-                                val change = pendingChange?.takeIf { row.id in it.setIds }
-                                SetDoneCell(change?.done ?: row.done, editable && pendingChange == null, completion,
+                                SetDoneCell(done, editable && pendingChange == null, completion,
                                     Modifier.weight(d.doneWeight), rpe = row.rpe) {
                                     submitSetChange(listOf(row), !row.done) {
                                         if (fieldId == row.id) closeKeyboard()
@@ -670,7 +698,7 @@ internal fun WorkoutEntry(
                                 Text(buildAnnotatedString {
                                     append(number)
                                     withStyle(SpanStyle(color = d.accent, fontSize = 12.sp)) { append(" $suffix") }
-                                }, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White,
+                                }, fontWeight = FontWeight.Bold, color = Color.White,
                                     fontSize = 18.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
                                 Text(label, color = d.muted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
                             }
@@ -742,49 +770,29 @@ internal fun WorkoutEntry(
         EntryOptionRow("weight", gymString(R.string.entry_change_unit, unit), unit.uppercase()) {
             unit = if (unit == "kg") "lb" else "kg"; fieldId = null; showMenu = false
         }
-        EntryOptionRow("note", gymString(R.string.workout_note)) { showMenu = false; noteOpen = true }
-        if (showDemo) EntryOptionRow("play", gymString(R.string.exercise_visual)) { showMenu = false; demoOpen = true }
+        EntryOptionRow("play", gymString(R.string.exercise_visual), enabled = showDemo) {
+            showMenu = false
+            demoOpen = true
+        }
         EntryOptionRow("timer", gymString(R.string.rest_by_exercise),
             gymString(R.string.duration_seconds, (exerciseRest ?: restSeconds).toString())) {
             showMenu = false; detailSet = item.id to "exerciseRest"
         }
-        if (workout.status == "ACTIVE" && recent.isNotEmpty()) {
-            EntryOptionRow("replace", gymString(R.string.entry_choose_past_sets)) { showMenu = false; pickRecent = true }
+        EntryOptionRow("replace", gymString(R.string.entry_choose_past_sets),
+            enabled = workout.status == "ACTIVE" && recent.isNotEmpty()) {
+            showMenu = false
+            pickRecent = true
         }
-        if (editable) EntryOptionRow("replace", gymString(R.string.replace_exercise)) {
+        EntryOptionRow("replace", gymString(R.string.replace_exercise), enabled = editable) {
             showMenu = false
             closeKeyboard()
             if (sets.any { it.done }) confirmReplacement = true else replace()
         }
-        if (editable) EntryOptionRow("check", gymString(R.string.rep_and_step_targets)) {
+        EntryOptionRow("check", gymString(R.string.rep_and_step_targets), enabled = editable) {
             showMenu = false
             configureTarget = true
         }
-        if (options["showPlates"] != "false" && workout.gymId != null && item.equipment == "바벨") {
-            EntryOptionRow("weight", gymString(R.string.plate_setup)) { showMenu = false; showPlates = true }
-        }
-        EntryOptionRow("plus", gymString(R.string.add_exercise)) { showMenu = false; add() }
-        if (allItems.firstOrNull()?.id != current) {
-            EntryOptionRow("back", gymString(R.string.previous_exercise)) { showMenu = false; previous() }
-        }
-        EntryOptionRow("next", gymString(if (allItems.lastOrNull()?.id == current) R.string.return_to_exercise_list
-            else R.string.entry_next_exercise)) { showMenu = false; nextExercise() }
-        if (workout.status == "ACTIVE" && sets.firstOrNull { !it.done }?.startedAt == null && sets.any { !it.done }) {
-            EntryOptionRow("timer", gymString(R.string.next_set_start)) {
-                showMenu = false
-                write { repo.markNextSetStarted(workout.id, item.id) }
-            }
-        }
-        if (isLive) EntryOptionRow("stop", gymString(R.string.workout_stop_dialog_title)) {
-            showMenu = false
-            stop()
-        }
-        if (isLive) EntryOptionRow(if (workout.status == "PAUSED") "play" else "pause",
-            if (workout.status == "PAUSED") "재개" else "일시정지") {
-            fieldId = null
-            showMenu = false
-            write { if (workout.status == "PAUSED") repo.resume(workout.id) else repo.pause(workout.id) }
-        }
+
     }
     if (pickRecent) EntryOptionSheet(gymString(R.string.entry_choose_past_sets), { pickRecent = false }) {
         recent.forEach { record ->
@@ -811,6 +819,14 @@ internal fun WorkoutEntry(
             insertBefore = { setMenu = null; write { edits.addSet(item.id, row.id) } },
             target = if (row.isProgressionSet() && !row.done && item.weightMode == "external" && !item.isTimedHold) {
                 { setMenu = null; configureSetId = row.id }
+            } else null,
+            start = if (workout.status == "ACTIVE" && pendingChange == null &&
+                row.id == sets.firstOrNull { !it.done }?.id && row.startedAt == null
+            ) {
+                { setMenu = null; write { repo.markNextSetStarted(workout.id, item.id, row.id) } }
+            } else null,
+            plates = if (options["showPlates"] != "false" && workout.gymId != null && item.equipment == "바벨") {
+                { setMenu = null; showPlates = true }
             } else null)
     }
     replaceSets?.let { record ->
@@ -961,6 +977,7 @@ internal fun EntrySetMenu(
     exercise: String, row: WorkoutSet, number: Int, weight: String, reps: String, unit: String,
     rir: Boolean, effectiveRest: Int, close: () -> Unit, edit: (String) -> Unit,
     remove: () -> Unit, insertBefore: () -> Unit, target: (() -> Unit)? = null,
+    start: (() -> Unit)? = null, plates: (() -> Unit)? = null,
 ) {
     val title = gymString(R.string.entry_set_sheet_title, exercise, number, weight.ifBlank { "—" }, unit, reps.ifBlank { "—" })
     EntryOptionSheet(title, close) {
@@ -974,6 +991,8 @@ internal fun EntrySetMenu(
         EntryOptionRow("timer", gymString(R.string.set_rest_setting),
             listOfNotNull(targetRest, actualRest).joinToString(" · ")) { edit("rest") }
         if (target != null) EntryOptionRow("check", gymString(R.string.progression_set_target), select = target)
+        if (start != null) EntryOptionRow("timer", gymString(R.string.next_set_start), select = start)
+        if (plates != null) EntryOptionRow("weight", gymString(R.string.plate_setup), select = plates)
         EntryOptionRow("minus", gymString(R.string.entry_remove_set), select = remove)
         EntryOptionRow("plus", gymString(R.string.copy_previous_set), select = insertBefore)
     }

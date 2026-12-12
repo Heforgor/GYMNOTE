@@ -119,7 +119,6 @@ internal fun GymRoot(
     val notices = remember { SnackbarHostState() }
 
     LaunchedEffect(db) {
-        ExerciseDataset.refreshOnLaunch(context, db)
         if (!checkedWorkoutOnLaunch) {
             val saved = db.dao().active()
             checkedWorkoutOnLaunch = true
@@ -127,6 +126,7 @@ internal fun GymRoot(
                 saved != null && saved.routineId == null && saved.status in listOf("ACTIVE", "PAUSED")
             ) resumeSignal++
         }
+        ExerciseDataset.refreshOnLaunch(context, db)
     }
     LaunchedEffect(db) { BackupSchedule.observe(context.applicationContext, db) }
     LaunchedEffect(db) { observeBodyReminder(context.applicationContext, db) }

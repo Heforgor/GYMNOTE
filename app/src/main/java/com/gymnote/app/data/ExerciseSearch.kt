@@ -101,6 +101,7 @@ internal data class CsvExactMatch(val status: CsvExactStatus, val exercise: Exer
 internal class ExerciseSearchIndex(rows: List<Exercise>) {
     private class Entry(val exercise: Exercise) {
         val titles = listOf(exercise.nameKo, exercise.nameEn).map(::ExerciseSearchText)
+        val sourceKey = exercise.sourceId?.substringAfter(':')?.let(::exerciseSearchKey)
         val aliases = (exercise.aliases.split(aliasSeparator) + legacyCatalogLabels[exercise.id].orEmpty())
             .filter(String::isNotBlank).map(::ExerciseSearchText)
         val labels = (titles + aliases).filter { it.key.isNotEmpty() }.distinctBy { it.key to it.acronym }
@@ -151,7 +152,7 @@ internal class ExerciseSearchIndex(rows: List<Exercise>) {
     private fun rank(entry: Entry, query: ExerciseSearchText): Int? {
         val key = query.key
         val labels = entry.labels
-        if (entry.titles.any { it.key == key } || key == entry.exercise.sourceId?.substringAfter(':')?.let(::exerciseSearchKey)) return 0
+        if (entry.titles.any { it.key == key } || key == entry.sourceKey) return 0
         if (entry.exercise.id == standardLatPulldown && key in latPulldownNames) return 0
         if (labels.any { it.key == key }) return 1
         if (labels.any { it.key.startsWith(key) }) return 2
