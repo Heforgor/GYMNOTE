@@ -3,12 +3,13 @@
 이 문서는 현재 상태와 이어서 할 작업만 관리한다. 과거 작업 일지, 상세 테스트 로그 및 출시 이력은 담당 문서와 Git에서 확인한다. 아래 상태는 기존 문서 기록을 정리한 것이며 새 검증 결과가 아니다.
 
 ## 1. 현재 버전
-- 문서상 최신 정식 출시: v1.0.6, versionCode 28 ([README.md](README.md), [CHANGELOG.md](CHANGELOG.md)).
-- 로컬 설정 버전 및 실제 GitHub 게시 상태: 미확인. README의 v1.0.6 표기와 `app/build.gradle.kts`의 versionName/versionCode, GitHub Releases를 필요 시 대조한다.
+- 문서상 최신 정식 출시: v1.0.7, versionCode 29 ([README.md](README.md), [CHANGELOG.md](CHANGELOG.md)).
+- 로컬 Gradle 설정도 v1.0.7, versionCode 29다. GitHub 게시 상태는 이번 작업에서 재확인하지 않았다.
 - 패키지 `com.heforgor.gymnote`, Room 스키마 5, 기존 개발 브랜치 `codex/gymnote-android`는 문서상 값이다. 현재 체크아웃·스키마 실물은 미확인이다.
 - 일반 개발은 버전 변경·커밋·푸시·출시 없이 진행한다. 출시 시 기존 인증서와 사용자 데이터를 보존한다.
 
 ## 2. 최근 작업
+- v1.0.7 이후 미출시: 새 루틴 최근 세트 자동 구성, 종목 최고기록 숫자색, 타이머 음량 증폭, 추천 위치와 증량 주의 표시를 수정했다. 실기기 후속 수정에서 기본·사용자 종료음, TTS 카운트다운, Deep Voice 재생에 증폭을 연결하고 추천 숫자·경고 색을 조정했다.
 - 성능 최적화: 운동 선택은 종목별 Room 집계와 취소 가능한 백그라운드 검색을 사용한다. 통계는 정적 기록 가공과 시각 필터를 분리하고, 운동 진행은 세트 ID 맵과 시간 표시 갱신 범위를 좁혔다. 초기 실행에서 운동 복귀 확인을 카탈로그 정비보다 먼저 처리한다.
 - v1.0.6 이후 미출시: 운동 진행의 세트 종류 약어·완료 색상과 더보기 6개를 적용했다. 자유운동 종목 대체는 운동 추가와 최근 기록 자동 구성 경로를 공유한다. 완료 기록 상세는 운동 ID로 Room 스냅샷을 관찰하고, 완료 화면에서 저장된 메모의 임시값을 정리한다.
 - 개발 협업: ChatGPT와 메인 Codex의 역할, 서브에이전트 사용 범위, 담당 문서를 AGENTS.md에 정리했다.
@@ -34,6 +35,8 @@
 - 과거 커스텀 운동만 남았던 설치 사례의 원인은 설치·복원 로그 없이 확정할 수 없다. 재발 시 로그와 데이터 보존 경로 확인.
 
 ## 4. 검증 상태
+- 증량 경고 UI·타이머 증폭 후속 수정의 `:app:compileDebugKotlin` 및 JVM 17건 통과. 실기기에서 보고된 증폭 체감 차이 없음은 재확인 대기다. 종료음·TTS·Deep Voice의 미리 듣기/실제 재생, 잠금·백그라운드, 기기·TTS 엔진별 효과와 추천 표시를 확인한다.
+- v1.0.7 이후 루틴 자동 구성·최고기록·휴식 음원·과부하 변경의 `:app:compileDebugKotlin`·`:app:compileDebugAndroidTestKotlin` 및 JVM 13건 통과. 새 루틴 Room 계측 실행과 음량·화면 실기기 확인은 대기다.
 - 성능 최적화의 `:app:compileDebugKotlin`·`:app:compileDebugAndroidTestKotlin` 및 관련 JVM 테스트 26건 통과. 신규 Room 집계 계측 테스트 실행, 검색·통계·운동 복귀 실기기 검증 및 성능 실측은 대기다.
 - v1.0.6 이후 미출시 변경의 `:app:compileDebugKotlin`·`:app:compileDebugAndroidTestKotlin` 통과. `HistoryModelTest`·`OverloadTest` JVM 13건 통과. 신규 Room 계측 실행과 실기기 화면·조작은 확인 대기다.
 - 후속 수정에서 일반 세트 번호를 테마 기본색으로 고정했다. 완료 기록의 홈 루틴 최근 요약·목록·상세·통계 Room 관찰 경로를 확인했다. Kotlin 컴파일과 `HistoryModelTest` 4건 통과. 화면 반영과 테마별 표시는 실기기 확인 대기다.

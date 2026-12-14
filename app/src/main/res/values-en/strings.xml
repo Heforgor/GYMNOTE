@@ -56,6 +56,8 @@
     <string name="count_3">Count down the last 3 seconds</string>
     <string name="count_10">Alert 10 seconds before rest ends</string>
     <string name="end_sound">Rest completion sound</string>
+    <string name="voice_gain_percent">Volume boost %1$d%%</string>
+    <string name="voice_gain_description">Boosts quiet timer sounds. High boost levels may distort the sound.</string>
     <string name="show_overtime">Show overtime</string>
     <string name="auto_full_screen">Open full-screen timer automatically</string>
     <string name="minimize_timer">Minimize the timer when rest ends</string>

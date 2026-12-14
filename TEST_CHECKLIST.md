@@ -28,6 +28,8 @@
 | 휴식·영상 | Kotlin 컴파일, 관련 JVM 3건 통과 | 설정 공유·영상 조회 |
 | v1.0.6 이후 세트 표시·종목 대체·더보기·완료 기록 | `:app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin` 통과. `:app:testDebugUnitTest`의 `HistoryModelTest`·`OverloadTest` 13건 통과 | `SmartWorkoutTest` 종목 대체와 `HistoryPersistenceTest` 기록 관찰 신규 Room 계측 실행, 실기기 확인 |
 | 성능 최적화 | `:app:compileDebugKotlin`·`:app:compileDebugAndroidTestKotlin`, `CatalogTest`·`ReviewedCatalogTest`·`FitnessMathTest`·`MuscleVolumeComparisonTest`·`RestTimerDisplayTest` 26건 통과 | `DatabaseTest` 신규 Room 집계 계측 실행. 실기기에서 연속 검색·정렬, 통계 백그라운드 복귀, 운동 중 타이머·초기 운동 복구, 신규 설치·업데이트·CSV·백업 경로 확인. 성능 실측 미수행 |
+| 새 루틴·최고기록·사용자 음원·과부하 | `:app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin` 및 `OverloadTest`·`RestVoiceTest` 13건 통과 | 새 루틴 `SmartWorkoutTest` Room 계측 실행. 실기기에서 최고기록 테마, 추천 위치·증량 적용, 음량 100~200% 저장/재실행, 미리 듣기/화면 잠금/백그라운드, 음악 덕킹과 미지원 기기 재생 확인 |
+| 증량 경고 UI·타이머 증폭 후속 | `:app:compileDebugKotlin`, `RestVoiceTest`·`RestTimerDisplayTest`·`OverloadTest` 17건 통과. 증폭 100~200%, 무음, 앱 음량 한도 및 세션 이득 계산 확인 | 실기기에서 100%/200% 비교, 기본·사용자 종료음/TTS/Deep Voice의 미리 듣기와 실제 재생, 잠금·백그라운드·음악 복구·왜곡, 슬라이더 단계와 10% 초과 경고 줄바꿈 확인 |
 
 ## 3. 미해결 검증 및 과거 환경 제한
 - [ ] #65·#66: `MuscleRecoveryScreenTest`, `WorkoutEnergyScreenTest` 대상 메서드에서 세로 목록 스크롤 후 기존 단언을 CI에서 확인한다.

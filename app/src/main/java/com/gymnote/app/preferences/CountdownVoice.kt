@@ -2,6 +2,8 @@ package com.gymnote.app.preferences
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.audiofx.LoudnessEnhancer
 import android.os.Bundle
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
@@ -29,10 +31,12 @@ internal enum class CountdownVoice(val key: String, val language: String, val wo
 
 // 초기화가 늦으면 이미 지난 숫자는 건너뛰고, 각 음성은 다음 초 전에 중단한다.
 internal suspend fun speakCountdown(
-    context: Context, voice: CountdownVoice, volume: Float, deadline: Long?, attributes: AudioAttributes, beforeSpeech: suspend () -> Unit,
+    context: Context, voice: CountdownVoice, gain: TimerPlaybackGain, deadline: Long?,
+    attributes: AudioAttributes, beforeSpeech: suspend () -> Unit,
 ): Boolean {
     if (voice == CountdownVoice.Silent || voice == CountdownVoice.Deep) return true
     var engine: TextToSpeech? = null
+    var enhancer: LoudnessEnhancer? = null
     try {
         val initialized = withTimeoutOrNull(3_000) {
             suspendCancellableCoroutine { result ->
@@ -45,10 +49,17 @@ internal suspend fun speakCountdown(
             .filter { it.locale.language == voice.language && !it.isNetworkConnectionRequired && "notInstalled" !in it.features }
         val selected = installed.firstOrNull { it.locale == Locale.getDefault() } ?: installed.firstOrNull()
         if (selected == null || tts.setVoice(selected) != TextToSpeech.SUCCESS) return false
-        if (volume <= 0f) return true
+        if (gain.volume <= 0f) return true
         tts.setAudioAttributes(attributes)
+        val parameters = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, gain.volume) }
+        if (gain.effectMillibels > 0) {
+            val session = context.getSystemService(AudioManager::class.java)?.let { manager ->
+                runCatching { manager.generateAudioSessionId() }.getOrDefault(0)
+            } ?: 0
+            enhancer = attachTimerEnhancer(session, gain.effectMillibels)
+            if (enhancer != null) parameters.putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, session)
+        }
         val end = deadline ?: (SystemClock.elapsedRealtime() + 3_000L)
-        val parameters = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
         for (seconds in 3 downTo 1) {
             val at = end - seconds * 1_000L
             val now = SystemClock.elapsedRealtime()
@@ -74,7 +85,10 @@ internal suspend fun speakCountdown(
         }
         return true
     } finally {
-        engine?.stop()
-        engine?.shutdown()
+        try {
+            try { engine?.stop() } finally { engine?.shutdown() }
+        } finally {
+            enhancer.releaseTimerEnhancer()
+        }
     }
 }

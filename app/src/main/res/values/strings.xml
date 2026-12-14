@@ -56,6 +56,8 @@
     <string name="count_3">종료 3초 전 카운트다운</string>
     <string name="count_10">종료 10초 전 알림</string>
     <string name="end_sound">종료음</string>
+    <string name="voice_gain_percent">음량 증폭 %1$d%%</string>
+    <string name="voice_gain_description">소리가 작은 타이머 음원을 증폭합니다. 과도한 증폭은 소리가 왜곡될 수 있습니다.</string>
     <string name="show_overtime">초과 시간 표시</string>
     <string name="auto_full_screen">전체화면 자동 표시</string>
     <string name="minimize_timer">종료 후 자동 최소화</string>

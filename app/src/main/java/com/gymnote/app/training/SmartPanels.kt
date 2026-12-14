@@ -113,6 +113,7 @@ internal fun ProgressionPanel(
     var help by rememberSaveable { mutableStateOf(false) }
     val label = gymString(when (suggestion.kind) {
         ProgressionKind.AddWeight -> R.string.progression_increase_weight
+        ProgressionKind.LargeStep -> R.string.progression_increase_earned
         ProgressionKind.AddRep -> R.string.progression_increase_reps
         ProgressionKind.ReviewReduction -> R.string.progression_reduce
         ProgressionKind.Changed -> R.string.progression_defer
@@ -137,12 +138,20 @@ internal fun ProgressionPanel(
         if (expanded) Column(Modifier.padding(start = d.cellGap + d.icon + d.cellGap, end = d.cellGap,
             bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(gymString(R.string.progression_set_result, suggestion.position + 1, label), color = d.text)
+            if (suggestion.kind == ProgressionKind.LargeStep) {
+                val warning = Color(0xFFEACB43)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EntryMark("warning", warning, Modifier.size(18.dp))
+                    Text(gymString(R.string.progression_warning_large, suggestion.stepPercent?.fmt(1).orEmpty()),
+                        Modifier.weight(1f), color = warning, style = MaterialTheme.typography.bodyMedium, lineHeight = 21.sp)
+                }
+            }
             val reason = when (suggestion.kind) {
                 ProgressionKind.AddWeight -> gymString(R.string.progression_reason_increase, suggestion.stepPercent?.fmt(1).orEmpty())
                 ProgressionKind.AddRep -> gymString(R.string.progression_reason_reps)
                 ProgressionKind.Confirm -> gymString(R.string.progression_reason_confirm)
                 ProgressionKind.ReviewReduction -> gymString(R.string.progression_reason_reduce)
-                ProgressionKind.LargeStep -> gymString(R.string.progression_reason_large, suggestion.stepPercent?.fmt(1).orEmpty())
+                ProgressionKind.LargeStep -> gymString(R.string.progression_reason_large)
                 ProgressionKind.UnavailableWeight -> gymString(R.string.progression_reason_plates)
                 ProgressionKind.Incomplete -> gymString(R.string.progression_reason_incomplete)
                 ProgressionKind.Changed -> gymString(R.string.progression_reason_changed)
@@ -188,13 +197,15 @@ private fun ProgressionValue(weight: String, unit: String, reps: Int, modifier: 
     val style = MaterialTheme.typography.labelMedium
     val measure = rememberTextMeasurer()
     val formatted = gymString(R.string.progression_value, weight, unit, reps)
+    val numberColor = LocalContentColor.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
         val width = with(LocalDensity.current) { maxWidth.roundToPx() }
-        val line = remember(formatted, width, style, measure) {
+        val line = remember(formatted, width, style, measure, numberColor) {
             fun value(scale: Float) = buildAnnotatedString {
                 formatted.forEach { character ->
-                    withStyle(SpanStyle(fontSize = style.fontSize * scale *
-                        if (character.isDigit() || character == '.' || character == ',') 1.35f else 1f)) {
+                    val numeric = character.isDigit() || character == '.' || character == ','
+                    withStyle(SpanStyle(fontSize = style.fontSize * scale * if (numeric) 1.35f else 1f,
+                        color = if (numeric) numberColor else Color.Unspecified)) {
                         append(character)
                     }
                 }

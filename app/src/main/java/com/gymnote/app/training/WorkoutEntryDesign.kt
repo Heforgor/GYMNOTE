@@ -586,6 +586,13 @@ internal fun EntryMark(mark: String, ink: Color, modifier: Modifier = Modifier) 
         fun line(x: Float, y: Float, x2: Float, y2: Float) =
             drawLine(ink, point(x, y), point(x2, y2), stroke, cap = StrokeCap.Round)
         when (mark) {
+            "warning" -> {
+                line(.5f, .12f, .08f, .86f)
+                line(.08f, .86f, .92f, .86f)
+                line(.92f, .86f, .5f, .12f)
+                line(.5f, .40f, .5f, .58f)
+                drawCircle(ink, stroke / 2, point(.5f, .72f))
+            }
             "plus", "minus" -> {
                 line(.26f, .5f, .74f, .5f)
                 if (mark == "plus") line(.5f, .26f, .5f, .74f)

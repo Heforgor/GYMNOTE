@@ -676,6 +676,15 @@ internal fun WorkoutEntry(
                             }
                         }, Modifier.weight(1f))
                 }
+                suggestion?.let { proposal ->
+                    ProgressionPanel(proposal, unit, options["useRir"] == "true",
+                        canApply = workout.status == "ACTIVE" && pendingChange == null && fieldId == null) {
+                        write {
+                            val before = smart.applyRecommendation(item, proposal, unit)
+                            undoable(before, recordResources.getString(R.string.progression_applied))
+                        }
+                    }
+                }
                 Column {
                     HorizontalDivider()
                     Text(gymString(R.string.current_record), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
@@ -713,15 +722,6 @@ internal fun WorkoutEntry(
                     }
                 }
                 if (isLive) ExerciseVideos(repo.db, item.exerciseId)
-                suggestion?.let { proposal ->
-                    ProgressionPanel(proposal, unit, options["useRir"] == "true",
-                        canApply = workout.status == "ACTIVE" && pendingChange == null && fieldId == null) {
-                        write {
-                            val before = smart.applyRecommendation(item, proposal, unit)
-                            undoable(before, recordResources.getString(R.string.progression_applied))
-                        }
-                    }
-                }
                 WorkoutStatsRow(gymString(R.string.stats_exercise_detail), d.accent, openStats)
             }
         }

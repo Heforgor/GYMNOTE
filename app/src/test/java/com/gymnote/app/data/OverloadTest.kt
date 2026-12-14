@@ -69,7 +69,7 @@ class OverloadTest {
         assertEquals(ProgressionKind.AddWeight, suggest(next, five, five)?.kind)
     }
 
-    @Test fun planOrLayoutChangeAndExcessiveIncrementsBlockAnIncrease() {
+    @Test fun planOrLayoutChangeAndOtherLimitsStillBlockAnIncrease() {
         val hit = session(12, 12, 12)
         assertEquals(ProgressionKind.Changed, suggest(current(base.copy(reps = 7..12)), hit, hit)?.kind)
         assertEquals(ProgressionKind.Changed, suggest(current(), hit.copy(plan = base.copy(changedAfterCompletion = true)), hit)?.kind)
@@ -80,6 +80,26 @@ class OverloadTest {
         assertEquals(ProgressionKind.UnavailableWeight, progressionSuggestion(current(), listOf(hit, hit)) { false }?.kind)
         val maximal = hit.copy(rows = hit.rows.map { it.copy(rpe = 10.0) })
         assertEquals(ProgressionKind.Maintain, suggest(current(), maximal, hit)?.kind)
+    }
+
+    @Test fun largeIncrementShowsAnApplicableCandidateOnlyWhenOtherChecksPass() {
+        val plan = base.copy(stepMg = 5_000_000)
+        val hit = session(12, 12, 12).copy(plan = plan).let {
+            it.copy(rows = it.rows.map { row -> row.copy(weightMg = 20_000_000) })
+        }
+        val upcoming = hit.copy(rows = hit.rows.map { it.copy(done = false, reps = null) })
+        assertEquals(ProgressionKind.Confirm, suggest(upcoming, hit)?.kind)
+        val proposal = requireNotNull(suggest(upcoming, hit, hit))
+        assertEquals(ProgressionKind.LargeStep, proposal.kind)
+        assertEquals(25_000_000L, proposal.weightMg)
+        assertEquals(8, proposal.reps)
+        assertEquals(25.0, requireNotNull(proposal.stepPercent), 0.0)
+        assertEquals(25_000_000L, applyProgressionInput(upcoming.rows.first(), proposal, "kg").weightMg)
+        assertEquals(ProgressionKind.UnavailableWeight, progressionSuggestion(upcoming, listOf(hit, hit)) { false }?.kind)
+        val maximal = hit.copy(rows = hit.rows.mapIndexed { index, row -> if (index == 1) row.copy(rpe = 10.0) else row })
+        assertEquals(ProgressionKind.Maintain, suggest(upcoming, maximal, hit)?.kind)
+        val smaller = upcoming.copy(plan = plan.copy(stepMg = 2_000_000))
+        assertEquals(ProgressionKind.AddWeight, suggest(smaller, hit, hit)?.kind)
     }
 
     @Test fun pyramidUsesEachSetsLoadAndTargetAndAdjustsForCurrentPerformance() {

@@ -12,6 +12,8 @@ import com.gymnote.app.data.deviceBootCount
 import com.gymnote.app.data.restRemaining
 import com.gymnote.app.preferences.CountdownVoice
 import com.gymnote.app.preferences.RestAudio
+import com.gymnote.app.preferences.VOICE_GAIN_SETTING
+import com.gymnote.app.preferences.voiceGainPercent
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -79,10 +81,11 @@ class WorkoutSessionService : Service() {
                                 val volume = dao.setting("voiceVolume")?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
                                 val language = CountdownVoice.from(dao.setting("countVoice"), dao.setting("count3") != "false")
                                 val duck = dao.setting("duckAudio") != "false"
+                                val gain = voiceGainPercent(dao.setting(VOICE_GAIN_SETTING))
                                 if (language == CountdownVoice.Deep) {
                                     RestAudio.deepCountdown(this@WorkoutSessionService,
-                                        CountdownVoice.deepStart(dao.setting("deepCountStart")), volume, duck, deadline)
-                                } else RestAudio.countdown(this@WorkoutSessionService, language, volume, duck, deadline)
+                                        CountdownVoice.deepStart(dao.setting("deepCountStart")), volume, duck, deadline, gain)
+                                } else RestAudio.countdown(this@WorkoutSessionService, language, volume, duck, deadline, gain)
                             } catch (cancel: CancellationException) { throw cancel }
                             catch (_: RuntimeException) { /* The deadline and end sound still run. */ }
                         }

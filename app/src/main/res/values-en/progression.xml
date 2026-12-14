@@ -19,7 +19,9 @@
     <string name="progression_reason_reps">This set was below the rep ceiling. Consider one more rep at the same weight.</string>
     <string name="progression_reason_confirm">Every set reached the rep ceiling in the latest workout. Repeat under the same conditions to confirm.</string>
     <string name="progression_reason_reduce">This set fell below the rep floor in two comparable workouts. Consider reducing the weight.</string>
-    <string name="progression_reason_large">Your increment is %1$s%%, above the app’s 10%% caution threshold. Keep your current weight or use a smaller available increment.</string>
+    <string name="progression_increase_earned">Weight increase criteria met</string>
+    <string name="progression_warning_large">Weight increase %1$s%% · Use caution</string>
+    <string name="progression_reason_large">This is a large increase. Check your form and whether you can perform the set. The suggested reps are a guide.</string>
     <string name="progression_reason_plates">The registered plates cannot make up the proposed weight.</string>
     <string name="progression_reason_incomplete">There were too few planned or valid completed sets to suggest more weight.</string>
     <string name="progression_reason_changed">The weight, set structure, or targets changed. A comparable streak could not be confirmed.</string>

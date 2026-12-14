@@ -147,10 +147,10 @@ internal fun progressionSuggestion(
         val percent = increment.toDouble() / weight * 100
         val candidate = increasedWeight(weight)
         return when {
-            percent > 10.0 -> result(ProgressionKind.LargeStep, weight, range.last, percent)
             candidate == null || !canLoad(candidate) -> result(ProgressionKind.UnavailableWeight, weight, range.last, percent)
             // Optional exertion may defer an increase when the preceding work was maximal.
             latest.valid.any { (it.rpe ?: 0.0) >= 10.0 } -> result(ProgressionKind.Maintain, weight, range.last)
+            percent > 10.0 -> result(ProgressionKind.LargeStep, candidate, range.first, percent)
             else -> result(ProgressionKind.AddWeight, candidate, range.first, percent)
         }
     }

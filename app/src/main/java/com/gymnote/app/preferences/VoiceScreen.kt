@@ -167,22 +167,25 @@ internal fun VoiceScreen(db: GymDatabase) {
     val missingVoice = gymString(R.string.count_voice_unavailable)
     val volume = options["voiceVolume"]?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
     var drag by remember(volume) { mutableFloatStateOf(volume) }
+    val gain = voiceGainPercent(options[VOICE_GAIN_SETTING])
+    var gainDrag by remember(gain) { mutableFloatStateOf(gain.toFloat()) }
     val previewScope = rememberCoroutineScope()
     val previewLock = remember { Mutex() }
     var previewJob by remember { mutableStateOf<Job?>(null) }
     fun preview(value: String, language: CountdownVoice? = null, start: Int = deepStart) {
         previewJob?.cancel()
         if (value == "silent") return
+        val previewGain = gainDrag.toInt()
         previewJob = previewScope.launch {
             previewLock.withLock {
                 try {
                     val duck = options["duckAudio"] != "false"
                     RestAudio.preview {
                         if (language == null) {
-                            RestAudio.play(context, value, drag, duck, preview = true)
+                            RestAudio.play(context, value, drag, duck, preview = true, gainPercent = previewGain)
                         } else if (language == CountdownVoice.Deep) {
-                            RestAudio.deepCountdown(context, start, drag, duck)
-                        } else if (!RestAudio.countdown(context, language, drag, duck)) {
+                            RestAudio.deepCountdown(context, start, drag, duck, gainPercent = previewGain)
+                        } else if (!RestAudio.countdown(context, language, drag, duck, gainPercent = previewGain)) {
                             write { error(missingVoice) }
                         }
                     }
@@ -209,6 +212,16 @@ internal fun VoiceScreen(db: GymDatabase) {
                 Slider(drag, { drag = it }, onValueChangeFinished = {
                     write { dao.save(Setting("voiceVolume", drag.toString())) }
                 })
+                Text(gymString(R.string.voice_gain_percent, gainDrag.toInt()))
+                Slider(gainDrag, { gainDrag = voiceGainPercent(it.toInt()).toFloat() },
+                    valueRange = 100f..200f, steps = 9,
+                    colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+                    onValueChangeFinished = {
+                        val percent = gainDrag.toInt()
+                        write { dao.save(Setting(VOICE_GAIN_SETTING, percent.toString())) }
+                    })
+                Text(gymString(R.string.voice_gain_description), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PrefToggle(gymString(R.string.duck_music), options["duckAudio"] != "false") {
                 write { dao.save(Setting("duckAudio", it.toString())) }

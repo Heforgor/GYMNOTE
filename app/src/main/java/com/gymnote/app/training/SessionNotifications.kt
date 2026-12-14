@@ -30,6 +30,8 @@ import com.gymnote.app.data.restBudget
 import com.gymnote.app.data.restReady
 import com.gymnote.app.data.restRemaining
 import com.gymnote.app.preferences.RestAudio
+import com.gymnote.app.preferences.VOICE_GAIN_SETTING
+import com.gymnote.app.preferences.voiceGainPercent
 import com.gymnote.app.preferences.isVoiceAssetName
 import com.gymnote.app.preferences.registeredEndOption
 import com.gymnote.app.preferences.CountdownVoice
@@ -174,17 +176,18 @@ internal object SessionNotifications {
             val registered = selected?.takeIf(::isVoiceAssetName)?.let { dao.setting("voice:$it") }
             val option = if (dao.setting("timerEndSound") != "false") registeredEndOption(selected, registered) else "silent"
             val volume = dao.setting("voiceVolume")?.toFloatOrNull()?.coerceIn(0f, 1f) ?: .7f
+            val gain = voiceGainPercent(dao.setting(VOICE_GAIN_SETTING))
             val duck = dao.setting("duckAudio") != "false"
             if (deep) coroutineScope {
                 val playback = launch {
-                    if (token(dao.active()) == token) RestAudio.deepFinish(context, option, volume, duck)
+                    if (token(dao.active()) == token) RestAudio.deepFinish(context, option, volume, duck, gain)
                 }
                 val invalidated = launch {
                     dao.activeWorkout().first { it?.status != "ACTIVE" || token(it) != token }
                     playback.cancel()
                 }
                 try { playback.join() } finally { invalidated.cancelAndJoin() }
-            } else RestAudio.play(context, option, volume, duck)
+            } else RestAudio.play(context, option, volume, duck, gainPercent = gain)
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: RuntimeException) {

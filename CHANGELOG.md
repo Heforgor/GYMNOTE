@@ -2,6 +2,8 @@
 
 ## 미출시
 
+[미출시 변경사항](release-notes/UNRELEASED.md)
+
 ## v1.0.7
 
 ### 기능 개선

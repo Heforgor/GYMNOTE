@@ -111,13 +111,14 @@ internal fun DetailValue(
 internal fun StatTile(
     label: String, value: String, unit: String, modifier: Modifier = Modifier, icon: String? = null, accent: Color = d.lime,
     emphasized: Boolean = false, note: String? = null,
+    valueColor: Color = if (emphasized) d.lime else d.text,
 ) {
     Column(modifier.heightIn(min = if (icon == null) d.tileHeight else d.iconTileHeight)
         .clip(RoundedCornerShape(d.detailCorner)).background(if (emphasized) d.detailNested else d.detailCard)
         .padding(d.detailPadding), verticalArrangement = Arrangement.spacedBy(d.detailGap)) {
         if (icon != null) MenuIcon(icon, accent, Modifier.size(d.detailIcon))
         Text(label, color = d.muted, fontSize = d.axis, fontWeight = FontWeight.SemiBold)
-        DetailValue(value, unit, unitColor = accent, ink = if (emphasized) d.lime else d.text)
+        DetailValue(value, unit, unitColor = accent, ink = valueColor)
         if (note != null) Text(note, color = d.muted, fontSize = d.axis)
     }
 }

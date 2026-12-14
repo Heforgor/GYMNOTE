@@ -24,6 +24,55 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SmartWorkoutTest {
     @Test
+    fun newRoutineUsesTheDefaultGymHistoryWithoutChangingSavedRoutines() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, GymDatabase::class.java
+        ).build()
+        try {
+            val repo = GymRepository(db)
+            val dao = repo.dao
+            val gym = Gym(name = "기본 장소", isDefault = true)
+            val squat = Exercise(nameKo = "스쿼트")
+            val bench = Exercise(nameKo = "벤치 프레스")
+            dao.save(gym)
+            dao.save(squat)
+            dao.save(bench)
+            val saved = repo.createRoutine("기존 루틴", listOf(squat.id))
+            val savedItem = dao.items(saved).single()
+            val savedSet = dao.rows(savedItem.id).single()
+            val history = Workout(title = "최근 운동", status = "FINISHED", gymId = gym.id)
+            dao.save(history)
+            val past = WorkoutExercise(workoutId = history.id, exerciseId = squat.id, nameKo = squat.nameKo, restSeconds = 90)
+            dao.save(past)
+            val set = WorkoutSet(instanceId = past.id, weightMg = 20_000_000L, reps = 12, type = "웜업",
+                grip = "와이드", restSeconds = 60, done = true, rpe = 8.0, completedAt = 1L, startedAt = 0L)
+            dao.save(set)
+            dao.save(set.copy(id = "second", position = 1, weightMg = 25_000_000L, type = "일반"))
+            dao.save(set.copy(id = "pending", position = 2, done = false))
+
+            val routine = repo.createRoutine("새 루틴", listOf(squat.id, bench.id))
+            val items = dao.items(routine)
+            val copied = dao.rows(items.first().id)
+            assertEquals(90, items.first().restSeconds)
+            assertEquals(listOf(20_000_000L, 25_000_000L), copied.map { it.weightMg })
+            assertEquals(listOf(12, 12), copied.map { it.reps })
+            assertEquals(listOf("웜업", "일반"), copied.map { it.type })
+            assertTrue(copied.all { it.grip == "와이드" && it.restSeconds == 60 && !it.done &&
+                it.rpe == null && it.completedAt == null && it.startedAt == null })
+            assertNull(dao.rows(items.last().id).single().weightMg)
+            assertEquals(savedSet, dao.rows(savedItem.id).single())
+            assertEquals(set, dao.set(set.id))
+            assertNull(dao.workout(routine)?.gymId)
+
+            dao.save(Setting("autoLoad", "false"))
+            val disabled = repo.createRoutine("자동 입력 끔", listOf(squat.id))
+            assertNull(dao.rows(dao.items(disabled).single().id).single().weightMg)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun freeWorkoutReplacementLoadsTheNewExercisesRecentSets() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()

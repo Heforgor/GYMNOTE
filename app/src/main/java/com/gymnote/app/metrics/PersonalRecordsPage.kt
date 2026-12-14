@@ -11,12 +11,18 @@ import androidx.compose.animation.core.tween
 import com.gymnote.app.ui.GymMotion
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import com.gymnote.app.R
@@ -31,6 +37,7 @@ private val d = StatsDesign
 @Composable
 internal fun PersonalRecordsPage(db: GymDatabase, back: () -> Unit) {
     val data = rememberDetailData(db)
+    val numberColor = if (MaterialTheme.colorScheme.surface.luminance() > .5f) d.text else Color.White
     val achievements = remember(data.records, data.formula) { accomplishments(data.records, data.formula) }
     var expandedIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var history by rememberSaveable { mutableStateOf<String?>(null) }
@@ -88,7 +95,7 @@ internal fun PersonalRecordsPage(db: GymDatabase, back: () -> Unit) {
                                         val value = item?.value?.let { if (isReps) detailNumber(it) else detailNumber(data.mass(it)) } ?: "—"
                                         StatTile(recordLabel(kind, item, data), value,
                                             if (isReps) gymString(R.string.stats_count_reps) else data.unit,
-                                            Modifier.weight(1f), emphasized = true,
+                                            Modifier.weight(1f), emphasized = true, valueColor = numberColor,
                                             note = dateOrNull(item?.date.orEmpty())?.statsDate(full = true) ?: "—")
                                     }
                                 }
@@ -125,9 +132,13 @@ internal fun PersonalRecordsPage(db: GymDatabase, back: () -> Unit) {
                                     Text(dateOrNull(record.date)?.statsDate(full = true) ?: record.date, color = d.muted, fontSize = d.axis)
                                 }
                                 val reps = record.kind == RecordKind.Repetitions
-                                val value = if (reps) gymString(R.string.completed_rep_count, record.value.toInt())
-                                    else detailNumber(data.mass(record.value)) + " " + data.unit
-                                Text(value, color = d.lime, fontSize = d.body, fontWeight = FontWeight.Bold)
+                                val number = if (reps) record.value.toInt().toString() else detailNumber(data.mass(record.value))
+                                val suffix = if (reps) gymString(R.string.completed_rep_count, record.value.toInt()).removePrefix(number)
+                                    else " ${data.unit}"
+                                Text(buildAnnotatedString {
+                                    append(number)
+                                    withStyle(SpanStyle(color = d.lime)) { append(suffix) }
+                                }, color = numberColor, fontSize = d.body, fontWeight = FontWeight.Bold)
                             }
                         }
                         if (events.size > limit) TextButton(onClick = { limit += 40 }) { Text(gymString(R.string.earlier_records)) }

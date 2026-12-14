@@ -26,10 +26,10 @@ internal suspend fun GymDao.resetUnfinishedTimedHolds(workoutId: String) {
 
 // Use the same templates for newly added and replaced exercises.
 internal suspend fun GymDao.seedExercise(
-    workout: Workout, item: WorkoutExercise, loadRecent: Boolean,
+    workout: Workout, item: WorkoutExercise, loadRecent: Boolean, recentGymId: String? = workout.gymId,
 ): List<WorkoutSet> {
     val previous = if (loadRecent && setting("autoLoad") != "false")
-        previousInstance(item.exerciseId, workout.gymId, item.weightMode) else null
+        previousInstance(item.exerciseId, recentGymId, item.weightMode) else null
     save(item.copy(restSeconds = previous?.restSeconds))
     val seeds = previous?.let { rows(it.id).filter(WorkoutSet::done) }.orEmpty()
     val sets = if (seeds.isEmpty()) listOf(WorkoutSet(instanceId = item.id))
@@ -71,7 +71,7 @@ class GymRepository(
         require(exerciseIds.isNotEmpty()) { "운동을 한 개 이상 선택해 주세요." }
         val routine = Workout(title = validTitle(title), status = "ROUTINE")
         dao.save(routine)
-        addExercises(routine.id, exerciseIds)
+        addExercises(routine.id, exerciseIds, seedNewRoutine = true)
         routine.id
     }
 
@@ -111,10 +111,16 @@ class GymRepository(
         }
     }
 
-    suspend fun addExercises(workoutId: String, exerciseIds: List<String>, allowCardio: Boolean = false) = db.withTransaction {
+    suspend fun addExercises(workoutId: String, exerciseIds: List<String>, allowCardio: Boolean = false) =
+        addExercises(workoutId, exerciseIds, allowCardio, seedNewRoutine = false)
+
+    private suspend fun addExercises(
+        workoutId: String, exerciseIds: List<String>, allowCardio: Boolean = false, seedNewRoutine: Boolean,
+    ) = db.withTransaction {
         val workout = requireNotNull(dao.workout(workoutId))
         check(workout.deletedAt == null && workout.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
         val start = (dao.items(workoutId).maxOfOrNull { it.position } ?: -1) + 1
+        val recentGymId = if (seedNewRoutine) dao.defaultGym()?.id else workout.gymId
         exerciseIds.forEachIndexed { index, id ->
             val exercise = requireNotNull(dao.exercise(id)?.takeIf { it.deletedAt == null }) {
                 "삭제된 운동이 있습니다. 운동을 다시 선택해 주세요."
@@ -128,7 +134,8 @@ class GymRepository(
                 secondaryMuscle = exercise.secondaryMuscle, equipment = exercise.equipment,
                 weightMode = exercise.weightMode, position = start + index
             )
-            val sets = dao.seedExercise(workout, item, loadRecent = workout.status != "ROUTINE")
+            val sets = dao.seedExercise(workout, item,
+                loadRecent = seedNewRoutine || workout.status != "ROUTINE", recentGymId = recentGymId)
             if (workout.status == "ACTIVE") dao.trackProgressionPlan(workout, item, sets)
         }
         if (workout.status == "ROUTINE") dao.reviseRoutine(workoutId, now())
