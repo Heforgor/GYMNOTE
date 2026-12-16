@@ -1,6 +1,6 @@
 # GYMNOTE (짐노트)
 
-정식 출시 `1.0.7` · versionCode `29` · [출시 노트](release-notes/v1.0.7.md) · [GitHub 릴리스](https://github.com/Heforgor/GYMNOTE/releases/tag/v1.0.7)
+정식 출시 `1.0.8` · versionCode `30` · [출시 노트](release-notes/v1.0.8.md) · [GitHub 릴리스](https://github.com/Heforgor/GYMNOTE/releases/tag/v1.0.8)
 
 ## 목적
 운동 일지

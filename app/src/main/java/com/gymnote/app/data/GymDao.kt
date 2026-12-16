@@ -40,6 +40,11 @@ abstract class GymDao {
     @Transaction
     @Query("SELECT * FROM Workout WHERE id = :id AND status = 'FINISHED' AND deletedAt IS NULL")
     internal abstract fun observeWorkoutDetail(id: String): Flow<WorkoutDetailRecord?>
+
+    @Transaction
+    @Query("SELECT * FROM Workout WHERE status = 'FINISHED' AND deletedAt IS NULL")
+    internal abstract fun observeFinishedWorkoutDetails(): Flow<List<WorkoutDetailRecord>>
+
     @Query("SELECT * FROM WorkoutExercise ORDER BY workoutId, position, id")
     abstract fun instances(): Flow<List<WorkoutExercise>>
     @Query("SELECT * FROM WorkoutSet ORDER BY instanceId, position, id")

@@ -3,6 +3,11 @@ package com.gymnote.app.metrics
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
+import com.gymnote.app.data.WorkoutDetailExercise
+import com.gymnote.app.data.WorkoutDetailRecord
+import com.gymnote.app.training.PendingSetChange
+import com.gymnote.app.training.completedOverviewSets
+import com.gymnote.app.training.matchesProvisionalRecord
 import com.gymnote.app.training.recordValues
 import com.gymnote.app.training.dailyRecord
 import com.gymnote.app.training.bannerRecordValues
@@ -12,6 +17,47 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LiveRecordsTest {
+    @Test fun onlyTheFinalSavedSetsAffectRecords() {
+        val previous = Workout(title = "이전", status = "FINISHED", date = "2026-12-15")
+        val active = Workout(title = "오늘", status = "ACTIVE", date = "2026-12-16")
+        fun snapshot(workout: Workout, kg: Long, checked: Boolean = true): WorkoutDetailRecord {
+            val exercise = WorkoutExercise(workoutId = workout.id, exerciseId = "bench", nameKo = "벤치")
+            val set = WorkoutSet(instanceId = exercise.id, weightMg = kg * 1_000_000, reps = 8, done = checked)
+            return WorkoutDetailRecord(workout, listOf(WorkoutDetailExercise(exercise, listOf(set))))
+        }
+        val baseline = snapshot(previous, 80)
+        val typo = snapshot(active, 800)
+        val source = typo.exercises.single().sets.single()
+        val corrected = source.copy(weightMg = 85_000_000)
+        assertFalse(corrected.matchesProvisionalRecord(source))
+        assertFalse(source.copy(done = false).matchesProvisionalRecord(source))
+        assertTrue(source.matchesProvisionalRecord(source))
+        assertEquals(800.0, bannerRecordValues(listOf(source), false, true)["weight"])
+
+        fun record(candidate: WorkoutDetailRecord): Double? =
+            accomplishments(committedRecordLifts(listOf(baseline, candidate), false, true), "Epley")
+                .filter { it.kind == RecordKind.MaximumWeight }.maxOfOrNull { it.value }
+        assertEquals(80.0, record(typo))
+        assertEquals(80.0, record(snapshot(active.copy(status = "DISCARDED"), 800)))
+        assertEquals(80.0, record(snapshot(active.copy(status = "FINISHED"), 800, checked = false)))
+        assertEquals(85.0, record(snapshot(active.copy(status = "FINISHED"), 85)))
+    }
+
+    @Test fun overviewUsesCompletionAndPendingChecksOnly() {
+        val first = WorkoutSet(id = "first", instanceId = "bench")
+        val second = WorkoutSet(id = "second", instanceId = "bench")
+        val third = WorkoutSet(id = "third", instanceId = "bench")
+        val workout = Workout(title = "오늘", status = "ACTIVE")
+        fun pending(id: String, done: Boolean) = PendingSetChange(setOf(id), done, workout, null, null)
+        assertEquals(0, completedOverviewSets(listOf(first, second, third), null))
+        assertEquals(1, completedOverviewSets(listOf(first, second, third), pending(first.id, true)))
+        val oneDone = listOf(first.copy(done = true), second, third)
+        assertEquals(2, completedOverviewSets(oneDone, pending(second.id, true)))
+        assertEquals(0, completedOverviewSets(oneDone, pending(first.id, false)))
+        assertEquals(1, completedOverviewSets(oneDone.dropLast(1), null))
+        assertEquals(0, completedOverviewSets(oneDone.drop(1), null))
+    }
+
     @Test fun newRepRecordIsSelectedEvenWhenOneRmAndVolumeAlsoImprove() {
         val set = WorkoutSet(instanceId = "bench", weightMg = 80_000_000, reps = 8, done = true)
         val history = recordValues(listOf(set), warmup = false, drop = true, formula = "Epley")

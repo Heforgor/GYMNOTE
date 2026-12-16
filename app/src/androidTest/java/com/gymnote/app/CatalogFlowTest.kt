@@ -150,7 +150,9 @@ class CatalogFlowTest {
         val running = compose.onNodeWithText("달리기")
         compose.waitUntil(8_000) { running.isDisplayed() }
         running.performClick()
-        compose.onNodeWithText("운동 방법").performScrollTo().assertIsDisplayed()
+        val instructions = hasText("운동 방법")
+        compose.waitUntil(8_000) { compose.onAllNodes(instructions).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(instructions).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("상세 운동 정보").performScrollTo().performClick()
         compose.onNodeWithText("원본 ID 0685").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("이 운동 1개 더 선택").assertDoesNotExist()

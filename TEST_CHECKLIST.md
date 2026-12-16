@@ -23,7 +23,7 @@
 | 성장 분석 | Kotlin 컴파일, ExerciseGrowthTest 10건 통과 | 기간 복원·필터·화면 |
 | 사진 비교 | Kotlin 컴파일, BodyComparisonTest 4건 통과 | 제스처·JPEG·원본 |
 | 3대 합계·과부하 | Kotlin 컴파일, BigThreeTest 4건·OverloadTest 9건 통과 | 계산 표시·추천 적용·ZIP |
-| 최고 기록·운동 세트 | Kotlin 컴파일, LiveRecordsTest 6건 및 관련 테스트 통과 | 알림·페이지 UI |
+| 최고 기록·운동 세트 | `:app:compileDebugKotlin`·`:app:compileDebugAndroidTestKotlin`, `LiveRecordsTest` 8건 통과. 임시 800kg 제외, 저장된 85kg 반영 및 완료 세트 체크/해제/삭제 집계 확인 | 실기기 알림 갱신·저장 실패·목록 색상 확인 |
 | 사용자 음성 | Kotlin 컴파일, RestVoiceTest 2건 통과 | 잠금·백그라운드·대체음 |
 | 휴식·영상 | Kotlin 컴파일, 관련 JVM 3건 통과 | 설정 공유·영상 조회 |
 | v1.0.6 이후 세트 표시·종목 대체·더보기·완료 기록 | `:app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin` 통과. `:app:testDebugUnitTest`의 `HistoryModelTest`·`OverloadTest` 13건 통과 | `SmartWorkoutTest` 종목 대체와 `HistoryPersistenceTest` 기록 관찰 신규 Room 계측 실행, 실기기 확인 |
@@ -32,6 +32,7 @@
 | 증량 경고 UI·타이머 증폭 후속 | `:app:compileDebugKotlin`, `RestVoiceTest`·`RestTimerDisplayTest`·`OverloadTest` 17건 통과. 증폭 100~200%, 무음, 앱 음량 한도 및 세션 이득 계산 확인 | 실기기에서 100%/200% 비교, 기본·사용자 종료음/TTS/Deep Voice의 미리 듣기와 실제 재생, 잠금·백그라운드·음악 복구·왜곡, 슬라이더 단계와 10% 초과 경고 줄바꿈 확인 |
 
 ## 3. 미해결 검증 및 과거 환경 제한
+- [ ] Actions #76의 `CatalogFlowTest.cardioCanBeViewedButCannotBeAddedAsStrength`에서 운동 방법이 표시되기 전 `performScrollTo()` 호출 실패를 로그와 HTML 보고서로 확인. 해당 노드가 생길 때까지 기다리고 기존 단언을 유지했다. 수정된 계측 코드는 컴파일 통과, 실제 재실행은 대기.
 - [ ] #65·#66: `MuscleRecoveryScreenTest`, `WorkoutEnergyScreenTest` 대상 메서드에서 세로 목록 스크롤 후 기존 단언을 CI에서 확인한다.
 - [ ] 실제 테스트 CSV의 부위별 주·월 볼륨 6개 부위 현재값·증감량과 실기기 표시를 대조한다. 원본 CSV 미확보, 이전 실기기 차이 원인 미확정.
 - [ ] 실제 플릭 CSV 샘플 재확인: 이전 기록의 219개 그룹·86개 종목·4,147개 세트 및 날짜 형식은 해당 원본에 한해 대조한다.

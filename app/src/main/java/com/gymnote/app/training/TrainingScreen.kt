@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
 import com.gymnote.app.ui.gymString
+import com.gymnote.app.ui.currentGymResources
+import com.gymnote.app.ui.exerciseName
 import com.gymnote.app.ui.MenuIcon
 import com.gymnote.app.R
 import com.gymnote.app.data.*
@@ -121,6 +123,7 @@ fun TrainingScreen(
     var replacingId by rememberSaveable { mutableStateOf<String?>(null) }
     var changes by remember { mutableStateOf(emptyList<RoutineChange>()) }
     var prBanner by remember { mutableStateOf<PersonalRecordNotice?>(null) }
+    var prSource by remember { mutableStateOf<WorkoutSet?>(null) }
     var prVisible by remember { mutableStateOf(false) }
     var prRevision by remember { mutableIntStateOf(0) }
     var choosePlace by remember { mutableStateOf(false) }
@@ -133,6 +136,31 @@ fun TrainingScreen(
     }
     val item = sessionItems.find { it.id == itemId }
     val pendingSetChange = remember(workoutId) { mutableStateOf<PendingSetChange?>(null) }
+    val pending = pendingSetChange.value
+    val liveRecords = remember(db) { LiveRecords(db) }
+    val recordResources = currentGymResources()
+    LaunchedEffect(selected?.status, sessionSets, pending) {
+        val source = prSource?.takeIf { prVisible } ?: return@LaunchedEffect
+        if (selected?.status != "ACTIVE") {
+            prVisible = false
+            return@LaunchedEffect
+        }
+        if (pending != null && source.id in pending.setIds) {
+            if (!pending.done) prVisible = false
+            return@LaunchedEffect
+        }
+        val updated = sessionSets.firstOrNull { it.id == source.id }
+        if (updated?.matchesProvisionalRecord(source) == true) return@LaunchedEffect
+        val movement = sessionItems.firstOrNull { it.id == source.instanceId }
+        val replacement = if (updated?.done == true && movement != null)
+            liveRecords.afterCompletion(movement, setOf(updated.id)) else null
+        if (prSource != source || !prVisible) return@LaunchedEffect
+        if (replacement != null && movement != null) {
+            val name = exerciseName(movement.nameKo, movement.nameEn, options["language"])
+            prBanner = replacement.record.notice(name, recordResources)
+            prSource = replacement.source
+        } else prVisible = false
+    }
     LaunchedEffect(pendingSetChange, selected, sessionSets) {
         val observed = selected ?: return@LaunchedEffect
         snapshotFlow { pendingSetChange.value }.collect { request ->
@@ -289,7 +317,7 @@ fun TrainingScreen(
                 }
                 "overview" -> selected?.let { row ->
                     val isRoutine = row.status == "ROUTINE"
-                    OverviewScreen(row, sessionItems, sessionSets, ::back, { exercise ->
+                    OverviewScreen(row, sessionItems, sessionSets, pending, ::back, { exercise ->
                         if (isRoutine || row.status == "DRAFT") confirm = "start"
                         else selectItem(exercise)
                     },
@@ -329,7 +357,12 @@ fun TrainingScreen(
                         WorkoutEntry(
                             selected, current, sessionItems, sessionSets, repo, edits, ::back,
                             selectItem = { id -> sessionItems.find { it.id == id }?.let(::selectItem) },
-                            notifyPr = { prBanner = it; prRevision++; prVisible = true },
+                            notifyPr = { notice, source ->
+                                prBanner = notice
+                                prSource = source
+                                prRevision++
+                                prVisible = true
+                            },
                             prOverlay = prOverlay,
                             onRestDialogVisible = { restDialogOwnsPrOverlay = it },
                             replace = { replacingId = current.id; returnPage = "sets"; page = "replace-exercise" },
@@ -608,7 +641,7 @@ private fun HomeScreen(
             }
             if (showWidgets) for (widget in widgets) when (widget) {
                 "goals" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { GoalSummary(db, compact = true) }
-                "pr" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { HomeRecords(history, exercises, sets, LocalDate.now(), options) }
+                "pr" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { HomeRecords(db, LocalDate.now(), options) }
                 "body" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { HomeBody(db, LocalDate.now(), options["unit"] ?: "kg") }
                 "recovery" -> item(key = widget, span = { GridItemSpan(maxLineSpan) }) { HomeRecovery(history, exercises, sets, options) }
             }
@@ -864,7 +897,7 @@ private fun HomeDropdownTrigger(label: Int, open: () -> Unit) {
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun OverviewScreen(
-    row: Workout, items: List<WorkoutExercise>, sets: List<WorkoutSet>, back: () -> Unit,
+    row: Workout, items: List<WorkoutExercise>, sets: List<WorkoutSet>, pending: PendingSetChange?, back: () -> Unit,
     open: (WorkoutExercise) -> Unit, add: () -> Unit, primary: () -> Unit, stop: () -> Unit,
     db: GymDatabase, chooseReplacement: (WorkoutExercise, String) -> Unit,
     rename: (String) -> Unit, routine: Boolean, editSets: (WorkoutExercise) -> Unit, pause: () -> Unit,
@@ -948,10 +981,11 @@ private fun OverviewScreen(
             }
             items(order.mapNotNull(itemsById::get), key = { it.id }) { item ->
                 val itemSets = setsByExercise[item.id].orEmpty()
-                val setAccent = when (itemSets.size) {
+                val count = if (preparation) itemSets.size else completedOverviewSets(itemSets, pending)
+                val setAccent = when (count) {
                     in 1..2 -> d.setCountLow
                     in 3..4 -> d.setCountMedium
-                    0 -> d.muted
+                    0 -> if (preparation) d.muted else Color(0xFF444444)
                     else -> d.accent
                 }
                 val openReplacement = {
@@ -988,10 +1022,12 @@ private fun OverviewScreen(
                         .heightIn(min = d.rowHeight),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(d.countWidth), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(itemSets.size.toString(), color = setAccent, fontWeight = d.countWeight,
-                                style = MaterialTheme.typography.titleMedium.copy(fontSize = d.countSize, lineHeight = d.countSize * 1.1f))
-                            Text(gymString(R.string.set), color = d.muted,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = d.countLabelSize))
+                            if (preparation || count > 0) {
+                                Text(count.toString(), color = setAccent, fontWeight = d.countWeight,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = d.countSize, lineHeight = d.countSize * 1.1f))
+                                Text(gymString(R.string.set), color = d.muted,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = d.countLabelSize))
+                            }
                         }
                         if (item.groupId != null) Box(
                             Modifier.padding(end = 5.dp).width(3.dp).height(40.dp).background(MaterialTheme.colorScheme.primary)
@@ -1122,6 +1158,9 @@ private fun OverviewScreen(
         }, action)
     }
 }
+
+internal fun completedOverviewSets(sets: List<WorkoutSet>, pending: PendingSetChange?): Int =
+    sets.count { row -> if (pending != null && row.id in pending.setIds) pending.done else row.done }
 
 internal fun countsSet(row: WorkoutSet, options: Map<String, String>): Boolean =
     row.done && (row.type != "웜업" || options["includeWarmup"] == "true") &&

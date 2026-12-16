@@ -95,23 +95,33 @@ internal data class DetailData(
 
 @Composable
 internal fun rememberDetailData(
-    db: GymDatabase, includeUsage: Boolean = false, excludeWarmup: Boolean = false,
+    db: GymDatabase, includeUsage: Boolean = false, excludeWarmup: Boolean = false, committedRecords: Boolean = false,
 ): DetailData {
     val dao = db.dao()
-    val workouts by remember(db) { dao.workouts() }.collectAsStateWithLifecycle(emptyList())
-    val exercises by remember(db) { dao.instances() }.collectAsStateWithLifecycle(emptyList())
-    val sets by remember(db) { dao.sets() }.collectAsStateWithLifecycle(emptyList())
     val gyms by remember(db) { dao.gyms() }.collectAsStateWithLifecycle(emptyList())
     val prefs = settings(db)
     val place = prefs["statsPlace"].orEmpty()
     val warmup = !excludeWarmup && prefs["includeWarmup"] == "true"
     val drops = prefs["includeDrop"] != "false"
+    if (committedRecords) {
+        val rows = rememberCommittedRecordLifts(db, warmup, drops, place)
+        return DetailData(rows, emptyList(), gyms, prefs)
+    }
+    val workouts by remember(db) { dao.workouts() }.collectAsStateWithLifecycle(emptyList())
+    val exercises by remember(db) { dao.instances() }.collectAsStateWithLifecycle(emptyList())
+    val sets by remember(db) { dao.sets() }.collectAsStateWithLifecycle(emptyList())
     val sessions = remember(workouts, place) {
         workouts.filter { it.status == "FINISHED" && it.deletedAt == null && (place.isEmpty() || it.gymId == place) }
     }
     val rows = remember(sessions, exercises, sets, warmup, drops) { lifts(sessions, exercises, sets, warmup, drops) }
     val usage = if (includeUsage) remember(workouts, exercises, sets) { exerciseUsage(workouts, exercises, sets) } else emptyMap()
     return DetailData(rows, sessions, gyms, prefs, usage)
+}
+
+@Composable
+internal fun rememberCommittedRecordLifts(db: GymDatabase, warmup: Boolean, drop: Boolean, place: String = ""): List<Lift> {
+    val snapshots by remember(db) { db.dao().observeFinishedWorkoutDetails() }.collectAsStateWithLifecycle(emptyList())
+    return remember(snapshots, warmup, drop, place) { committedRecordLifts(snapshots, warmup, drop, place) }
 }
 
 internal fun detailNumber(number: Double): String = resultNumberFormat().formatResult(number)

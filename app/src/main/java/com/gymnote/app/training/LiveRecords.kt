@@ -2,15 +2,19 @@ package com.gymnote.app.training
 
 import androidx.room.withTransaction
 import com.gymnote.app.data.GymDatabase
-import com.gymnote.app.data.Setting
 import com.gymnote.app.data.WorkoutExercise
 import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.metrics.FitnessMath
 
 internal data class LiveRecord(val kind: String, val value: Double, val unit: String, val increase: Double)
 
+internal data class ProvisionalRecord(val record: LiveRecord, val source: WorkoutSet)
+
+internal fun WorkoutSet.matchesProvisionalRecord(source: WorkoutSet): Boolean =
+    id == source.id && done && weightMg == source.weightMg && reps == source.reps && type == source.type
+
 internal class LiveRecords(private val db: GymDatabase) {
-    suspend fun afterCompletion(exercise: WorkoutExercise, completedIds: Set<String>): LiveRecord? = db.withTransaction {
+    suspend fun afterCompletion(exercise: WorkoutExercise, completedIds: Set<String>): ProvisionalRecord? = db.withTransaction {
         val dao = db.dao()
         val active = dao.workout(exercise.workoutId) ?: return@withTransaction null
         if (active.status != "ACTIVE" || dao.setting("prNotice") == "false") return@withTransaction null
@@ -25,19 +29,12 @@ internal class LiveRecords(private val db: GymDatabase) {
             it.exerciseId == exercise.exerciseId && it.weightMode == exercise.weightMode
         }.flatMap { dao.rows(it.id) }
         val session = bannerRecordValues(current.filterNot { it.id in completedIds }, warmup, drop)
-        val scores = bannerRecordValues(current.filter { it.id in completedIds }, warmup, drop)
-        fun storageKey(metric: String) = "_device:pr:${active.id}:${exercise.exerciseId}:${exercise.weightMode}:$metric"
-        val seen = scores.keys.mapNotNull { metric ->
-            dao.setting(storageKey(metric))?.toDoubleOrNull()?.let { metric to it }
-        }.toMap()
-        val notice = selectBannerRecord(scores, baseline, session, seen, unit)
-        for ((metric, score) in scores) {
-            val recorded = maxOf(score, session[metric] ?: score)
-            if (seen[metric]?.let { recorded > it } != false) {
-                dao.save(Setting(storageKey(metric), recorded.toString()))
-            }
-        }
-        notice
+        val completed = current.filter { it.id in completedIds }
+        val scores = bannerRecordValues(completed, warmup, drop)
+        val record = selectBannerRecord(scores, baseline, session, emptyMap(), unit) ?: return@withTransaction null
+        val source = completed.first { bannerRecordValues(listOf(it), warmup, drop)[record.kind] == record.value }
+        ProvisionalRecord(record, source)
+
     }
 }
 

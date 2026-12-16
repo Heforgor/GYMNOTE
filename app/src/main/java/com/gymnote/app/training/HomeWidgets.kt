@@ -28,6 +28,7 @@ import com.gymnote.app.metrics.accomplishments
 import com.gymnote.app.metrics.fmt
 import com.gymnote.app.metrics.lifts
 import com.gymnote.app.metrics.progressFor
+import com.gymnote.app.metrics.rememberCommittedRecordLifts
 import java.time.LocalDate
 
 @Composable
@@ -66,16 +67,16 @@ internal fun HomeBody(db: GymDatabase, today: LocalDate, unit: String) {
 
 @Composable
 internal fun HomeRecords(
-    history: List<Workout>, exercises: List<WorkoutExercise>, sets: List<WorkoutSet>,
-    today: LocalDate, options: Map<String, String>
+    db: GymDatabase, today: LocalDate, options: Map<String, String>
 ) {
     val warmup = options["includeWarmup"] == "true"
     val drop = options["includeDrop"] != "false"
     val formula = options["formula"] ?: "Epley"
     val unit = options["unit"] ?: "kg"
-    val records = remember(history, exercises, sets, today, warmup, drop, formula) {
-        val finished = history.filter { it.date <= today.toString() }
-        accomplishments(lifts(finished, exercises, sets, warmup, drop), formula)
+    val saved = rememberCommittedRecordLifts(db, warmup, drop)
+    val records = remember(saved, today, formula) {
+        val date = today.toString()
+        accomplishments(saved.filter { it.workout.date <= date }, formula)
             .asSequence().filter { it.kind == RecordKind.MaximumWeight }.take(3).toList()
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {

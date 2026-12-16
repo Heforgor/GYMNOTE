@@ -2,6 +2,7 @@ package com.gymnote.app.metrics
 
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
+import com.gymnote.app.data.WorkoutDetailRecord
 import com.gymnote.app.data.WorkoutSet
 
 internal data class Lift(val workout: Workout, val movement: WorkoutExercise, val set: WorkoutSet) {
@@ -21,6 +22,16 @@ internal fun lifts(workouts: List<Workout>, instances: List<WorkoutExercise>, se
         Lift(workout, move, it)
     }
 }
+internal fun committedRecordLifts(
+    snapshots: List<WorkoutDetailRecord>, warmup: Boolean, drop: Boolean, place: String = "",
+): List<Lift> {
+    val selected = snapshots.filter { place.isEmpty() || it.workout.gymId == place }
+    val exercises = selected.flatMap { it.exercises }
+    val sets = exercises.flatMap { it.sets }
+        .sortedWith(compareBy<WorkoutSet> { it.instanceId }.thenBy { it.position }.thenBy { it.id })
+    return lifts(selected.map { it.workout }, exercises.map { it.exercise }, sets, warmup, drop)
+}
+
 internal data class Achievement(
     val date: String, val movement: WorkoutExercise?, val kind: RecordKind,
     val value: Double, val weightMg: Long? = null

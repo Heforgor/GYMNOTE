@@ -36,7 +36,7 @@ private val d = StatsDesign
 
 @Composable
 internal fun PersonalRecordsPage(db: GymDatabase, back: () -> Unit) {
-    val data = rememberDetailData(db)
+    val data = rememberDetailData(db, committedRecords = true)
     val numberColor = if (MaterialTheme.colorScheme.surface.luminance() > .5f) d.text else Color.White
     val achievements = remember(data.records, data.formula) { accomplishments(data.records, data.formula) }
     var expandedIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }

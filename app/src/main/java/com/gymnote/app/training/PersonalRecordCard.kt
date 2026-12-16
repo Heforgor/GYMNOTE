@@ -25,6 +25,15 @@ import kotlin.math.abs
 
 internal data class PersonalRecordNotice(val exercise: String, val kind: String, val value: String, val increase: String?)
 
+internal fun LiveRecord.notice(name: String, resources: android.content.res.Resources): PersonalRecordNotice {
+    val byWeight = kind == "weight"
+    val metric = resources.getString(if (byWeight) R.string.record_max_weight else R.string.pr_reps_same_weight)
+    fun format(amount: Double) = if (byWeight)
+        "${displayWeight((amount * 1_000_000).toLong(), unit)} $unit"
+    else resources.getString(R.string.completed_rep_count, amount.toInt())
+    return PersonalRecordNotice(name, metric, format(value), format(increase))
+}
+
 @Composable
 internal fun PersonalRecordCard(notice: PersonalRecordNotice, progress: State<Float>, revision: Int, dismiss: () -> Unit) {
     val gold = Color(0xFFE8C567)

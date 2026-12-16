@@ -102,7 +102,7 @@ internal data class PendingSetChange(
 internal fun WorkoutEntry(
     workout: Workout, item: WorkoutExercise, allItems: List<WorkoutExercise>, allSets: List<WorkoutSet>,
     repo: GymRepository, edits: TrainingEdits, back: () -> Unit,
-    selectItem: (String) -> Unit, notifyPr: (PersonalRecordNotice) -> Unit, replace: () -> Unit,
+    selectItem: (String) -> Unit, notifyPr: (PersonalRecordNotice, WorkoutSet) -> Unit, replace: () -> Unit,
     prOverlay: @Composable (Modifier) -> Unit, onRestDialogVisible: (Boolean) -> Unit,
     persist: (suspend () -> Unit) -> Unit,
     pendingSetChange: MutableState<PendingSetChange?>,
@@ -332,14 +332,9 @@ internal fun WorkoutEntry(
         }
     }
     suspend fun reportCompletion(completed: List<WorkoutSet>, moveWithinPair: Boolean = false) {
-        records.afterCompletion(item, completed.mapTo(mutableSetOf()) { it.id })?.let { record ->
-            val byWeight = record.kind == "weight"
-            val metric = recordResources.getString(if (byWeight) R.string.record_max_weight else R.string.pr_reps_same_weight)
-            fun format(value: Double) = if (byWeight)
-                "${displayWeight((value * 1_000_000).toLong(), record.unit)} ${record.unit}"
-            else recordResources.getString(R.string.completed_rep_count, value.toInt())
+        records.afterCompletion(item, completed.mapTo(mutableSetOf()) { it.id })?.let { (record, source) ->
             val name = exerciseName(item.nameKo, item.nameEn, options["language"])
-            notifyPr(PersonalRecordNotice(name, metric, format(record.value), format(record.increase)))
+            notifyPr(record.notice(name, recordResources), source)
         }
         val target = repo.dao.workout(workout.id)?.activeInstanceId
         if (moveWithinPair && item.groupId != null && target != null && current != target &&
