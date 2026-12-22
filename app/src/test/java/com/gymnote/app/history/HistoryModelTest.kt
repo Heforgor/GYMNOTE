@@ -4,12 +4,34 @@ import com.gymnote.app.data.Exercise
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutSet
 import com.gymnote.app.data.WorkoutExercise
+import com.gymnote.app.training.copySetForInsertion
+import com.gymnote.app.training.displayedExertion
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryModelTest {
+    @Test fun exertionDisplayUsesTheSelectedScaleWithoutChangingTheRecord() {
+        val record = WorkoutSet(instanceId = "exercise", rpe = 9.0)
+        val saved = requireNotNull(record.rpe)
+        assertEquals(1.0, displayedExertion(saved, rir = true), 0.0)
+        assertEquals(9.0, displayedExertion(saved, rir = false), 0.0)
+        assertEquals(0.5, displayedExertion(9.5, rir = true), 0.0)
+        assertEquals(9.0, requireNotNull(record.rpe), 0.0)
+    }
+
+    @Test fun swipeCopyKeepsInputsAndClearsExecutionState() {
+        val source = WorkoutSet(instanceId = "exercise", position = 2, type = "드랍", grip = "와이드",
+            weightMg = 80_000_000, reps = 8, rpe = 9.5, restSeconds = 60,
+            done = true, completedAt = 100, startedAt = 10, completionIntervalMs = 90, actualRestMs = 70)
+        val copied = copySetForInsertion(source, position = 3, preserveRpe = true)
+        assertNotEquals(source.id, copied.id)
+        assertEquals(source.copy(id = copied.id, position = 3, done = false, completedAt = null,
+            startedAt = null, completionIntervalMs = null, actualRestMs = null), copied)
+        assertNull(copySetForInsertion(source, position = 3).rpe)
+    }
+
     @Test
     fun appendedSetCopiesCurrentInputsAndStartsIncomplete() {
         val previous = SetInput(WorkoutSet(instanceId = "exercise", weightMg = 75_000_000, reps = 10,

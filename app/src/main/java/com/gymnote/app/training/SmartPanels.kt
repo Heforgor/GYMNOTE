@@ -167,7 +167,7 @@ internal fun ProgressionPanel(
                     color = d.muted, style = MaterialTheme.typography.bodySmall)
             }
             suggestion.exertion?.let {
-                Text("${if (rir) "RIR" else "RPE"} ${(if (rir) 10 - it else it).fmt(1)}",
+                Text("${if (rir) "RIR" else "RPE"} ${displayedExertion(it, rir).fmt(1)}",
                     color = d.muted, style = MaterialTheme.typography.bodySmall)
             }
             Row {

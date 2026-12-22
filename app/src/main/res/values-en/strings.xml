@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">Home</string>
+    <string name="exertion_no_reps">No more reps possible</string>
+    <string name="exertion_unsure_one">Unsure if one more rep is possible</string>
+    <string name="exertion_one">1 more rep possible</string>
+    <string name="exertion_one_or_two">1–2 more reps possible</string>
+    <string name="exertion_two">2 more reps possible</string>
+    <string name="exertion_three">3 more reps possible</string>
+    <string name="exertion_four">4 more reps possible</string>
+    <string name="set_swipe_deleted">Set deleted.</string>
+    <string name="set_swipe_undo">Undo</string>
     <string name="exercise_youtube">YouTube</string>
     <string name="exercise_youtube_add">Add a YouTube video</string>
     <string name="exercise_youtube_link">YouTube video link</string>
@@ -324,6 +333,7 @@
     <string name="cumulative_volume">Cumulative volume</string>
     <string name="sets_reps">Sets · Reps</string>
     <string name="avg_rpe">Average RPE</string>
+    <string name="avg_rir">Average RIR</string>
     <string name="pr_history">Personal record history</string>
     <string name="no_pr_in_period">No new personal records in this period.</string>
     <string name="earlier_records">Show earlier records</string>

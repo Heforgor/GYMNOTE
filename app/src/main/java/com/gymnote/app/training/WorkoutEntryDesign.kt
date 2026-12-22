@@ -696,6 +696,15 @@ internal fun EntryMark(mark: String, ink: Color, modifier: Modifier = Modifier) 
                 vertex(.89f, .30f)
                 close()
             }, ink)
+            "copy" -> {
+                val outline = Stroke(stroke * .75f)
+                drawRoundRect(ink, point(.13f, .14f), Size(size.width * .55f, size.height * .59f),
+                    CornerRadius(stroke), style = outline)
+                drawRoundRect(WorkoutEntryDesign.background, point(.34f, .34f), Size(size.width * .53f, size.height * .54f),
+                    CornerRadius(stroke))
+                drawRoundRect(ink, point(.34f, .34f), Size(size.width * .53f, size.height * .54f),
+                    CornerRadius(stroke), style = outline)
+            }
             "trash" -> {
                 drawPath(Path().apply {
                     moveTo(size.width * .2f, size.height * .35f)

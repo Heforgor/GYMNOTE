@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -99,6 +101,43 @@ internal fun OverviewExerciseSwipe(
                 })) {
             content()
         }
+    }
+}
+
+@Composable
+internal fun SetRowSwipe(
+    enabled: Boolean, onDelete: () -> Unit, onCopy: () -> Unit,
+    modifier: Modifier = Modifier, content: @Composable () -> Unit,
+) {
+    var offset by remember { mutableFloatStateOf(0f) }
+    val delete by rememberUpdatedState(onDelete)
+    val copy by rememberUpdatedState(onCopy)
+    LaunchedEffect(enabled) { if (!enabled) offset = 0f }
+    Box(modifier.fillMaxWidth().clipToBounds().pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        detectHorizontalDragGestures(
+            onDragCancel = { offset = 0f },
+            onDragEnd = {
+                val distance = offset
+                offset = 0f
+                val threshold = 88.dp.toPx().coerceIn(size.width * .28f, size.width * .45f)
+                if (distance >= threshold) copy()
+                else if (distance <= -threshold) delete()
+            },
+        ) { _, delta ->
+            val limit = size.width * .5f
+            offset = (offset + delta).coerceIn(-limit, limit)
+        }
+    }) {
+        if (offset != 0f) {
+            val deleting = offset < 0f
+            Box(Modifier.matchParentSize().background(if (deleting) Color(0xFF9D303B) else Color(0xFF286C41))
+                .padding(horizontal = 24.dp),
+                contentAlignment = if (deleting) Alignment.CenterEnd else Alignment.CenterStart) {
+                EntryMark(if (deleting) "trash" else "copy", Color.White, Modifier.size(22.dp))
+            }
+        }
+        Box(Modifier.absoluteOffset { IntOffset(offset.roundToInt(), 0) }) { content() }
     }
 }
 

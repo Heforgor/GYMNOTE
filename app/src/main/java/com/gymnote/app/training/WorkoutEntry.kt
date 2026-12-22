@@ -413,6 +413,27 @@ internal fun WorkoutEntry(
             undoInput = null
         }
     }
+    var swipeSaving by remember(item.id) { mutableStateOf(false) }
+    fun swipeSet(row: WorkoutSet, deleting: Boolean) {
+        if (swipeSaving || pendingChange != null || fieldId != null || !editable) return
+        swipeSaving = true
+        val editsToSave = pendingInputs.filterKeys { it.first == row.id }.values.toSet()
+        persist {
+            val deleted = try {
+                if (deleting) edits.deleteSet(row.id)
+                else {
+                    editsToSave.forEach { check(it.saved.await()) { invalidNumberLabel } }
+                    edits.duplicateSetBelow(item.id, row.id)
+                    null
+                }
+            } finally { swipeSaving = false }
+            if (deleted != null && snackbar.showSnackbar(
+                    recordResources.getString(R.string.set_swipe_deleted),
+                    recordResources.getString(R.string.set_swipe_undo), duration = SnackbarDuration.Short,
+                ) == SnackbarResult.ActionPerformed
+            ) edits.restoreSet(deleted)
+        }
+    }
     BackHandler(fieldId != null) { closeKeyboard() }
 
     val done = remember(sets, options["includeWarmup"], options["includeDrop"]) { sets.filter { countsSet(it, options) } }
@@ -571,9 +592,14 @@ internal fun WorkoutEntry(
             }
             items(sets, key = { it.id }) { row ->
                 val selected = row.id == fieldId
-                Column(Modifier.fillMaxWidth().animateItem(
-                    fadeInSpec = tween(GymMotion.sets), placementSpec = tween(GymMotion.sets), fadeOutSpec = tween(GymMotion.sets))
-                    .background(d.background).padding(bottom = d.cellRowGap)) {
+                SetRowSwipe(
+                    enabled = editable && fieldId == null,
+                    onDelete = { swipeSet(row, deleting = true) },
+                    onCopy = { swipeSet(row, deleting = false) },
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = tween(GymMotion.sets), placementSpec = tween(GymMotion.sets), fadeOutSpec = tween(GymMotion.sets)),
+                ) {
+                    Column(Modifier.fillMaxWidth().background(d.background).padding(bottom = d.cellRowGap)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(d.cellGap)) {
                             val corner = RoundedCornerShape(d.cellCorner)
@@ -627,7 +653,7 @@ internal fun WorkoutEntry(
                                 }
                             } else if (isLive) {
                                 SetDoneCell(done, editable && pendingChange == null, completion,
-                                    Modifier.weight(d.doneWeight), rpe = row.rpe) {
+                                    Modifier.weight(d.doneWeight), rpe = row.rpe, rir = options["useRir"] == "true") {
                                     submitSetChange(listOf(row), !row.done) {
                                         if (fieldId == row.id) closeKeyboard()
                                         if (!row.done) reportCompletion(listOf(row), moveWithinPair = options["autoNext"] != "false")
@@ -640,6 +666,7 @@ internal fun WorkoutEntry(
                         }
                         if (details) EntrySetSummary(row, exerciseRest ?: restSeconds, editable,
                             edit = { detailSet = row.id to it })
+                    }
                 }
             }
             item {
@@ -961,7 +988,7 @@ internal fun EntrySetSummary(
         }
     }
     if (showTypeAndRpe && (row.type != "일반" || row.rpe != null)) {
-        val exertion = row.rpe?.let { "${if (rir) "RIR" else "RPE"} ${labelAmount(if (rir) 10 - it else it)}" }
+        val exertion = row.rpe?.let { "${if (rir) "RIR" else "RPE"} ${labelAmount(displayedExertion(it, rir))}" }
         Text(listOfNotNull(optionLabel(row.type).takeIf { row.type != "일반" }, exertion).joinToString(" · "),
             fontSize = d.detailText, color = d.muted)
     }
@@ -978,7 +1005,7 @@ internal fun EntrySetMenu(
     EntryOptionSheet(title, close) {
         EntryOptionRow("dumbbell", gymString(R.string.set_type_label), optionLabel(row.type)) { edit("type") }
         EntryOptionRow("hand", gymString(R.string.grip_type_label), optionLabel(row.grip)) { edit("grip") }
-        val exertion = row.rpe?.let { labelAmount(if (rir) 10 - it else it) }.orEmpty()
+        val exertion = row.rpe?.let { labelAmount(displayedExertion(it, rir)) }.orEmpty()
         EntryOptionRow("rpe", if (rir) "RIR" else gymString(R.string.entry_rpe_label), exertion) { edit("rpe") }
         val targetRest = gymString(R.string.duration_seconds, (row.restSeconds ?: effectiveRest).toString())
         val actualRest = row.actualRestMs?.let { "실제 휴식 ${elapsed(it)}" }
@@ -1019,7 +1046,7 @@ internal fun SetCell(
 }
 
 @Composable
-internal fun SetDoneCell(done: Boolean, enabled: Boolean, label: String, modifier: Modifier, rpe: Double? = null,
+internal fun SetDoneCell(done: Boolean, enabled: Boolean, label: String, modifier: Modifier, rpe: Double? = null, rir: Boolean = false,
     toggle: () -> Unit,
 ) {
     val d = WorkoutEntryDesign
@@ -1029,7 +1056,7 @@ internal fun SetDoneCell(done: Boolean, enabled: Boolean, label: String, modifie
         .toggleable(done, enabled = enabled, role = Role.Checkbox) { toggle() }
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         if (rpe != null) {
-            Text(labelAmount(rpe), color = if (done) d.accent else d.muted,
+            Text(labelAmount(displayedExertion(rpe, rir)), color = if (done) d.accent else d.muted,
                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
         } else AnimatedVisibility(done, enter = GymMotion.pulseIn(),
             exit = scaleOut(tween(GymMotion.pulse), targetScale = .94f) + fadeOut(tween(GymMotion.pulse))) {

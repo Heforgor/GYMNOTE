@@ -22,9 +22,9 @@ internal fun weightMg(text: String, unit: String): Long? = text.toBigDecimalOrNu
     val kg = if (unit == "lb") it * BigDecimal("0.45359237") else it
     try { kg.movePointRight(6).setScale(0, RoundingMode.HALF_UP).longValueExact() } catch (_: ArithmeticException) { null }
 }
-internal fun copySetForInsertion(source: WorkoutSet, position: Int): WorkoutSet =
+internal fun copySetForInsertion(source: WorkoutSet, position: Int, preserveRpe: Boolean = false): WorkoutSet =
     source.copy(id = UUID.randomUUID().toString(), position = position, done = false, completedAt = null,
-        completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = null)
+        completionIntervalMs = null, startedAt = null, actualRestMs = null, rpe = source.rpe.takeIf { preserveRpe })
 
 internal class TrainingEdits(private val db: GymDatabase) {
     private val dao = db.dao()
@@ -55,9 +55,21 @@ internal class TrainingEdits(private val db: GymDatabase) {
         val rows = dao.rows(itemId).sortedBy { it.position }
         val p = if (before == null) rows.size else rows.indexOfFirst { it.id == before }.takeIf { it >= 0 } ?: rows.size
         val source = rows.getOrNull(p) ?: rows.lastOrNull() ?: WorkoutSet(instanceId = itemId)
-        for ((index, row) in rows.withIndex()) if (index >= p) dao.save(row.copy(position = index + 1))
-        dao.save(copySetForInsertion(source, p))
-        dao.instance(itemId)?.let { item ->
+        insertSet(rows, source, p)
+    }
+
+    suspend fun duplicateSetBelow(itemId: String, sourceId: String) = db.withTransaction {
+        val item = requireNotNull(dao.instance(itemId))
+        check(dao.workout(item.workoutId)?.status in listOf("DRAFT", "ACTIVE", "ROUTINE"))
+        val rows = dao.rows(itemId)
+        val index = rows.indexOfFirst { it.id == sourceId }
+        if (index >= 0) insertSet(rows, rows[index], index + 1, preserveRpe = true)
+    }
+
+    private suspend fun insertSet(rows: List<WorkoutSet>, source: WorkoutSet, position: Int, preserveRpe: Boolean = false) {
+        for ((index, row) in rows.withIndex()) if (index >= position) dao.save(row.copy(position = index + 1))
+        dao.save(copySetForInsertion(source, position, preserveRpe))
+        dao.instance(source.instanceId)?.let { item ->
             val workout = requireNotNull(dao.workout(item.workoutId))
             dao.trackProgressionPlan(workout, item, dao.rows(item.id))
             dao.reviseRoutine(item.workoutId, System.currentTimeMillis())

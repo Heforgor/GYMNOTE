@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">홈</string>
+    <string name="exertion_no_reps">한 개도 더 못함</string>
+    <string name="exertion_unsure_one">한 개 더 할지 불확실</string>
+    <string name="exertion_one">1회 더 가능</string>
+    <string name="exertion_one_or_two">1~2회 더 가능</string>
+    <string name="exertion_two">2회 더 가능</string>
+    <string name="exertion_three">3회 더 가능</string>
+    <string name="exertion_four">4회 더 가능</string>
+    <string name="set_swipe_deleted">세트를 삭제했습니다.</string>
+    <string name="set_swipe_undo">실행 취소</string>
     <string name="exercise_youtube">유튜브</string>
     <string name="exercise_youtube_add">유튜브 영상 추가</string>
     <string name="exercise_youtube_link">유튜브 영상 링크</string>
@@ -324,6 +333,7 @@
     <string name="cumulative_volume">누적 볼륨</string>
     <string name="sets_reps">세트 · 반복</string>
     <string name="avg_rpe">평균 RPE</string>
+    <string name="avg_rir">평균 RIR</string>
     <string name="pr_history">최고기록 이력</string>
     <string name="no_pr_in_period">선택한 기간에 갱신한 최고기록이 없습니다.</string>
     <string name="earlier_records">이전 기록 더보기</string>

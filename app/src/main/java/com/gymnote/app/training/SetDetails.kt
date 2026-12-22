@@ -28,7 +28,18 @@ import com.gymnote.app.ui.optionLabel
 
 internal val setTypes = listOf("일반", "웜업", "컴파운드", "슈퍼", "트라이", "드랍", "암랩", "실패", "보조")
 internal val gripTypes = listOf("노멀", "오버핸드", "언더핸드", "뉴트럴", "와이드", "클로즈", "얼터네이트")
+internal fun displayedExertion(rpe: Double, rir: Boolean): Double = if (rir) 10 - rpe else rpe
+
 internal val rpeValues = listOf(null, 10.0, 9.5, 9.0, 8.5, 8.0, 7.0, 6.0)
+private val exertionDescriptions = mapOf(
+    10.0 to R.string.exertion_no_reps,
+    9.5 to R.string.exertion_unsure_one,
+    9.0 to R.string.exertion_one,
+    8.5 to R.string.exertion_one_or_two,
+    8.0 to R.string.exertion_two,
+    7.0 to R.string.exertion_three,
+    6.0 to R.string.exertion_four,
+)
 internal val restAdjustmentChoices = listOf(1, 5, 10, 15, 30, 60)
 internal fun restAdjustment(value: String?, default: Int): Int =
     value?.toIntOrNull()?.takeIf { it in restAdjustmentChoices } ?: default
@@ -62,9 +73,13 @@ internal fun SetDetails(
                         RadioButton(level == value, onClick = null,
                             colors = RadioButtonDefaults.colors(selectedColor = WorkoutEntryDesign.accent,
                                 unselectedColor = WorkoutEntryDesign.muted))
-                        Text(value?.let { (if (rir) 10 - it else it).toBigDecimal().stripTrailingZeros().toPlainString() }
+                        Text(value?.let { displayedExertion(it, rir).toBigDecimal().stripTrailingZeros().toPlainString() }
                             ?: gymString(R.string.rating_unset),
-                            Modifier.padding(start = 10.dp))
+                            Modifier.padding(start = 10.dp).widthIn(min = 28.dp))
+                        exertionDescriptions[value]?.let { description ->
+                            Text(gymString(description), Modifier.padding(start = 8.dp),
+                                color = WorkoutEntryDesign.muted, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

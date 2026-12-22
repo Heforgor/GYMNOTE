@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
+import com.gymnote.app.training.displayedExertion
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Setting
 import com.gymnote.app.history.HistoryDetail
@@ -194,7 +195,9 @@ internal fun ExerciseStatsPage(
                 }
                 MeasurementChart(points, d.lime, trendUnit)
                 rows.mapNotNull { it.set.rpe }.takeIf { it.isNotEmpty() }?.let { values ->
-                    LineItem(gymString(R.string.avg_rpe), values.average().fmt())
+                    val rir = data.prefs["useRir"] == "true"
+                    LineItem(gymString(if (rir) R.string.avg_rir else R.string.avg_rpe),
+                        displayedExertion(values.average(), rir).fmt())
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(d.detailGap)) {

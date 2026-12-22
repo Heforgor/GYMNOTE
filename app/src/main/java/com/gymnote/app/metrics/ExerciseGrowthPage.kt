@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymnote.app.R
+import com.gymnote.app.training.displayedExertion
 import com.gymnote.app.data.GymDatabase
 import com.gymnote.app.data.Workout
 import com.gymnote.app.data.WorkoutExercise
@@ -209,7 +210,7 @@ private fun GrowthExerciseDetail(
     report: GrowthReport, unit: String, initialRir: Boolean, weeks: Int, exerciseStats: () -> Unit,
 ) {
     var metric by rememberSaveable(report.latest.movement.exerciseId) { mutableStateOf(GrowthMetric.Load) }
-    var rir by rememberSaveable(report.latest.movement.exerciseId) { mutableStateOf(initialRir) }
+    var rir by rememberSaveable(report.latest.movement.exerciseId, initialRir) { mutableStateOf(initialRir) }
     val mode = report.latest.movement.weightMode
     val comparable = report.comparable
     val metricLabels = GrowthMetric.entries.map { item -> growthMetricLabel(item, mode, rir) }
@@ -222,7 +223,7 @@ private fun GrowthExerciseDetail(
             indices[date] = position + 1
             val display = when (metric) {
                 GrowthMetric.Load, GrowthMetric.Estimate, GrowthMetric.Volume -> FitnessMath.display(value, unit)
-                GrowthMetric.Effort -> if (rir) 10 - value else value
+                GrowthMetric.Effort -> displayedExertion(value, rir)
                 else -> value
             }
             Measurement(date, display, date.toEpochDay() + position.toDouble() / dayCount.getValue(date))
